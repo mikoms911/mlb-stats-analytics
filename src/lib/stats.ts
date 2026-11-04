@@ -1,0 +1,210 @@
+import { BattingSeason, PitchingSeason, FieldingSeason, Stat } from "./types";
+
+/** 비율 계산에서는 기록되지 않은 값(null)을 0으로 본다 — bbref도 옛 시즌의 OBP를 이렇게 낸다. */
+const z = (v: Stat): number => v ?? 0;
+
+/** 합계는 기록이 있는 값만 더한다. 전 구간이 미기록이면 합계도 미기록(null). */
+function sumStat(values: Stat[]): Stat {
+  let sum = 0;
+  let hasAny = false;
+  for (const v of values) {
+    if (v !== null) {
+      sum += v;
+      hasAny = true;
+    }
+  }
+  return hasAny ? sum : null;
+}
+
+interface RateInput {
+  AB: number;
+  H: number;
+  BB: number;
+  doubles: number;
+  triples: number;
+  HR: number;
+  HBP: Stat;
+  SF: Stat;
+}
+
+export function computeRates({ AB, H, BB, doubles, triples, HR, HBP, SF }: RateInput) {
+  const singles = H - doubles - triples - HR;
+  const totalBases = singles + doubles * 2 + triples * 3 + HR * 4;
+  const obpDenom = AB + BB + z(HBP) + z(SF);
+
+  const BA = AB > 0 ? H / AB : 0;
+  const OBP = obpDenom > 0 ? (H + BB + z(HBP)) / obpDenom : 0;
+  const SLG = AB > 0 ? totalBases / AB : 0;
+  const OPS = OBP + SLG;
+
+  return { BA, OBP, SLG, OPS };
+}
+
+export function computePlateAppearances(s: {
+  AB: number;
+  BB: number;
+  HBP: Stat;
+  SH: Stat;
+  SF: Stat;
+}): number {
+  return s.AB + s.BB + z(s.HBP) + z(s.SH) + z(s.SF);
+}
+
+// bbref 스타일 (.321) 표기 - 1 미만일 때 앞의 0 생략
+export function formatAvg(value: number): string {
+  const fixed = value.toFixed(3);
+  return value < 1 ? fixed.replace(/^0/, "") : fixed;
+}
+
+/** 여러 시즌(또는 한 시즌의 여러 팀)을 하나로 합친 타격 기록. */
+export type BattingTotals = Pick<
+  BattingSeason,
+  | "G"
+  | "PA"
+  | "AB"
+  | "R"
+  | "H"
+  | "doubles"
+  | "triples"
+  | "HR"
+  | "RBI"
+  | "SB"
+  | "CS"
+  | "BB"
+  | "SO"
+  | "HBP"
+  | "SH"
+  | "SF"
+  | "BA"
+  | "OBP"
+  | "SLG"
+  | "OPS"
+  | "OPSplus"
+>;
+
+export function computeBattingTotals(seasons: BattingSeason[]): BattingTotals {
+  const sum = (pick: (s: BattingSeason) => number) =>
+    seasons.reduce((acc, s) => acc + pick(s), 0);
+
+  const counting = {
+    G: sum((s) => s.G),
+    AB: sum((s) => s.AB),
+    R: sum((s) => s.R),
+    H: sum((s) => s.H),
+    doubles: sum((s) => s.doubles),
+    triples: sum((s) => s.triples),
+    HR: sum((s) => s.HR),
+    BB: sum((s) => s.BB),
+    RBI: sumStat(seasons.map((s) => s.RBI)),
+    SB: sumStat(seasons.map((s) => s.SB)),
+    CS: sumStat(seasons.map((s) => s.CS)),
+    SO: sumStat(seasons.map((s) => s.SO)),
+    HBP: sumStat(seasons.map((s) => s.HBP)),
+    SH: sumStat(seasons.map((s) => s.SH)),
+    SF: sumStat(seasons.map((s) => s.SF)),
+  };
+
+  return {
+    ...counting,
+    PA: computePlateAppearances(counting),
+    ...computeRates(counting),
+    OPSplus: null,
+  };
+}
+
+interface PitchingRateInput {
+  IPouts: number;
+  H: number;
+  BB: number;
+  ER: number;
+}
+
+export function computePitchingRates({ IPouts, H, BB, ER }: PitchingRateInput) {
+  const IP = IPouts / 3;
+  const ERA = IPouts > 0 ? (27 * ER) / IPouts : 0;
+  const WHIP = IPouts > 0 ? (3 * (BB + H)) / IPouts : 0;
+
+  return { IP, ERA, WHIP };
+}
+
+// 이닝은 1/3 단위(아웃수)로 표기 - 123.2 = 123과 2/3이닝
+export function formatIP(ipouts: number): string {
+  const whole = Math.floor(ipouts / 3);
+  const remainder = ipouts % 3;
+  return `${whole}.${remainder}`;
+}
+
+// ERA/WHIP 표기 - 타율과 달리 앞의 0을 생략하지 않음 (예: 3.91)
+export function formatRate2(value: number): string {
+  return value.toFixed(2);
+}
+
+export function computeFieldingPct({ PO, A, E }: { PO: Stat; A: Stat; E: Stat }): number | null {
+  if (PO === null && A === null && E === null) return null;
+  const chances = z(PO) + z(A) + z(E);
+  return chances > 0 ? (z(PO) + z(A)) / chances : 0;
+}
+
+export type FieldingTotals = Pick<
+  FieldingSeason,
+  "G" | "GS" | "innOuts" | "PO" | "A" | "E" | "DP" | "fldPct"
+>;
+
+export function computeFieldingTotals(seasons: FieldingSeason[]): FieldingTotals {
+  const counting = {
+    G: seasons.reduce((acc, s) => acc + s.G, 0),
+    GS: sumStat(seasons.map((s) => s.GS)),
+    innOuts: sumStat(seasons.map((s) => s.innOuts)),
+    PO: sumStat(seasons.map((s) => s.PO)),
+    A: sumStat(seasons.map((s) => s.A)),
+    E: sumStat(seasons.map((s) => s.E)),
+    DP: sumStat(seasons.map((s) => s.DP)),
+  };
+
+  return { ...counting, fldPct: computeFieldingPct(counting) };
+}
+
+export type PitchingTotals = Pick<
+  PitchingSeason,
+  | "W"
+  | "L"
+  | "G"
+  | "GS"
+  | "CG"
+  | "SHO"
+  | "SV"
+  | "IPouts"
+  | "H"
+  | "R"
+  | "ER"
+  | "HR"
+  | "BB"
+  | "SO"
+  | "IP"
+  | "ERA"
+  | "WHIP"
+>;
+
+export function computePitchingTotals(seasons: PitchingSeason[]): PitchingTotals {
+  const sum = (pick: (s: PitchingSeason) => number) =>
+    seasons.reduce((acc, s) => acc + pick(s), 0);
+
+  const counting = {
+    W: sum((s) => s.W),
+    L: sum((s) => s.L),
+    G: sum((s) => s.G),
+    GS: sum((s) => s.GS),
+    CG: sum((s) => s.CG),
+    SHO: sum((s) => s.SHO),
+    SV: sum((s) => s.SV),
+    IPouts: sum((s) => s.IPouts),
+    H: sum((s) => s.H),
+    R: sum((s) => s.R),
+    ER: sum((s) => s.ER),
+    BB: sum((s) => s.BB),
+    SO: sum((s) => s.SO),
+    HR: sumStat(seasons.map((s) => s.HR)),
+  };
+
+  return { ...counting, ...computePitchingRates(counting) };
+}

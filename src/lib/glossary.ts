@@ -1,0 +1,178 @@
+export interface GlossaryTerm {
+  abbr: string;
+  name: string;
+  description: string;
+}
+
+export interface GlossarySection {
+  id: string;
+  title: string;
+  terms: GlossaryTerm[];
+}
+
+export const GLOSSARY_SECTIONS: GlossarySection[] = [
+  {
+    id: "legend",
+    title: "표기 범례",
+    terms: [
+      {
+        abbr: "굵은 글씨 + 노란 배경",
+        name: "타격 기록",
+        description:
+          "표에 적힌 그 기록이 같은 해 같은 리그(AL·NL 등)의 1위 기록과 같을 때 (동률 포함). 타율·OPS는 규정 타수(시즌 300타수)를 채운 기록만 1위로 인정하며, 그 시대에 공식 기록되지 않은 부문은 1위로 보지 않습니다. 시즌 중 트레이드된 선수는 팀별 행이 부분 기록이므로 강조하지 않고, 아래 TOTAL 행의 합계를 리그 1위와 비교합니다",
+      },
+      {
+        abbr: "🏆 + 노란 배경",
+        name: "팀 기록",
+        description: "월드시리즈 우승 시즌",
+      },
+      {
+        abbr: "파란 배경",
+        name: "팀 기록",
+        description: "리그 우승(월드시리즈 진출) 시즌",
+      },
+      {
+        abbr: "회색 배경",
+        name: "팀 기록",
+        description: "포스트시즌 진출(디비전 우승 또는 와일드카드 우승) 시즌",
+      },
+      {
+        abbr: "2TM·3TM 행",
+        name: "선수 기록",
+        description:
+          "같은 해 같은 리그에서 여러 팀을 거친 경우, 그 리그에서의 합계를 보여주는 TOTAL 행입니다(숫자는 합쳐진 팀 수). 리그를 옮긴 시즌은 합치지 않고 리그별로 따로 합계를 냅니다. 수비는 포지션까지 같은 기록만 합칩니다",
+      },
+      {
+        abbr: "나이",
+        name: "선수 기록",
+        description:
+          "그 시즌 6월 30일 현재 만 나이입니다(baseball-reference와 같은 기준). 생년월일 중 월·일이 기록되지 않은 옛 선수는 연도 차이로 어림합니다. 선수 정보의 '만 34세 75일'은 오늘 기준, '향년'은 사망일 기준 나이입니다",
+      },
+      {
+        abbr: "현역",
+        name: "선수 정보",
+        description:
+          "데이터의 마지막 시즌(2025)에 출전 기록이 있는 선수입니다. 원본에 마지막 경기 날짜가 없고 그 전에 출전이 끝난 선수는 '2023 시즌'처럼 마지막 출전 시즌을 보여줍니다",
+      },
+      {
+        abbr: "Tm 링크",
+        name: "선수 기록",
+        description:
+          "팀 약어를 누르면 그 시즌의 구단 페이지 로스터로 이동합니다. 해체된 구단과 여러 팀 합계(2TM 등) 행은 링크가 없습니다",
+      },
+      {
+        abbr: "—",
+        name: "모든 기록",
+        description:
+          "그 시대에 공식 기록되지 않아 원본 데이터가 비어 있는 항목입니다(0이 아님). 예: 도루·도루실패는 1886년, 희생플라이는 1954년부터 공식 기록",
+      },
+      {
+        abbr: "🥇",
+        name: "리더보드",
+        description:
+          "해당 부문 1위 선수. 시즌 보기에서는 리그를 골라 AL·NL 등 리그별 순위로 볼 수 있고, 통산은 커리어가 여러 리그에 걸치므로 리그를 나누지 않습니다",
+      },
+      {
+        abbr: "Rk 옆 ※",
+        name: "팀 기록",
+        description:
+          "정규시즌 성적은 리그 1위였지만 포스트시즌 타이틀을 하나도 차지하지 못한 시즌 (예: 1994년 파업으로 시즌이 조기 종료된 경우, 1981년 분할 시즌 규정으로 전체 1위가 반기 우승을 놓친 경우)",
+      },
+    ],
+  },
+  {
+    id: "batting-basic",
+    title: "기본 타격 기록",
+    terms: [
+      { abbr: "G", name: "경기수", description: "시즌에 출전한 경기 수" },
+      { abbr: "PA", name: "타석", description: "타석에 들어선 횟수 (타수 + 볼넷 등)" },
+      { abbr: "AB", name: "타수", description: "안타·아웃으로 이어진 타석 수 (볼넷·희생타 등은 제외)" },
+      { abbr: "R", name: "득점", description: "홈을 밟아 득점으로 연결된 횟수" },
+      { abbr: "H", name: "안타", description: "1루 이상 진루에 성공한 타격 횟수" },
+      { abbr: "2B", name: "2루타", description: "2루까지 진루한 안타" },
+      { abbr: "3B", name: "3루타", description: "3루까지 진루한 안타" },
+      { abbr: "HR", name: "홈런", description: "담장을 넘기거나 한 바퀴 돌아 득점한 안타" },
+      { abbr: "RBI", name: "타점", description: "타자의 타격으로 주자가 득점한 횟수" },
+      { abbr: "SB", name: "도루", description: "성공한 도루 횟수" },
+      { abbr: "CS", name: "도루 실패", description: "실패한 도루 횟수" },
+      { abbr: "BB", name: "볼넷", description: "4개의 볼을 골라 얻어낸 진루" },
+      { abbr: "SO", name: "삼진", description: "스트라이크 3개로 물러난 횟수" },
+    ],
+  },
+  {
+    id: "batting-composite",
+    title: "복합 타격 스탯",
+    terms: [
+      { abbr: "BA", name: "타율", description: "H / AB — 타수 대비 안타 비율" },
+      {
+        abbr: "OBP",
+        name: "출루율",
+        description: "(H + BB + HBP) / (AB + BB + HBP + SF) — 타석에서 살아나간 비율",
+      },
+      { abbr: "SLG", name: "장타율", description: "총 진루타(TB) / AB — 안타의 질까지 반영한 비율" },
+      { abbr: "OPS", name: "OPS", description: "OBP + SLG — 출루와 장타력을 더한 종합 지표" },
+      {
+        abbr: "OPS+",
+        name: "OPS+",
+        description:
+          "리그 평균과 구장 요인(park factor)까지 보정한 OPS. 계산이 복잡해 이 목업에서는 아직 계산하지 않음(—)",
+      },
+    ],
+  },
+  {
+    id: "pitching",
+    title: "투구 기록",
+    terms: [
+      { abbr: "W", name: "승", description: "투수가 승리 투수 요건을 채운 경기 수" },
+      { abbr: "L", name: "패", description: "투수가 패전 투수가 된 경기 수" },
+      { abbr: "G", name: "경기수", description: "등판한 경기 수" },
+      { abbr: "GS", name: "선발", description: "선발 투수로 등판한 경기 수" },
+      { abbr: "CG", name: "완투", description: "교체 없이 경기를 끝낸 횟수" },
+      { abbr: "SHO", name: "완봉", description: "완투하며 무실점으로 막은 횟수" },
+      { abbr: "SV", name: "세이브", description: "구원 투수로 리드를 지켜낸 횟수" },
+      { abbr: "IP", name: "이닝", description: "투구한 이닝 수 (.1 = 1아웃, .2 = 2아웃)" },
+      { abbr: "H", name: "피안타", description: "상대에게 허용한 안타 수" },
+      { abbr: "R", name: "실점", description: "허용한 득점 (자책점 포함 전체)" },
+      { abbr: "ER", name: "자책점", description: "투수 책임으로 인정된 실점 (수비 실책 제외)" },
+      { abbr: "HR", name: "피홈런", description: "허용한 홈런 수" },
+      { abbr: "BB", name: "볼넷", description: "허용한 볼넷 수" },
+      { abbr: "SO", name: "삼진", description: "잡아낸 삼진 수" },
+      { abbr: "ERA", name: "평균자책점", description: "9 × ER / IP — 9이닝당 내준 자책점" },
+      { abbr: "WHIP", name: "이닝당 피안타허용률", description: "(BB + H) / IP — 1이닝당 내보낸 주자 수" },
+    ],
+  },
+  {
+    id: "fielding",
+    title: "수비 기록",
+    terms: [
+      { abbr: "Pos", name: "포지션", description: "수비 위치 (P 투수, C 포수, 1B~3B 내야, SS 유격수, OF 외야 등)" },
+      { abbr: "G", name: "경기수", description: "해당 포지션으로 출전한 경기 수" },
+      { abbr: "GS", name: "선발 출전", description: "해당 포지션으로 선발 출전한 경기 수" },
+      { abbr: "Inn", name: "수비 이닝", description: "해당 포지션에서 수비한 이닝 수" },
+      { abbr: "PO", name: "putout", description: "직접 아웃을 처리한 횟수 (포구·베이스 커버 등)" },
+      { abbr: "A", name: "assist", description: "다른 선수의 아웃 처리를 도운 횟수 (송구 등)" },
+      { abbr: "E", name: "실책", description: "수비 실책 횟수" },
+      { abbr: "DP", name: "병살", description: "병살(더블플레이)에 관여한 횟수" },
+      { abbr: "Fld%", name: "수비율", description: "(PO + A) / (PO + A + E) — 수비 기회 대비 실책 없이 처리한 비율" },
+    ],
+  },
+  {
+    id: "team",
+    title: "팀 기록",
+    terms: [
+      { abbr: "W", name: "승", description: "시즌 승리 횟수" },
+      { abbr: "L", name: "패", description: "시즌 패배 횟수" },
+      { abbr: "W-L%", name: "승률", description: "W / (W + L)" },
+      { abbr: "Rk", name: "순위", description: "해당 시즌 리그·디비전 내 순위" },
+      { abbr: "Lg", name: "리그", description: "소속 리그 (AL/NL 등)" },
+      { abbr: "Div", name: "디비전", description: "소속 디비전 (동부/중부/서부)" },
+      { abbr: "득실마진", name: "Run Differential", description: "R − RA — 득점에서 실점을 뺀 값. 양수면 득점력 우위" },
+      {
+        abbr: "피타고리안 승률",
+        name: "Pythagorean W-L%",
+        description: "R² / (R² + RA²) — 득점·실점만으로 추정한 기대 승률. 빌 제임스가 고안한 세이버메트릭스 지표",
+      },
+      { abbr: "관중", name: "관중수", description: "시즌 홈 경기 총 관중 수" },
+    ],
+  },
+];

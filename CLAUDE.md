@@ -1,0 +1,185 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 언어 및 커뮤니케이션 규칙
+
+- **기본 응답 언어**: 한국어
+- **코드 주석**: 한국어로 작성
+- **커밋 메시지**: 한국어로 작성
+- **문서화**: 한국어로 작성
+- **변수명/함수명**: 영어 (코드 표준 준수)
+
+---
+
+## 프로젝트 개요
+
+**baseball-stats-mockup**은 Lahman Baseball Database(1871–2025)의 실제 MLB·니그로리그 기록으로
+baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱이다.
+
+- **스택**: Next.js 16.4.3 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
+- **데이터**: `data/lahman/*.csv` — 서버에서 직접 파싱, DB·API 없음
+- **`AGENTS.md`도 함께 읽을 것**: 이 Next.js 16은 학습 데이터와 API가 다르다는 경고와
+  `node_modules/next/dist/docs/` 참조 지침이 들어 있다.
+
+---
+
+## 개발 명령어
+
+```bash
+npm run dev     # 개발 서버
+npm run build   # 프로덕션 빌드  ← 변경 후 반드시 실행
+npm start       # 프로덕션 서버 (성능 측정은 여기서)
+npx tsc --noEmit  # 타입 체크
+```
+
+린트·테스트 스크립트는 없다. 검증은 `tsc --noEmit` + `next build` + 실제 HTTP 요청으로 한다.
+
+### ⚠️ `next dev`만 보고 끝내지 말 것
+
+과거에 **dev에서는 모든 화면이 멀쩡한데 `next build`가 실패하는 상태**로 여러 턴을 진행한 적이 있다.
+Next.js 16은 prerender 규칙 위반을 빌드 때만 잡아낸다. 코드를 바꿨으면 `next build`까지 통과시킬 것.
+
+### ⚠️ 성능은 프로덕션에서 측정할 것
+
+dev 모드 오버헤드가 실제 비용을 10배가량 가린다. 같은 페이지가 dev 144~490ms / prod 6~50ms다.
+최적화 효과를 판단하려면 `npm start` 후 측정해야 한다.
+
+---
+
+## 아키텍처
+
+```
+data/lahman/*.csv
+   ↓  src/lib/csv.ts        인코딩 자동 판별 · BOM·CRLF 처리 · 컬럼명→인덱스
+   ↓  src/lib/lahman.ts     원본 → 도메인 타입, 지연 로딩 + 조회 축 색인
+   ↓  src/lib/stats.ts      비율·합계 계산 (null 안전)
+   ↓  src/lib/leaders.ts    연도·리그별 집계와 1위 판정
+   ↓  src/components/*      표 렌더링
+```
+
+| 파일 | 역할 |
+|---|---|
+| `lib/csv.ts` | CSV 디코딩·파싱의 **유일한 입구**. 파일을 직접 `readFileSync`하지 말 것 |
+| `lib/lahman.ts` | 원본 데이터 접근 계층. `lazy()`로 첫 요청에만 파싱하고 선수별·팀연도별 색인을 만든다 |
+| `lib/stats.ts` | BA/OBP/SLG/OPS·ERA/WHIP·수비율, 합계(`compute*Totals`) |
+| `lib/leaders.ts` | `(연도)`·`(연도+리그)`·`(커리어)` 3종 집계 캐시, `isSeasonLeadingValue` |
+| `lib/seasonRows.ts` | 같은 해·같은 리그 여러 팀을 묶어 `2TM`/`3TM` TOTAL 행 생성 |
+| `lib/similarity.ts` | 유사 선수 추천 (타자 HR·BA·OPS / 투수 ERA·WHIP·SV·등판당이닝) |
+| `lib/glossary.ts` | 용어집·표기 범례. **표시 규칙을 바꾸면 여기도 같이 고칠 것** |
+
+### 성능 설계
+
+데이터가 25MB·38만 행이라 두 가지를 전제로 짜여 있다.
+
+- **지연 + 1회 캐싱**: `lazy()`로 감싼 모듈 수준 캐시. 콜드 1회 약 0.5초, 이후 요청은 재파싱 없음
+- **컬럼 인덱스 파싱**: 행마다 객체를 만들지 않는다(객체 생성 방식보다 2.5배 빠름)
+- **집계 캐시**: 셀마다 그해 전체를 재집계하면 선수 1명 렌더에 15만 회 집계가 돈다.
+  `leaders.ts`가 연도·리그별로 한 번만 집계하도록 돼 있으니, 셀 단위로 집계 함수를 호출하지 말 것
+
+---
+
+## 데이터 다루기 — 반드시 지킬 것
+
+### 1. 빈 값(미기록)과 0은 다르다
+
+Lahman은 "그 시대에 공식 기록되지 않음"을 **빈 값**으로, 실제 0은 `0`으로 구분해 둔다.
+빈 값을 0으로 바꾸면 도루가 1886년 전에도 "0개"인 것처럼 되고, **전원 0인 부문이 "전원 1위"로
+강조되는 버그**가 생긴다(실제로 발생했음).
+
+- 빈 값 가능 컬럼 → `toIntOrNull`로 읽어 `Stat = number | null`로 둔다
+  - 타격: `RBI SB CS SO HBP SH SF`
+  - 투구: `HR`
+  - 수비: `GS InnOuts PO A E DP`
+- 화면에는 `—`로 표시, 순위 집계에서는 제외
+- 합계는 기록이 있는 값만 더하고, 전 구간 미기록이면 합계도 `null`
+- 비율 계산(OBP 등)에서는 null을 0으로 본다 (bbref와 동일)
+
+### 2. 1위 강조는 "표시된 값"과 "리그"로 판정한다
+
+`isSeasonLeadingValue(year, lgID, category, value, AB)`를 쓴다.
+**선수 ID로 판정하면 안 된다** — 시즌 중 트레이드된 선수는 팀별 행에 부분 기록만 적히므로,
+합계가 1위여도 개별 행의 25·52 같은 숫자에 "1위" 표시가 붙는다(실제로 발생했음).
+
+- 팀이 나뉜 시즌의 **개별 행은 강조 대상에서 제외**하고, TOTAL 행의 합계만 비교한다
+  (`seasonRows.ts`의 `isGroupTotal`)
+- 비율 스탯(타율·OPS)은 규정 타수(시즌 300)를 채운 기록만 1위로 인정
+- 리그가 다르면 합치지 않는다. 수비는 포지션까지 같아야 합친다
+
+### 3. 리그 구분 기준
+
+| 화면 | 기준 |
+|---|---|
+| 기록표 1위 강조 | **리그별** (같은 해 같은 리그) |
+| 리더보드 — 시즌 | 전체 / 리그 선택 (`?lg=AL`) |
+| 리더보드 — 통산 | **리그 통합** (커리어가 여러 리그에 걸치므로 나누지 않음) |
+
+2025판부터 니그로리그(NNL·NAL·NN2·ECL 등)가 포함되어 리그 코드가 19종이다.
+MLB가 2024년 공식 편입한 기록이므로 집계에 포함하는 것이 맞다.
+
+### 4. `cacheComponents: false`는 의도된 설정
+
+`next.config.ts`에서 끈 상태다. 켜면 모든 동적 라우트가 스트리밍되어 **응답 헤더가 먼저 나가고
+`notFound()`가 상태 코드를 바꿀 수 없다** → 없는 선수·구단에도 HTTP 200이 나간다.
+켜야 할 이유가 생기면 404 처리 방법(미들웨어 등)을 함께 마련할 것.
+
+---
+
+## 데이터셋 교체 절차
+
+SABR가 매년 새 릴리스를 낸다. **스키마가 조용히 바뀌므로 덮어쓰기 전에 확인할 것.**
+2023→2025 교체 때 실제로 세 가지가 바뀌어 있었다.
+
+1. **인코딩**: Latin-1 → UTF-8 전환. `csv.ts`가 바이트를 보고 판별하므로 보통은 그대로 동작하지만,
+   새 인코딩이 나오면 `decodeCsv`를 손봐야 한다
+2. **BOM**: People.csv·Teams.csv에 UTF-8 BOM 추가. Teams.csv는 첫 컬럼이 `yearID`라
+   BOM을 안 벗기면 컬럼 조회가 **예외로 죽는다**
+3. **컬럼 삭제**: Batting.csv에서 `G_batting`·`G_old` 제거
+
+교체 순서:
+
+```bash
+# 1) 헤더 비교 — 컬럼명 변경·BOM 확인
+head -1 <새경로>/Teams.csv | od -c | head -2
+
+# 2) 인코딩·개행 확인 (UTF-8 유효성, BOM, CRLF)
+
+# 3) 쓰는 파일만 복사
+#    People / Batting / Pitching / Fielding / Teams / TeamsFranchises + readme
+
+# 4) npx tsc --noEmit && npx next build
+# 5) 과거 기록이 그대로인지 확인 (루스 714홈런, 로즈 4256안타 등)
+# 6) src/app/page.tsx·lib/lahman.ts의 연도 표기 갱신
+```
+
+`data/lahman`은 25MB이며 git에 커밋되지 않은 상태다. 커밋할지 `.gitignore`에 넣을지는 미정.
+
+---
+
+## 알려진 한계
+
+- **OPS+ 미구현**: 리그 평균·구장 보정(park factor)이 필요해 `—`로 표시
+- **Lahman과 bbref 수치가 다른 항목이 있다**: 예) 루스 통산 타점 Lahman 2217 / bbref 2214.
+  화면 값이 bbref와 다르면 먼저 원본 CSV를 직접 합산해 검산할 것 — 대개 데이터셋 차이다
+- 시즌 나이는 bbref 기준(그해 6월 30일 현재 만 나이, `lib/age.ts`). 월·일 미기록 선수만 연도 차이로 어림.
+  인물 정보 나이는 생존=오늘 기준·사망=향년. 사망일이 없는데 100세 이상이면 "사망 미기록"으로 보고 숨긴다
+- 선수 기록표의 팀 링크는 현존 프랜차이즈만(`getTeamSeasonHref`). 해체 구단 페이지는 404라 링크하지 않는다
+- PA는 미기록 구성요소를 0으로 보고 계산하므로 옛 시즌은 근사값
+
+---
+
+## 검증 관례
+
+변경 후에는 아래를 돌린다. 과거 QA에서 실제로 잡힌 항목들이다.
+
+1. `npx tsc --noEmit` → `npx next build`
+2. `npm start` 후 주요 경로: 홈·`/teams`·`/glossary`·`/leaders`(전체/AL/NL/옛 시즌)·
+   선수 상세(타격+투구+수비 모두 있는 `ruthba01`, 트레이드 시즌 `henderi01`,
+   3팀 시즌 `piazzmi01`, 리그 이동 `machama01`, 투수 `riverma01`, 니그로리그 `gibsojo99`)
+3. **404 확인**: `/players/__nope__`·`/teams/__nope__`·`/teams/BSN`(해체 구단)이 모두 404여야 한다
+4. **잘못된 파라미터**: `?year=bogus`·`?lg=ZZZ`·`?rosterYear=bogus`가 기본값으로 폴백되는지
+5. **기록 정확성 스팟 체크**: 루스 1927년 60홈런·통산 714, 본즈 762, 로즈 4256안타,
+   라이언 5714삼진, 사이영 511승, 오지 스미스 1980년 621어시스트
+6. **강조 회귀**: 헨더슨 1989년 개별 행 미강조 + `2TM` 합계 77도루 강조,
+   1884년 도루 `—` 미강조, 리더보드 리그 1위와 기록표 강조 일치
+7. 테스트용 임시 파일·백그라운드 서버 정리

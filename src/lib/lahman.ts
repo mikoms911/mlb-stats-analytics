@@ -1,0 +1,538 @@
+import path from "node:path";
+import { readCsv, toInt, toIntOrNull } from "./csv";
+import {
+  computeRates,
+  computePitchingRates,
+  computeFieldingPct,
+  computePlateAppearances,
+} from "./stats";
+import { BattingSeason, PitchingSeason, FieldingSeason, Stat } from "./types";
+import { seasonAge } from "./age";
+
+// Lahman Baseball Database (lahman_1871-2025_csv) 기반 — 실제 MLB 팀·선수 기록.
+// 2025판부터 Seamheads 니그로리그 기록이 함께 들어 있다(MLB가 2024년 공식 편입).
+const DATA_DIR = path.join(process.cwd(), "data", "lahman");
+const csvPath = (name: string) => path.join(DATA_DIR, name);
+
+/** 첫 호출에서 한 번만 만들고 이후에는 같은 값을 돌려준다. */
+function lazy<T>(create: () => T): () => T {
+  let value: T;
+  let created = false;
+  return () => {
+    if (!created) {
+      value = create();
+      created = true;
+    }
+    return value;
+  };
+}
+
+function groupBy<T, K>(items: T[], keyOf: (item: T) => K): Map<K, T[]> {
+  const map = new Map<K, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const list = map.get(key);
+    if (list) list.push(item);
+    else map.set(key, [item]);
+  }
+  return map;
+}
+
+const teamYearKey = (teamID: string, year: number) => `${teamID}-${year}`;
+
+/** 선수의 연도별 출전 기록 한 줄(같은 해에 팀을 옮기면 stint가 나뉜다). */
+interface Stint {
+  playerID: string;
+  teamID: string;
+  year: number;
+}
+
+/** 원본 행을 필요할 때 읽고, 조회 축(전체/선수별/팀·연도별)도 필요할 때만 만든다. */
+function stintStore<T extends Stint>(load: () => T[]) {
+  const all = lazy(load);
+  return {
+    all,
+    byPlayer: lazy(() => groupBy(all(), (s) => s.playerID)),
+    byTeamYear: lazy(() => groupBy(all(), (s) => teamYearKey(s.teamID, s.year))),
+  };
+}
+
+// ---------------------------------------------------------------- 팀
+
+export interface TeamSeason {
+  year: number;
+  lgID: string;
+  teamID: string;
+  franchID: string;
+  divID: string;
+  rank: number;
+  G: number;
+  W: number;
+  L: number;
+  R: number;
+  RA: number;
+  attendance: number | null;
+  name: string;
+  divWin: boolean;
+  wcWin: boolean;
+  lgWin: boolean;
+  wsWin: boolean;
+}
+
+const teamSeasons = lazy((): TeamSeason[] => {
+  const t = readCsv(csvPath("Teams.csv"));
+  const c = {
+    year: t.col("yearID"),
+    lgID: t.col("lgID"),
+    teamID: t.col("teamID"),
+    franchID: t.col("franchID"),
+    divID: t.col("divID"),
+    rank: t.col("Rank"),
+    G: t.col("G"),
+    W: t.col("W"),
+    L: t.col("L"),
+    R: t.col("R"),
+    RA: t.col("RA"),
+    attendance: t.col("attendance"),
+    name: t.col("name"),
+    divWin: t.col("DivWin"),
+    wcWin: t.col("WCWin"),
+    lgWin: t.col("LgWin"),
+    wsWin: t.col("WSWin"),
+  };
+
+  return t.rows.map((r) => ({
+    year: toInt(r[c.year]),
+    lgID: r[c.lgID],
+    teamID: r[c.teamID],
+    franchID: r[c.franchID],
+    divID: r[c.divID],
+    rank: toInt(r[c.rank]),
+    G: toInt(r[c.G]),
+    W: toInt(r[c.W]),
+    L: toInt(r[c.L]),
+    R: toInt(r[c.R]),
+    RA: toInt(r[c.RA]),
+    attendance: toIntOrNull(r[c.attendance]),
+    name: r[c.name],
+    divWin: r[c.divWin] === "Y",
+    wcWin: r[c.wcWin] === "Y",
+    lgWin: r[c.lgWin] === "Y",
+    wsWin: r[c.wsWin] === "Y",
+  }));
+});
+
+/** 데이터셋의 마지막 시즌 (2025판이면 2025). "현역" 판정 기준. */
+export const getLatestSeasonYear = lazy(() =>
+  teamSeasons().reduce((max, s) => Math.max(max, s.year), 0)
+);
+
+/** 프랜차이즈별 시즌을 연도 오름차순으로 미리 묶어둔다. */
+const seasonsByFranchise = lazy(() => {
+  const map = groupBy(teamSeasons(), (s) => s.franchID);
+  for (const list of map.values()) list.sort((a, b) => a.year - b.year);
+  return map;
+});
+
+export function getFranchiseSeasons(franchID: string): TeamSeason[] {
+  return seasonsByFranchise().get(franchID) ?? [];
+}
+
+// 각 프랜차이즈의 가장 최근 시즌 이름을 "현재 팀명"으로 사용
+export function getFranchiseCurrentName(franchID: string): string {
+  const seasons = getFranchiseSeasons(franchID);
+  return seasons[seasons.length - 1]?.name ?? franchID;
+}
+
+export interface Franchise {
+  franchID: string;
+  franchName: string;
+  active: boolean;
+}
+
+const franchises = lazy((): Franchise[] => {
+  const t = readCsv(csvPath("TeamsFranchises.csv"));
+  const cID = t.col("franchID");
+  const cName = t.col("franchName");
+  const cActive = t.col("active");
+
+  return t.rows.map((r) => ({
+    franchID: r[cID],
+    franchName: r[cName],
+    active: r[cActive] === "Y",
+  }));
+});
+
+const activeFranchises = lazy(() => franchises().filter((f) => f.active));
+
+export function getActiveFranchises(): Franchise[] {
+  return activeFranchises();
+}
+
+const activeFranchiseByID = lazy(
+  () => new Map(activeFranchises().map((f) => [f.franchID, f]))
+);
+
+export function getActiveFranchise(franchID: string): Franchise | undefined {
+  return activeFranchiseByID().get(franchID);
+}
+
+const franchIDByTeamYear = lazy(
+  () => new Map(teamSeasons().map((s) => [teamYearKey(s.teamID, s.year), s.franchID]))
+);
+
+/**
+ * 선수 기록의 팀 칸 → 그 시즌 구단 페이지(해당 연도 로스터) 링크.
+ * 구단 페이지는 현존 프랜차이즈만 있으므로(해체 구단은 404) 그 외에는 null.
+ */
+export function getTeamSeasonHref(teamID: string, year: number): string | null {
+  const franchID = franchIDByTeamYear().get(teamYearKey(teamID, year));
+  if (!franchID || !getActiveFranchise(franchID)) return null;
+  return `/teams/${franchID}?rosterYear=${year}#roster`;
+}
+
+// ---------------------------------------------------------------- 선수 인물 정보
+
+export interface PlayerBio {
+  playerID: string;
+  fullName: string;
+  birthDate: string | null;
+  deathDate: string | null;
+  weightLb: number | null;
+  heightIn: number | null;
+  bats: string;
+  throws: string;
+  debut: string;
+  finalGame: string;
+}
+
+const peopleByID = lazy((): Map<string, PlayerBio> => {
+  const t = readCsv(csvPath("People.csv"));
+  const c = {
+    playerID: t.col("playerID"),
+    birthYear: t.col("birthYear"),
+    birthMonth: t.col("birthMonth"),
+    birthDay: t.col("birthDay"),
+    deathYear: t.col("deathYear"),
+    deathMonth: t.col("deathMonth"),
+    deathDay: t.col("deathDay"),
+    nameFirst: t.col("nameFirst"),
+    nameLast: t.col("nameLast"),
+    weight: t.col("weight"),
+    height: t.col("height"),
+    bats: t.col("bats"),
+    throws: t.col("throws"),
+    debut: t.col("debut"),
+    finalGame: t.col("finalGame"),
+  };
+
+  // 월/일이 비어 있는 옛 기록은 연도만 남긴다 ("YYYY" 또는 "YYYY-MM-DD").
+  const joinDate = (year: string, month: string, day: string): string | null =>
+    year === ""
+      ? null
+      : month === "" || day === ""
+        ? year
+        : `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+
+  const index = new Map<string, PlayerBio>();
+  for (const r of t.rows) {
+    index.set(r[c.playerID], {
+      playerID: r[c.playerID],
+      fullName: `${r[c.nameFirst]} ${r[c.nameLast]}`.trim(),
+      birthDate: joinDate(r[c.birthYear], r[c.birthMonth], r[c.birthDay]),
+      deathDate: joinDate(r[c.deathYear], r[c.deathMonth], r[c.deathDay]),
+      weightLb: toIntOrNull(r[c.weight]),
+      heightIn: toIntOrNull(r[c.height]),
+      bats: r[c.bats],
+      throws: r[c.throws],
+      debut: r[c.debut],
+      finalGame: r[c.finalGame],
+    });
+  }
+  return index;
+});
+
+const allPlayers = lazy(() => [...peopleByID().values()]);
+
+export function getPlayerBio(playerID: string): PlayerBio | undefined {
+  return peopleByID().get(playerID);
+}
+
+/** "Rodriguez"로 "Rodríguez"를 찾을 수 있도록 악센트를 벗기고 소문자로 맞춘다. */
+export function normalizeForSearch(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+}
+
+export interface PlayerSearchEntry {
+  playerID: string;
+  fullName: string;
+  debut: string;
+  searchKey: string;
+}
+
+/** 이름 검색용 인덱스. 정규화를 요청마다 반복하지 않도록 한 번만 만든다. */
+const playerSearchIndex = lazy((): PlayerSearchEntry[] =>
+  allPlayers().map((p) => ({
+    playerID: p.playerID,
+    fullName: p.fullName,
+    debut: p.debut,
+    searchKey: normalizeForSearch(p.fullName),
+  }))
+);
+
+export function getPlayerSearchIndex(): PlayerSearchEntry[] {
+  return playerSearchIndex();
+}
+
+// ---------------------------------------------------------------- 타격
+
+// RBI·SB·CS·SO·HBP·SH·SF는 공식 기록 이전 시즌이 비어 있어 Stat(null 허용)이다.
+export interface BattingStint extends Stint {
+  stint: number;
+  lgID: string;
+  G: number;
+  AB: number;
+  R: number;
+  H: number;
+  doubles: number;
+  triples: number;
+  HR: number;
+  RBI: Stat;
+  SB: Stat;
+  CS: Stat;
+  BB: number;
+  SO: Stat;
+  HBP: Stat;
+  SH: Stat;
+  SF: Stat;
+}
+
+const batting = stintStore((): BattingStint[] => {
+  const t = readCsv(csvPath("Batting.csv"));
+  const c = {
+    playerID: t.col("playerID"),
+    year: t.col("yearID"),
+    stint: t.col("stint"),
+    teamID: t.col("teamID"),
+    lgID: t.col("lgID"),
+    G: t.col("G"),
+    AB: t.col("AB"),
+    R: t.col("R"),
+    H: t.col("H"),
+    doubles: t.col("2B"),
+    triples: t.col("3B"),
+    HR: t.col("HR"),
+    RBI: t.col("RBI"),
+    SB: t.col("SB"),
+    CS: t.col("CS"),
+    BB: t.col("BB"),
+    SO: t.col("SO"),
+    HBP: t.col("HBP"),
+    SH: t.col("SH"),
+    SF: t.col("SF"),
+  };
+
+  return t.rows.map((r) => ({
+    playerID: r[c.playerID],
+    year: toInt(r[c.year]),
+    stint: toInt(r[c.stint]),
+    teamID: r[c.teamID],
+    lgID: r[c.lgID],
+    G: toInt(r[c.G]),
+    AB: toInt(r[c.AB]),
+    R: toInt(r[c.R]),
+    H: toInt(r[c.H]),
+    doubles: toInt(r[c.doubles]),
+    triples: toInt(r[c.triples]),
+    HR: toInt(r[c.HR]),
+    RBI: toIntOrNull(r[c.RBI]),
+    SB: toIntOrNull(r[c.SB]),
+    CS: toIntOrNull(r[c.CS]),
+    BB: toInt(r[c.BB]),
+    SO: toIntOrNull(r[c.SO]),
+    HBP: toIntOrNull(r[c.HBP]),
+    SH: toIntOrNull(r[c.SH]),
+    SF: toIntOrNull(r[c.SF]),
+  }));
+});
+
+export function getAllBattingStints(): BattingStint[] {
+  return batting.all();
+}
+
+function toBattingSeason(stint: BattingStint, age: number | null): BattingSeason {
+  return {
+    ...stint,
+    age,
+    PA: computePlateAppearances(stint),
+    ...computeRates(stint),
+    OPSplus: null,
+  };
+}
+
+// 시즌 나이는 bbref 기준(그해 6월 30일 현재 만 나이) — lib/age.ts
+export function getPlayerBattingSeasons(playerID: string): BattingSeason[] {
+  const birthDate = getPlayerBio(playerID)?.birthDate ?? null;
+  const stints = batting.byPlayer().get(playerID) ?? [];
+  return stints.map((s) => toBattingSeason(s, seasonAge(birthDate, s.year)));
+}
+
+export function getTeamYearBattingSeasons(teamID: string, year: number): BattingSeason[] {
+  const stints = batting.byTeamYear().get(teamYearKey(teamID, year)) ?? [];
+  return stints.map((s) => toBattingSeason(s, null));
+}
+
+// ---------------------------------------------------------------- 투구
+
+export interface PitchingStint extends Stint {
+  stint: number;
+  lgID: string;
+  W: number;
+  L: number;
+  G: number;
+  GS: number;
+  CG: number;
+  SHO: number;
+  SV: number;
+  IPouts: number;
+  H: number;
+  R: number;
+  ER: number;
+  HR: Stat;
+  BB: number;
+  SO: number;
+}
+
+const pitching = stintStore((): PitchingStint[] => {
+  const t = readCsv(csvPath("Pitching.csv"));
+  const c = {
+    playerID: t.col("playerID"),
+    year: t.col("yearID"),
+    stint: t.col("stint"),
+    teamID: t.col("teamID"),
+    lgID: t.col("lgID"),
+    W: t.col("W"),
+    L: t.col("L"),
+    G: t.col("G"),
+    GS: t.col("GS"),
+    CG: t.col("CG"),
+    SHO: t.col("SHO"),
+    SV: t.col("SV"),
+    IPouts: t.col("IPouts"),
+    H: t.col("H"),
+    R: t.col("R"),
+    ER: t.col("ER"),
+    HR: t.col("HR"),
+    BB: t.col("BB"),
+    SO: t.col("SO"),
+  };
+
+  return t.rows.map((r) => ({
+    playerID: r[c.playerID],
+    year: toInt(r[c.year]),
+    stint: toInt(r[c.stint]),
+    teamID: r[c.teamID],
+    lgID: r[c.lgID],
+    W: toInt(r[c.W]),
+    L: toInt(r[c.L]),
+    G: toInt(r[c.G]),
+    GS: toInt(r[c.GS]),
+    CG: toInt(r[c.CG]),
+    SHO: toInt(r[c.SHO]),
+    SV: toInt(r[c.SV]),
+    IPouts: toInt(r[c.IPouts]),
+    H: toInt(r[c.H]),
+    R: toInt(r[c.R]),
+    ER: toInt(r[c.ER]),
+    HR: toIntOrNull(r[c.HR]),
+    BB: toInt(r[c.BB]),
+    SO: toInt(r[c.SO]),
+  }));
+});
+
+export function getAllPitchingStints(): PitchingStint[] {
+  return pitching.all();
+}
+
+export function getPlayerPitchingSeasons(playerID: string): PitchingSeason[] {
+  const stints = pitching.byPlayer().get(playerID) ?? [];
+  return stints.map((s) => ({ ...s, ...computePitchingRates(s) }));
+}
+
+// ---------------------------------------------------------------- 수비
+
+export interface FieldingStint extends Stint {
+  stint: number;
+  lgID: string;
+  pos: string;
+  G: number;
+  GS: Stat;
+  innOuts: Stat;
+  PO: Stat;
+  A: Stat;
+  E: Stat;
+  DP: Stat;
+}
+
+const fielding = stintStore((): FieldingStint[] => {
+  const t = readCsv(csvPath("Fielding.csv"));
+  const c = {
+    playerID: t.col("playerID"),
+    year: t.col("yearID"),
+    stint: t.col("stint"),
+    teamID: t.col("teamID"),
+    lgID: t.col("lgID"),
+    pos: t.col("POS"),
+    G: t.col("G"),
+    GS: t.col("GS"),
+    innOuts: t.col("InnOuts"),
+    PO: t.col("PO"),
+    A: t.col("A"),
+    E: t.col("E"),
+    DP: t.col("DP"),
+  };
+
+  return t.rows.map((r) => ({
+    playerID: r[c.playerID],
+    year: toInt(r[c.year]),
+    stint: toInt(r[c.stint]),
+    teamID: r[c.teamID],
+    lgID: r[c.lgID],
+    pos: r[c.pos],
+    G: toInt(r[c.G]),
+    GS: toIntOrNull(r[c.GS]),
+    innOuts: toIntOrNull(r[c.innOuts]),
+    PO: toIntOrNull(r[c.PO]),
+    A: toIntOrNull(r[c.A]),
+    E: toIntOrNull(r[c.E]),
+    DP: toIntOrNull(r[c.DP]),
+  }));
+});
+
+export function getPlayerFieldingSeasons(playerID: string): FieldingSeason[] {
+  const stints = fielding.byPlayer().get(playerID) ?? [];
+  return stints.map((s) => ({ ...s, fldPct: computeFieldingPct(s) }));
+}
+
+// 커리어 통산 최다 출전 포지션을 주 포지션으로 사용
+export function getPlayerPrimaryPosition(playerID: string): string | null {
+  const stints = fielding.byPlayer().get(playerID) ?? [];
+
+  const gamesByPos = new Map<string, number>();
+  for (const s of stints) {
+    gamesByPos.set(s.pos, (gamesByPos.get(s.pos) ?? 0) + s.G);
+  }
+
+  let bestPos: string | null = null;
+  let bestG = -1;
+  for (const [pos, g] of gamesByPos) {
+    if (g > bestG) {
+      bestG = g;
+      bestPos = pos;
+    }
+  }
+  return bestPos;
+}

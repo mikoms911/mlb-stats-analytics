@@ -177,6 +177,15 @@ export function getActiveFranchise(franchID: string): Franchise | undefined {
   return activeFranchiseByID().get(franchID);
 }
 
+const teamGamesByTeamYear = lazy(
+  () => new Map(teamSeasons().map((s) => [teamYearKey(s.teamID, s.year), s.G]))
+);
+
+/** 그 시즌 팀의 경기 수 — 규정타석·규정이닝의 기준. */
+export function getTeamGames(teamID: string, year: number): number {
+  return teamGamesByTeamYear().get(teamYearKey(teamID, year)) ?? 0;
+}
+
 const franchIDByTeamYear = lazy(
   () => new Map(teamSeasons().map((s) => [teamYearKey(s.teamID, s.year), s.franchID]))
 );
@@ -404,6 +413,11 @@ export interface PitchingStint extends Stint {
   HR: Stat;
   BB: number;
   SO: number;
+  // 피안타율·피출루율 계산용. BFP는 1922–25 일부, HBP는 1886년 이전, SH·SF는 1969년 이전이 비어 있다.
+  BFP: Stat;
+  HBP: Stat;
+  SH: Stat;
+  SF: Stat;
 }
 
 const pitching = stintStore((): PitchingStint[] => {
@@ -428,6 +442,10 @@ const pitching = stintStore((): PitchingStint[] => {
     HR: t.col("HR"),
     BB: t.col("BB"),
     SO: t.col("SO"),
+    BFP: t.col("BFP"),
+    HBP: t.col("HBP"),
+    SH: t.col("SH"),
+    SF: t.col("SF"),
   };
 
   return t.rows.map((r) => ({
@@ -436,6 +454,10 @@ const pitching = stintStore((): PitchingStint[] => {
     stint: toInt(r[c.stint]),
     teamID: r[c.teamID],
     lgID: r[c.lgID],
+    BFP: toIntOrNull(r[c.BFP]),
+    HBP: toIntOrNull(r[c.HBP]),
+    SH: toIntOrNull(r[c.SH]),
+    SF: toIntOrNull(r[c.SF]),
     W: toInt(r[c.W]),
     L: toInt(r[c.L]),
     G: toInt(r[c.G]),

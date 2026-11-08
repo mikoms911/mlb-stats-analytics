@@ -1,42 +1,207 @@
-import { getAllBattingStints, getPlayerBio, BattingStint } from "./lahman";
-import { computeRates } from "./stats";
+import {
+  getAllBattingStints,
+  getAllPitchingStints,
+  getPlayerBio,
+  getTeamGames,
+  BattingStint,
+  PitchingStint,
+} from "./lahman";
+import { computeRates, computePlateAppearances, computePitchingRates } from "./stats";
 import { Stat } from "./types";
 
-export type LeaderCategoryKey = "HR" | "RBI" | "H" | "SB" | "BA" | "OPS";
+// ================================================================ 부문 정의
 
-export interface LeaderCategory {
-  key: LeaderCategoryKey;
+export type LeaderGroup = "batting" | "pitching";
+export type ValueFormat = "int" | "avg" | "rate2" | "ip";
+
+// 키는 기록표의 컬럼 키와 같게 둔다 → 기록표 1위 강조가 같은 부문 정의를 그대로 쓴다.
+export type BattingLeaderKey =
+  | "H" | "doubles" | "triples" | "HR" | "RBI" | "R" | "BB" | "SB"
+  | "BA" | "OBP" | "SLG" | "OPS";
+export type PitchingLeaderKey =
+  | "W" | "SV" | "SO" | "IPouts" | "SHO" | "ERA" | "WHIP" | "oppBA" | "oppOBP";
+export type LeaderCategoryKey = BattingLeaderKey | PitchingLeaderKey;
+
+export interface LeaderCategory<K extends LeaderCategoryKey = LeaderCategoryKey> {
+  key: K;
   label: string;
-  isAvg: boolean;
+  format: ValueFormat;
+  /** 비율 스탯 — 규정타석/규정이닝을 채워야 순위에 든다 */
+  rate: boolean;
+  /** 평균자책점처럼 낮을수록 좋은 부문 */
+  lowerIsBetter: boolean;
 }
 
-export const LEADER_CATEGORIES: LeaderCategory[] = [
-  { key: "HR", label: "홈런", isAvg: false },
-  { key: "RBI", label: "타점", isAvg: false },
-  { key: "H", label: "안타", isAvg: false },
-  { key: "SB", label: "도루", isAvg: false },
-  { key: "BA", label: "타율", isAvg: true },
-  { key: "OPS", label: "OPS", isAvg: true },
+const cat = <K extends LeaderCategoryKey>(
+  key: K,
+  label: string,
+  format: ValueFormat = "int",
+  opts: { rate?: boolean; lowerIsBetter?: boolean } = {}
+): LeaderCategory<K> => ({ key, label, format, rate: opts.rate ?? false, lowerIsBetter: opts.lowerIsBetter ?? false });
+
+export const BATTING_CATEGORIES: LeaderCategory<BattingLeaderKey>[] = [
+  cat("HR", "홈런"),
+  cat("H", "안타"),
+  cat("doubles", "2루타"),
+  cat("triples", "3루타"),
+  cat("RBI", "타점"),
+  cat("R", "득점"),
+  cat("BB", "볼넷"),
+  cat("SB", "도루"),
+  cat("BA", "타율", "avg", { rate: true }),
+  cat("OBP", "출루율", "avg", { rate: true }),
+  cat("SLG", "장타율", "avg", { rate: true }),
+  cat("OPS", "OPS", "avg", { rate: true }),
 ];
 
-const CATEGORY_BY_KEY = new Map(LEADER_CATEGORIES.map((c) => [c.key, c]));
+export const PITCHING_CATEGORIES: LeaderCategory<PitchingLeaderKey>[] = [
+  cat("W", "승"),
+  cat("SV", "세이브"),
+  cat("SO", "탈삼진"),
+  cat("IPouts", "이닝", "ip"),
+  cat("SHO", "완봉"),
+  cat("ERA", "평균자책점", "rate2", { rate: true, lowerIsBetter: true }),
+  cat("WHIP", "WHIP", "rate2", { rate: true, lowerIsBetter: true }),
+  cat("oppBA", "피안타율", "avg", { rate: true, lowerIsBetter: true }),
+  cat("oppOBP", "피출루율", "avg", { rate: true, lowerIsBetter: true }),
+];
 
-export function isLeaderCategoryKey(key: string): key is LeaderCategoryKey {
-  return CATEGORY_BY_KEY.has(key as LeaderCategoryKey);
+export const CATEGORIES_BY_GROUP = {
+  batting: BATTING_CATEGORIES,
+  pitching: PITCHING_CATEGORIES,
+} as const;
+
+const BATTING_KEYS = new Set<string>(BATTING_CATEGORIES.map((c) => c.key));
+
+/** 타격 기록표의 컬럼이 리더 부문인지 (투구의 SO 등과 섞이지 않게 그룹별로 판정) */
+export function isBattingLeaderKey(key: string): key is BattingLeaderKey {
+  return BATTING_KEYS.has(key);
 }
 
-const isRateCategory = (category: LeaderCategoryKey) => CATEGORY_BY_KEY.get(category)!.isAvg;
+// ================================================================ 규정 기준 (bbref와 동일)
 
-// 비율 스탯(타율·OPS) 순위는 최소 타수를 채워야 자격 — 적은 타수의 우연한 고타율이 1위로 왜곡되는 것 방지
-export const SEASON_MIN_AB = 300;
-const CAREER_MIN_AB = 1000;
+/** 시즌 규정타석 = 팀 경기 수 × 3.1 (162경기 → 502) */
+const PA_PER_TEAM_GAME = 3.1;
+/** 시즌 규정이닝 = 팀 경기 수 × 1이닝 (아웃카운트로 3) */
+const IPOUTS_PER_TEAM_GAME = 3;
+/** 통산: 3,000타석 / 1,000이닝 */
+const CAREER_MIN_VOLUME: Record<LeaderGroup, number> = { batting: 3000, pitching: 3000 };
 
-export interface LeaderEntry {
-  rank: number;
-  playerId: string;
-  playerName: string;
+export const QUALIFICATION_NOTE: Record<LeaderGroup, { season: string; career: string }> = {
+  batting: { season: "규정타석: 팀 경기 수 × 3.1 (162경기 기준 502타석)", career: "통산 3,000타석 이상" },
+  pitching: { season: "규정이닝: 팀 경기 수 × 1 (162경기 기준 162이닝)", career: "통산 1,000이닝 이상" },
+};
+
+type Scope = "season" | "career";
+
+function minVolume(group: LeaderGroup, scope: Scope, teamGames: number): number {
+  if (scope === "career") return CAREER_MIN_VOLUME[group];
+  return group === "batting"
+    ? Math.round(teamGames * PA_PER_TEAM_GAME)
+    : teamGames * IPOUTS_PER_TEAM_GAME;
+}
+
+// ================================================================ 집계
+
+/** 한 선수가 어떤 범위(한 리그의 한 시즌, 한 시즌 전체, 커리어)에 쌓은 합계. */
+interface Aggregate<K extends string> {
+  playerID: string;
+  /** 범위 안에서 가장 많이 뛴 팀 (리더보드 표시용) */
   team: string;
-  value: number;
+  /** 규정 판정 값 — 타자는 타석(PA), 투수는 아웃카운트(IPouts) */
+  volume: number;
+  /**
+   * 소속 팀 경기 수 — 시즌 규정의 기준. 시즌 중 이적했으면 가장 많은 쪽.
+   * 니그로리그는 같은 리그 안에서도 팀 경기 수가 36~70경기로 크게 달라 리그 단위가 아니라 팀 단위로 본다.
+   */
+  teamGames: number;
+  values: Record<K, Stat>;
+}
+
+interface BattingAggregate extends Aggregate<BattingLeaderKey> {
+  AB: number;
+}
+type PitchingAggregate = Aggregate<PitchingLeaderKey>;
+
+const add = (acc: Stat, v: Stat): Stat => (v === null ? acc : (acc ?? 0) + v);
+const z = (v: Stat): number => v ?? 0;
+
+function aggregateBatting(playerID: string, stints: BattingStint[]): BattingAggregate {
+  let AB = 0, H = 0, doubles = 0, triples = 0, HR = 0, BB = 0, R = 0, PA = 0, teamGames = 0;
+  // 미기록 구간이 섞이면 합계도 미기록으로 두기 위해 따로 센다.
+  let RBI: Stat = null, SB: Stat = null, HBP: Stat = null, SF: Stat = null;
+  let team = stints[0].teamID;
+  let teamAB = -1;
+
+  for (const s of stints) {
+    AB += s.AB;
+    H += s.H;
+    doubles += s.doubles;
+    triples += s.triples;
+    HR += s.HR;
+    BB += s.BB;
+    R += s.R;
+    PA += computePlateAppearances(s);
+    RBI = add(RBI, s.RBI);
+    SB = add(SB, s.SB);
+    HBP = add(HBP, s.HBP);
+    SF = add(SF, s.SF);
+    teamGames = Math.max(teamGames, getTeamGames(s.teamID, s.year));
+    if (s.AB > teamAB) {
+      teamAB = s.AB;
+      team = s.teamID;
+    }
+  }
+
+  const { BA, OBP, SLG, OPS } = computeRates({ AB, H, BB, doubles, triples, HR, HBP, SF });
+  return {
+    playerID, team, AB, volume: PA, teamGames,
+    values: { H, doubles, triples, HR, RBI, R, BB, SB, BA, OBP, SLG, OPS },
+  };
+}
+
+function aggregatePitching(playerID: string, stints: PitchingStint[]): PitchingAggregate {
+  let W = 0, SV = 0, SO = 0, IPouts = 0, SHO = 0, H = 0, ER = 0, BB = 0, teamGames = 0;
+  let HBP: Stat = null, SH: Stat = null, SF: Stat = null;
+  // 상대 타자 수(BFP)가 한 구간이라도 비면 피안타율·피출루율의 분모를 알 수 없어 미기록으로 둔다.
+  let BFP: Stat = 0;
+  let team = stints[0].teamID;
+  let teamOuts = -1;
+
+  for (const s of stints) {
+    W += s.W;
+    SV += s.SV;
+    SO += s.SO;
+    IPouts += s.IPouts;
+    SHO += s.SHO;
+    H += s.H;
+    ER += s.ER;
+    BB += s.BB;
+    HBP = add(HBP, s.HBP);
+    SH = add(SH, s.SH);
+    SF = add(SF, s.SF);
+    BFP = BFP === null || s.BFP === null ? null : BFP + s.BFP;
+    teamGames = Math.max(teamGames, getTeamGames(s.teamID, s.year));
+    if (s.IPouts > teamOuts) {
+      teamOuts = s.IPouts;
+      team = s.teamID;
+    }
+  }
+
+  const { ERA, WHIP } = computePitchingRates({ IPouts, H, BB, ER });
+  // 상대 타수 = 상대 타자 수 − 볼넷 − 사구 − 희생번트 − 희생플라이 (미기록은 0으로 — 옛 시즌은 근사값)
+  const oppAB = BFP === null ? 0 : BFP - BB - z(HBP) - z(SH) - z(SF);
+  // 출루율 분모(타수+볼넷+사구+희생플라이) = 상대 타자 수 − 희생번트
+  const oppOBPDenom = BFP === null ? 0 : BFP - z(SH);
+
+  return {
+    playerID, team, volume: IPouts, teamGames,
+    values: {
+      W, SV, SO, IPouts, SHO, ERA, WHIP,
+      oppBA: oppAB > 0 ? H / oppAB : null,
+      oppOBP: oppOBPDenom > 0 ? (H + BB + z(HBP)) / oppOBPDenom : null,
+    },
+  };
 }
 
 function lazy<T>(create: () => T): () => T {
@@ -51,106 +216,168 @@ function lazy<T>(create: () => T): () => T {
   };
 }
 
-/** 한 선수가 어떤 범위(한 리그의 한 시즌, 한 시즌 전체, 커리어)에 쌓은 타격 합계. */
-interface BatterAggregate {
-  playerID: string;
-  team: string;
-  AB: number;
-  values: Record<LeaderCategoryKey, Stat>;
-}
-
-function aggregate(playerID: string, stints: BattingStint[]): BatterAggregate {
-  let AB = 0,
-    H = 0,
-    doubles = 0,
-    triples = 0,
-    HR = 0,
-    BB = 0;
-  // 미기록 구간이 섞이면 합계도 미기록으로 두기 위해 따로 센다.
-  let RBI: Stat = null,
-    SB: Stat = null,
-    HBP: Stat = null,
-    SF: Stat = null;
-  const add = (acc: Stat, v: Stat): Stat => (v === null ? acc : (acc ?? 0) + v);
-
-  // 같은 범위에서 여러 팀을 거친 선수는 타수가 가장 많은 팀을 대표 팀으로 표시
-  let team = stints[0].teamID;
-  let teamAB = -1;
-
-  for (const s of stints) {
-    AB += s.AB;
-    H += s.H;
-    doubles += s.doubles;
-    triples += s.triples;
-    HR += s.HR;
-    BB += s.BB;
-    RBI = add(RBI, s.RBI);
-    SB = add(SB, s.SB);
-    HBP = add(HBP, s.HBP);
-    SF = add(SF, s.SF);
-    if (s.AB > teamAB) {
-      teamAB = s.AB;
-      team = s.teamID;
-    }
+function groupBy<T, K>(items: T[], keyOf: (item: T) => K): Map<K, T[]> {
+  const map = new Map<K, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const list = map.get(key);
+    if (list) list.push(item);
+    else map.set(key, [item]);
   }
-
-  const { BA, OPS } = computeRates({ AB, H, BB, doubles, triples, HR, HBP, SF });
-
-  return { playerID, team, AB, values: { HR, RBI, H, SB, BA, OPS } };
-}
-
-function groupAggregates<K>(keyOf: (s: BattingStint) => K): Map<K, BatterAggregate[]> {
-  const stintsByKeyPlayer = new Map<K, Map<string, BattingStint[]>>();
-
-  for (const s of getAllBattingStints()) {
-    const key = keyOf(s);
-    let byPlayer = stintsByKeyPlayer.get(key);
-    if (!byPlayer) {
-      byPlayer = new Map();
-      stintsByKeyPlayer.set(key, byPlayer);
-    }
-    const list = byPlayer.get(s.playerID);
-    if (list) list.push(s);
-    else byPlayer.set(s.playerID, [s]);
-  }
-
-  const result = new Map<K, BatterAggregate[]>();
-  for (const [key, byPlayer] of stintsByKeyPlayer) {
-    const aggregates: BatterAggregate[] = [];
-    for (const [playerID, stints] of byPlayer) {
-      aggregates.push(aggregate(playerID, stints));
-    }
-    result.set(key, aggregates);
-  }
-  return result;
+  return map;
 }
 
 export const seasonLeagueKey = (year: number, lgID: string) => `${year}|${lgID}`;
 
-/** 리그별 시즌 합계 — 기록표의 1위 강조는 같은 리그 안에서만 비교한다. */
-const aggregatesByYearLeague = lazy(() =>
-  groupAggregates((s) => seasonLeagueKey(s.year, s.lgID))
-);
+/** 범위별 합계를 한 번만 만들어 두는 저장소 — 셀마다 재집계하지 않기 위함. */
+function aggregateStore<S extends { playerID: string; year: number; lgID: string }, A>(
+  stints: () => S[],
+  aggregate: (playerID: string, stints: S[]) => A
+) {
+  const build = (keyOf: (s: S) => string | number) =>
+    new Map(
+      [...groupBy(stints(), keyOf)].map(([key, list]) => [
+        key,
+        [...groupBy(list, (s) => s.playerID)].map(([id, own]) => aggregate(id, own)),
+      ])
+    );
+  return {
+    /** 리그별 시즌 — 기록표 1위 강조와 리더보드 리그 필터 */
+    byYearLeague: lazy(() => build((s) => seasonLeagueKey(s.year, s.lgID)) as Map<string, A[]>),
+    /** 시즌 전체(리그 통합) */
+    byYear: lazy(() => build((s) => s.year) as Map<number, A[]>),
+    career: lazy(() => [...groupBy(stints(), (s) => s.playerID)].map(([id, own]) => aggregate(id, own))),
+  };
+}
 
-/** 시즌 전체(리그 구분 없이) 합계 — 리더보드 화면이 쓴다. */
-const aggregatesByYear = lazy(() => groupAggregates((s) => s.year));
+const stores = {
+  batting: aggregateStore(getAllBattingStints, aggregateBatting),
+  pitching: aggregateStore(getAllPitchingStints, aggregatePitching),
+};
 
-const careerAggregates = lazy(() => {
-  const byPlayer = new Map<string, BattingStint[]>();
-  for (const s of getAllBattingStints()) {
-    const list = byPlayer.get(s.playerID);
-    if (list) list.push(s);
-    else byPlayer.set(s.playerID, [s]);
+// ================================================================ 순위
+
+export interface LeaderEntry {
+  rank: number;
+  playerId: string;
+  playerName: string;
+  team: string;
+  value: number;
+}
+
+function qualifies(a: Aggregate<string>, category: LeaderCategory, group: LeaderGroup, scope: Scope): boolean {
+  return !category.rate || a.volume >= minVolume(group, scope, a.teamGames);
+}
+
+/**
+ * 순위에 들 수 있는 값. 미기록(null)·규정 미달은 제외하고,
+ * 누적 부문의 0은 제외한다(세이브가 없던 시대에 "0세이브 1위"가 나오지 않도록).
+ */
+function rankableValue(a: Aggregate<string>, category: LeaderCategory, group: LeaderGroup, scope: Scope): number | null {
+  const value = (a.values as Record<string, Stat>)[category.key];
+  if (value === null || !qualifies(a, category, group, scope)) return null;
+  if (!category.rate && value <= 0) return null;
+  return value;
+}
+
+function rank(
+  aggregates: Aggregate<string>[],
+  category: LeaderCategory,
+  group: LeaderGroup,
+  scope: Scope,
+  limit: number
+): LeaderEntry[] {
+  const rows: { playerID: string; team: string; value: number }[] = [];
+  for (const a of aggregates) {
+    const value = rankableValue(a, category, group, scope);
+    if (value !== null) rows.push({ playerID: a.playerID, team: a.team, value });
+  }
+  const dir = category.lowerIsBetter ? 1 : -1;
+
+  return rows
+    .sort((x, y) => dir * (x.value - y.value))
+    .slice(0, limit)
+    .map((row, i) => ({
+      rank: i + 1,
+      playerId: row.playerID,
+      playerName: getPlayerBio(row.playerID)?.fullName ?? row.playerID,
+      team: row.team,
+      value: row.value,
+    }));
+}
+
+/** lgID를 주면 그 리그 안에서만, 주지 않으면 시즌 전체(리그 통합)에서 순위를 낸다. */
+export function getSeasonLeaders(
+  group: LeaderGroup,
+  year: number,
+  category: LeaderCategory,
+  limit = 10,
+  lgID?: string
+): LeaderEntry[] {
+  const store = stores[group];
+  const aggregates = lgID
+    ? (store.byYearLeague().get(seasonLeagueKey(year, lgID)) ?? [])
+    : (store.byYear().get(year) ?? []);
+  return rank(aggregates, category, group, "season", limit);
+}
+
+export function getCareerLeaders(group: LeaderGroup, category: LeaderCategory, limit = 10): LeaderEntry[] {
+  return rank(stores[group].career(), category, group, "career", limit);
+}
+
+// ================================================================ 기록표 1위 강조
+
+const leaderIdsCache = new Map<string, { value: number; ids: Set<string> } | null>();
+
+/** 그 해 그 리그 해당 부문의 1위 값과 1위 선수들(동률 포함). 순위에 들 기록이 없으면 null. */
+function getSeasonLeaderSet(group: LeaderGroup, year: number, lgID: string, category: LeaderCategory) {
+  const cacheKey = `${group}|${year}|${lgID}|${category.key}`;
+  const cached = leaderIdsCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+
+  let best: number | null = null;
+  let ids = new Set<string>();
+  for (const a of stores[group].byYearLeague().get(seasonLeagueKey(year, lgID)) ?? []) {
+    const value = rankableValue(a, category, group, "season");
+    if (value === null) continue;
+    const better = best === null || (category.lowerIsBetter ? value < best : value > best);
+    if (better) {
+      best = value;
+      ids = new Set([a.playerID]);
+    } else if (value === best) {
+      ids.add(a.playerID);
+    }
   }
 
-  const aggregates: BatterAggregate[] = [];
-  for (const [playerID, stints] of byPlayer) {
-    aggregates.push(aggregate(playerID, stints));
-  }
-  return aggregates;
-});
+  const result = best === null ? null : { value: best, ids };
+  leaderIdsCache.set(cacheKey, result);
+  return result;
+}
 
-const availableYears = lazy(() => [...aggregatesByYear().keys()].sort((a, b) => b - a));
+const BATTING_CATEGORY_BY_KEY = new Map(BATTING_CATEGORIES.map((c) => [c.key, c]));
+
+/**
+ * 타격 기록표의 이 셀이 그 해 그 리그 1위 기록인지.
+ *
+ * 호출 측은 **선수의 그 리그 시즌 전체 기록 행**(단일 팀 시즌 또는 2TM 합계 행)에서만 불러야 한다.
+ * 이적 시즌의 팀별 부분 행은 선수 합계와 다르므로 강조하면 안 된다(실제로 발생했던 버그).
+ * 그 행은 리더 집계와 같은 범위이므로, "규정을 채운 1위 선수 + 표시 값이 1위 값과 같음"으로 판정한다.
+ */
+export function isSeasonBattingLeader(
+  year: number,
+  lgID: string,
+  key: BattingLeaderKey,
+  playerID: string,
+  value: Stat
+): boolean {
+  if (value === null) return false;
+  const leader = getSeasonLeaderSet("batting", year, lgID, BATTING_CATEGORY_BY_KEY.get(key)!);
+  return leader !== null && leader.value === value && leader.ids.has(playerID);
+}
+
+// ================================================================ 연도·리그 목록
+
+const availableYears = lazy(() => [...stores.batting.byYear().keys()].sort((a, b) => b - a));
 
 export function getAvailableYears(): number[] {
   return availableYears();
@@ -184,108 +411,15 @@ export function getSeasonLeagues(year: number): string[] {
   return leaguesByYear().get(year) ?? [];
 }
 
-function qualifies(a: BatterAggregate, category: LeaderCategoryKey, minAB: number): boolean {
-  return !isRateCategory(category) || a.AB >= minAB;
-}
-
-function rank(
-  aggregates: BatterAggregate[],
-  category: LeaderCategoryKey,
-  minAB: number,
-  limit: number
-): LeaderEntry[] {
-  const rows: { playerID: string; team: string; value: number }[] = [];
-  for (const a of aggregates) {
-    const value = a.values[category];
-    // 미기록(null) 기록은 순위에서 제외한다.
-    if (value === null || !qualifies(a, category, minAB)) continue;
-    rows.push({ playerID: a.playerID, team: a.team, value });
-  }
-
-  return rows
-    .sort((x, y) => y.value - x.value)
-    .slice(0, limit)
-    .map((row, i) => ({
-      rank: i + 1,
-      playerId: row.playerID,
-      playerName: getPlayerBio(row.playerID)?.fullName ?? row.playerID,
-      team: row.team,
-      value: row.value,
-    }));
-}
-
-/** lgID를 주면 그 리그 안에서만, 주지 않으면 시즌 전체(리그 통합)에서 순위를 낸다. */
-export function getSeasonLeaders(
-  year: number,
-  category: LeaderCategoryKey,
-  limit = 10,
-  lgID?: string
-): LeaderEntry[] {
-  const aggregates = lgID
-    ? (aggregatesByYearLeague().get(seasonLeagueKey(year, lgID)) ?? [])
-    : (aggregatesByYear().get(year) ?? []);
-
-  return rank(aggregates, category, SEASON_MIN_AB, limit);
-}
-
-export function getCareerLeaders(category: LeaderCategoryKey, limit = 10): LeaderEntry[] {
-  return rank(careerAggregates(), category, CAREER_MIN_AB, limit);
-}
-
-const leadingValueCache = new Map<string, number | null>();
-
-/**
- * 그 해 그 리그의 해당 부문 1위 기록값. 1위 값이 0 이하이거나 전원 미기록이면 null.
- * 도루처럼 그 시대에 공식 기록되지 않은 부문을 "전원 1위"로 강조하지 않기 위한 장치다
- * (도루는 1886년부터 공식 기록).
- */
-function getSeasonLeadingValue(
-  year: number,
-  lgID: string,
-  category: LeaderCategoryKey
-): number | null {
-  const cacheKey = `${year}|${lgID}|${category}`;
-  const cached = leadingValueCache.get(cacheKey);
-  if (cached !== undefined) return cached;
-
-  let max = 0;
-  for (const a of aggregatesByYearLeague().get(seasonLeagueKey(year, lgID)) ?? []) {
-    const value = a.values[category];
-    if (value === null || !qualifies(a, category, SEASON_MIN_AB)) continue;
-    if (value > max) max = value;
-  }
-
-  const result = max > 0 ? max : null;
-  leadingValueCache.set(cacheKey, result);
-  return result;
-}
-
-/**
- * 표에 표시된 이 기록이 그 해 그 리그의 1위 기록과 같은지.
- * 시즌 중 트레이드된 선수는 팀별 행에 부분 기록만 적히므로, 선수가 아니라
- * "표시된 값"을 1위 기록과 비교해야 한다(합계는 TOTAL 행에서 비교된다).
- */
-export function isSeasonLeadingValue(
-  year: number,
-  lgID: string,
-  category: LeaderCategoryKey,
-  value: Stat,
-  AB: number
-): boolean {
-  if (value === null) return false;
-  const leading = getSeasonLeadingValue(year, lgID, category);
-  if (leading === null || value !== leading) return false;
-  // 비율 스탯은 규정 타수를 채운 기록만 1위로 인정
-  return !isRateCategory(category) || AB >= SEASON_MIN_AB;
-}
+// ================================================================ 재사용
 
 export interface CareerBatterProfile {
   playerID: string;
   AB: number;
-  values: Record<LeaderCategoryKey, Stat>;
+  values: Record<BattingLeaderKey, Stat>;
 }
 
 // 통산 타격 프로필 전체 (자격 기준 없음) — 유사 선수 추천 등에서 재사용
 export function getAllCareerBatterProfiles(): CareerBatterProfile[] {
-  return careerAggregates();
+  return stores.batting.career();
 }

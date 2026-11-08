@@ -1,22 +1,37 @@
 import Link from "next/link";
 import {
-  LEADER_CATEGORIES,
+  CATEGORIES_BY_GROUP,
+  QUALIFICATION_NOTE,
+  LeaderGroup,
+  ValueFormat,
   getAvailableYears,
   getSeasonLeagues,
   getSeasonLeaders,
   getCareerLeaders,
 } from "@/lib/leaders";
-import { formatAvg } from "@/lib/stats";
+import { formatAvg, formatIP, formatRate2 } from "@/lib/stats";
 import { YearSelector } from "@/components/YearSelector";
 
 interface LeadersSearchParams {
   view?: string;
+  group?: string;
   year?: string;
   lg?: string;
 }
 
-function formatValue(value: number, isAvg: boolean) {
-  return isAvg ? formatAvg(value) : String(value);
+const GROUP_LABEL: Record<LeaderGroup, string> = { batting: "타격", pitching: "투구" };
+
+function formatValue(value: number, format: ValueFormat) {
+  switch (format) {
+    case "avg":
+      return formatAvg(value);
+    case "rate2":
+      return formatRate2(value);
+    case "ip":
+      return formatIP(value);
+    default:
+      return value.toLocaleString("ko-KR");
+  }
 }
 
 function TabLink({
@@ -42,6 +57,21 @@ function TabLink({
   );
 }
 
+function PillLink({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className={`px-3 py-1 rounded text-sm border ${
+        active
+          ? "bg-blue-600 text-white border-blue-600"
+          : "border-gray-300 text-gray-700 hover:bg-gray-100"
+      }`}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export default async function LeadersPage({
   searchParams,
 }: {
@@ -50,6 +80,7 @@ export default async function LeadersPage({
   const sp = await searchParams;
   const years = getAvailableYears();
   const view = sp.view === "career" ? "career" : "season";
+  const group: LeaderGroup = sp.group === "pitching" ? "pitching" : "batting";
   const requestedYear = sp.year ? Number(sp.year) : NaN;
   const year = years.includes(requestedYear) ? requestedYear : years[0];
 
@@ -57,84 +88,95 @@ export default async function LeadersPage({
   const leagues = view === "season" ? getSeasonLeagues(year) : [];
   const league = sp.lg && leagues.includes(sp.lg) ? sp.lg : null;
 
-  const seasonHref = (params: { year?: number; lg?: string | null }) => {
-    const search = new URLSearchParams({ view: "season" });
-    search.set("year", String(params.year ?? year));
-    const lg = params.lg === undefined ? league : params.lg;
-    if (lg) search.set("lg", lg);
+  /** 현재 선택을 유지한 채 일부만 바꾼 주소 */
+  const href = (change: { view?: string; group?: LeaderGroup; year?: number; lg?: string | null }) => {
+    const nextView = change.view ?? view;
+    const search = new URLSearchParams({ view: nextView, group: change.group ?? group });
+    if (nextView === "season") {
+      search.set("year", String(change.year ?? year));
+      const lg = change.lg === undefined ? league : change.lg;
+      if (lg) search.set("lg", lg);
+    }
     return `/leaders?${search.toString()}`;
   };
 
+  const categories = CATEGORIES_BY_GROUP[group];
+  const note = QUALIFICATION_NOTE[group][view];
+
   return (
-    <main className="max-w-5xl mx-auto px-4 py-8">
+    <main className="max-w-6xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-gray-900 mb-1">리더보드</h1>
       <p className="text-gray-600 mb-6">
         {view === "season"
-          ? `${year}시즌 ${league ?? "전체"} 부문별 순위`
-          : "통산 부문별 순위 (리그 통합)"}
+          ? `${year}시즌 ${league ?? "전체"} ${GROUP_LABEL[group]} 부문별 순위`
+          : `통산 ${GROUP_LABEL[group]} 부문별 순위 (리그 통합)`}
       </p>
 
       <nav className="flex gap-2 mb-4 border-b border-gray-300">
-        <TabLink href={seasonHref({})} active={view === "season"}>
+        <TabLink href={href({ view: "season" })} active={view === "season"}>
           시즌
         </TabLink>
-        <TabLink href="/leaders?view=career" active={view === "career"}>
+        <TabLink href={href({ view: "career" })} active={view === "career"}>
           통산
         </TabLink>
       </nav>
 
-      {view === "season" && (
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <YearSelector
-            years={years}
-            selected={year}
-            basePath="/leaders"
-            paramName="year"
-            extraParams={league ? { view: "season", lg: league } : { view: "season" }}
-          />
-          <div className="flex flex-wrap gap-1">
-            <Link
-              href={seasonHref({ lg: null })}
-              className={`px-3 py-1 rounded text-sm border ${
-                league === null
-                  ? "bg-blue-600 text-white border-blue-600"
-                  : "border-gray-300 text-gray-700 hover:bg-gray-100"
-              }`}
-            >
-              전체
-            </Link>
-            {leagues.map((lg) => (
-              <Link
-                key={lg}
-                href={seasonHref({ lg })}
-                className={`px-3 py-1 rounded text-sm border ${
-                  league === lg
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "border-gray-300 text-gray-700 hover:bg-gray-100"
-                }`}
-              >
-                {lg}
-              </Link>
-            ))}
-          </div>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex gap-1">
+          {(["batting", "pitching"] as const).map((g) => (
+            <PillLink key={g} href={href({ group: g })} active={group === g}>
+              {GROUP_LABEL[g]}
+            </PillLink>
+          ))}
         </div>
-      )}
 
-      <div className="grid sm:grid-cols-2 gap-6">
-        {LEADER_CATEGORIES.map((cat) => {
+        {view === "season" && (
+          <>
+            <YearSelector
+              years={years}
+              selected={year}
+              basePath="/leaders"
+              paramName="year"
+              extraParams={league ? { view: "season", group, lg: league } : { view: "season", group }}
+            />
+            <div className="flex flex-wrap gap-1">
+              <PillLink href={href({ lg: null })} active={league === null}>
+                전체
+              </PillLink>
+              {leagues.map((lg) => (
+                <PillLink key={lg} href={href({ lg })} active={league === lg}>
+                  {lg}
+                </PillLink>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      <p className="text-xs text-gray-500 mb-6">
+        비율 부문 자격 — {note}. <span className="whitespace-nowrap">↓ 표시는 낮을수록 좋은 부문</span>
+      </p>
+
+      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {categories.map((category) => {
           const entries =
             view === "season"
-              ? getSeasonLeaders(year, cat.key, 10, league ?? undefined)
-              : getCareerLeaders(cat.key);
+              ? getSeasonLeaders(group, year, category, 10, league ?? undefined)
+              : getCareerLeaders(group, category);
 
           return (
-            <section key={cat.key} className="border border-gray-300 rounded">
-              <h2 className="bg-gray-100 px-3 py-2 font-semibold text-gray-800 border-b border-gray-300">
-                {cat.label}
+            <section key={category.key} className="border border-gray-300 rounded">
+              <h2 className="bg-gray-100 px-3 py-2 font-semibold text-gray-800 border-b border-gray-300 flex justify-between">
+                <span>{category.label}</span>
+                {category.lowerIsBetter && (
+                  <span className="text-gray-500 font-normal" title="낮을수록 좋은 부문">
+                    ↓
+                  </span>
+                )}
               </h2>
               {entries.length === 0 && (
                 <p className="px-3 py-2 text-sm text-gray-500">
-                  이 시즌에는 집계할 기록이 없습니다 (해당 부문 미기록 또는 규정 타수 미달).
+                  집계할 기록이 없습니다 (해당 부문 미기록 또는 규정 미달).
                 </p>
               )}
               <ol className="divide-y divide-gray-200">
@@ -145,21 +187,23 @@ export default async function LeadersPage({
                       entry.rank === 1 ? "bg-amber-50" : ""
                     }`}
                   >
-                    <span className="flex items-center gap-2">
-                      <span className="text-gray-400 w-5 text-right">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="text-gray-400 w-5 text-right shrink-0">
                         {entry.rank === 1 ? "🥇" : entry.rank}
                       </span>
                       <Link
                         href={`/players/${entry.playerId}`}
-                        className={`text-blue-600 hover:underline ${
+                        className={`text-blue-600 hover:underline truncate ${
                           entry.rank === 1 ? "font-bold" : ""
                         }`}
                       >
                         {entry.playerName}
                       </Link>
-                      <span className="text-gray-500">{entry.team}</span>
+                      <span className="text-gray-500 shrink-0">{entry.team}</span>
                     </span>
-                    <span className="font-semibold">{formatValue(entry.value, cat.isAvg)}</span>
+                    <span className="font-semibold shrink-0 ml-2">
+                      {formatValue(entry.value, category.format)}
+                    </span>
                   </li>
                 ))}
               </ol>

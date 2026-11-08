@@ -1,6 +1,6 @@
 import { BattingSeason } from "@/lib/types";
 import { computeBattingTotals, formatAvg } from "@/lib/stats";
-import { isSeasonLeadingValue, isLeaderCategoryKey } from "@/lib/leaders";
+import { isSeasonBattingLeader, isBattingLeaderKey } from "@/lib/leaders";
 import { withLeagueTotals } from "@/lib/seasonRows";
 import { TeamLink } from "./TeamLink";
 
@@ -89,8 +89,8 @@ function Row({
         const value = season[col.key];
         const isLeader =
           highlightable &&
-          isLeaderCategoryKey(col.key) &&
-          isSeasonLeadingValue(season.year, season.lgID, col.key, value as number | null, season.AB);
+          isBattingLeaderKey(col.key) &&
+          isSeasonBattingLeader(season.year, season.lgID, col.key, season.playerID, value as number | null);
 
         return (
           <td

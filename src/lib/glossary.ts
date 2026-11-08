@@ -70,7 +70,13 @@ export const GLOSSARY_SECTIONS: GlossarySection[] = [
         abbr: "🥇",
         name: "리더보드",
         description:
-          "해당 부문 1위 선수. 시즌 보기에서는 리그를 골라 AL·NL 등 리그별 순위로 볼 수 있고, 통산은 커리어가 여러 리그에 걸치므로 리그를 나누지 않습니다",
+          "해당 부문 1위 선수. 시즌 보기에서는 리그를 골라 AL·NL 등 리그별 순위로 볼 수 있고, 통산은 커리어가 여러 리그에 걸치므로 리그를 나누지 않습니다. ↓ 표시는 평균자책점처럼 낮을수록 좋은 부문입니다",
+      },
+      {
+        abbr: "규정타석·규정이닝",
+        name: "리더보드·1위 강조",
+        description:
+          "비율 부문(타율·출루율·평균자책점 등)은 이 기준을 채워야 순위에 듭니다. 시즌 규정타석은 소속 팀 경기 수 × 3.1(162경기 → 502타석), 규정이닝은 팀 경기 수 × 1이닝, 통산은 3,000타석·1,000이닝 이상입니다(baseball-reference와 같은 기준). 시즌 중 이적했으면 경기 수가 많은 팀을 기준으로 합니다",
       },
       {
         abbr: "Rk 옆 ※",
@@ -139,6 +145,23 @@ export const GLOSSARY_SECTIONS: GlossarySection[] = [
       { abbr: "SO", name: "삼진", description: "잡아낸 삼진 수" },
       { abbr: "ERA", name: "평균자책점", description: "9 × ER / IP — 9이닝당 내준 자책점" },
       { abbr: "WHIP", name: "이닝당 피안타허용률", description: "(BB + H) / IP — 1이닝당 내보낸 주자 수" },
+      {
+        abbr: "피안타율",
+        name: "상대 타율",
+        description:
+          "H / 상대 타수 — 상대 타수는 상대한 타자 수(BFP)에서 볼넷·사구·희생번트·희생플라이를 뺀 값. 희생타가 기록되지 않은 1969년 이전은 근사값",
+      },
+      {
+        abbr: "피출루율",
+        name: "상대 출루율",
+        description: "(H + BB + HBP) / (BFP − 희생번트) — 상대 타자를 내보낸 비율",
+      },
+      {
+        abbr: "홀드·피장타율",
+        name: "미제공",
+        description:
+          "원본 데이터(Lahman)에 홀드와 투수가 허용한 2루타·3루타 기록이 없어 홀드·피장타율·피OPS는 계산할 수 없습니다",
+      },
     ],
   },
   {

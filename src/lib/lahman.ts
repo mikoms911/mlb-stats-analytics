@@ -416,10 +416,21 @@ export interface PitchingStint extends Stint {
   BB: number;
   SO: number;
   // 피안타율·피출루율 계산용. BFP는 1922–25 일부, HBP는 1886년 이전, SH·SF는 1969년 이전이 비어 있다.
+  // BFP가 아웃보다 작은 행(84행 — 1914–15 FL 선발들은 0, 1925 NNL·ECL은 8·11 같은 값)도 미기록(null)으로 읽는다.
+  // 그대로 합산하면 통산 분모가 작아져 피안타율이 부푼다(드레이크 통산 .304 등). 파이프라인도 같은 규칙.
   BFP: Stat;
   HBP: Stat;
   SH: Stat;
   SF: Stat;
+}
+
+/**
+ * 상대 타자 수(BFP)를 믿을 수 있을 때만 돌려준다.
+ * 아웃 하나에는 타자 한 명 이상이 필요하므로 BFP < 아웃이면 불가능한 값이다(견제사·도루저지 아웃을 감안해도).
+ * Lahman 원본에 미기록이 빈 칸 대신 0으로, 또는 엉뚱하게 작은 값으로 들어간 행이 있다.
+ */
+function validBfp(bfp: Stat, ipOuts: number): Stat {
+  return bfp !== null && bfp < ipOuts ? null : bfp;
 }
 
 const pitching = stintStore((): PitchingStint[] => {
@@ -456,7 +467,7 @@ const pitching = stintStore((): PitchingStint[] => {
     stint: toInt(r[c.stint]),
     teamID: r[c.teamID],
     lgID: r[c.lgID],
-    BFP: toIntOrNull(r[c.BFP]),
+    BFP: validBfp(toIntOrNull(r[c.BFP]), toInt(r[c.IPouts])),
     HBP: toIntOrNull(r[c.HBP]),
     SH: toIntOrNull(r[c.SH]),
     SF: toIntOrNull(r[c.SF]),

@@ -93,6 +93,9 @@ LEADER_ORDER = [
      ["Pedro Martinez", "Lefty Grove", "Clayton Kershaw"]),
     ("/leaders?view=career", "WAR",
      ["Ty Cobb", "Babe Ruth", "Barry Bonds", "Tris Speaker", "Ted Williams"]),
+    # BFP < 아웃 행을 미기록으로 읽은 뒤에도 통산 피안타율 순위가 그대로인지 (영향은 10위 밖 8명)
+    ("/leaders?view=career&group=pitching", "피안타율",
+     ["Sandy Koufax", "Nolan Ryan", "Sid Fernandez"]),
 ]
 
 # (경로, 페이지에 반드시 있어야 할 문구) — 사용자 지표가 자동으로 붙었는지

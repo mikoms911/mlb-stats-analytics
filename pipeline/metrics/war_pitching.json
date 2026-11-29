@@ -4,7 +4,7 @@
   "title": "투수 WAR",
   "description": "대체 선수 대비 승리 기여. FIP 판(FanGraphs식: 삼진·볼넷·피홈런만 투수 책임)과 RA9 판(Baseball-Reference식: 실점 전부)을 따로 계산해 산술 평균한 값을 WAR로 쓴다. 통합 대체 수준(2,430경기당 1,000승, 투수 43%)에 맞춘다. 구원 투수의 레버리지 보정이 없어 마무리 투수는 공식 값보다 낮게 나오고, RA9 판에는 bbref의 팀 수비 보정이 없다.",
   "sql": "war_pitching.sql",
-  "params": { "min_fip_coverage": 0.8 },
+  "params": { "min_fip_coverage": 0.8, "closer_li": 1.8, "full_closer_save_rate": 0.6 },
   "outputs": [
     {
       "key": "warPit", "label": "WAR", "format": "dec1",

@@ -40,6 +40,7 @@ SELECT
     lgID,
     G::INTEGER       AS G,
     GS::INTEGER      AS GS,    -- WAR 대체 수준(선발/구원 비율)
+    SV::INTEGER      AS SV,    -- WAR 구원 레버리지 근사 (Lahman은 1969년 이전도 소급 세이브)
     R::INTEGER       AS R,     -- WAR RA9 판(실점 기준)
     ER::INTEGER      AS ER,
     IPouts::INTEGER  AS IPouts,
@@ -61,14 +62,26 @@ SELECT
     PPF::INTEGER     AS PPF    -- 투수용
 FROM read_csv('{lahman}/Teams.csv', header = true, nullstr = '');
 
--- 수비 출전 (WAR 포지션 보정). 외야는 OF 하나로 합쳐져 있다(LF·CF·RF 구분 없음).
--- PH·PR(대타·대주자)은 1917–48 니그로리그 일부에만 있는 행이다
-CREATE OR REPLACE TABLE fielding AS
+-- 포지션별 출전 경기 (WAR 포지션 보정). 선수 × 연도 × 팀 단위(stint 없음).
+-- Fielding.csv는 외야가 OF 하나로 합쳐져 있어 Appearances를 쓴다: LF·CF·RF가 나뉘고(분할 미상은 1889년 3행뿐)
+-- 지명타자 경기(G_dh)가 직접 있다 — NL도 1997년부터 인터리그 원정 DH 경기가 있다
+CREATE OR REPLACE TABLE appearances AS
 SELECT
-    playerID,
     yearID::INTEGER  AS yearID,
-    stint::INTEGER   AS stint,
+    teamID,
     lgID,
-    POS,
-    G::INTEGER       AS G
-FROM read_csv('{lahman}/Fielding.csv', header = true, nullstr = '');
+    playerID,
+    G_all::INTEGER     AS G_all,
+    G_defense::INTEGER AS G_defense,
+    G_p::INTEGER   AS G_p,
+    G_c::INTEGER   AS G_c,
+    G_1b::INTEGER  AS G_1b,
+    G_2b::INTEGER  AS G_2b,
+    G_3b::INTEGER  AS G_3b,
+    G_ss::INTEGER  AS G_ss,
+    G_lf::INTEGER  AS G_lf,
+    G_cf::INTEGER  AS G_cf,
+    G_rf::INTEGER  AS G_rf,
+    G_of::INTEGER  AS G_of,
+    G_dh::INTEGER  AS G_dh
+FROM read_csv('{lahman}/Appearances.csv', header = true, nullstr = '');

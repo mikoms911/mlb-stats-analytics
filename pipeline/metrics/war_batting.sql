@@ -6,8 +6,10 @@
 --   주루   = wSB: 도루 × 0.2 + 도루실패 × −(2 × 아웃당 득점 + 0.075) − 리그 wSB × 출루 기회
 --            도루실패가 기록되지 않은 시즌은 0 (도루만 세면 과대평가된다)
 --   수비   = Savant Fielding Run Value (2016~, 득점 단위, 포수 프레이밍 포함). 그 전은 0
---   포지션 = 포지션별 출전 경기 × 보정값 / 162. 외야는 OF 하나라 LF·CF·RF 평균
---            지명타자 경기 = 타격 경기 − 수비 경기 (DH 규칙이 있는 리그·연도만, 그 외 대타 경기는 무시)
+--   포지션 = Appearances의 포지션별 출전 경기 × 보정값 / 162 (LF·CF·RF 구분, 지명타자 경기 직접)
+--            한 경기 여러 포지션이면 수비 경기 합이 G_defense보다 커진다 → 수비 몫을 G_defense 기준으로 눌러 준다
+--            Appearances는 선수 × 연도 × 팀 단위 → 같은 팀 여러 stint면 타격 경기 비율로 나눈다
+--            외야 분할 미상(1889년 3행)만 LF·CF·RF 평균
 --   리그 보정 = 같은 연도·리그에서 위 넷의 합이 0이 되도록 타석 비례로 맞춤
 --   대체 수준 = 그 해 타자 승리 풀(05단계) × RPW 를 타석 비례로 나눔
 --   → 연도·득점 환경별 타자 WAR 합 = 승리 풀 (검사로 확인)
@@ -16,14 +18,31 @@
 --       주루는 도루만 본다(추가 진루·병살 회피 없음).
 
 CREATE OR REPLACE TABLE war_batting_stint AS
-WITH pos_adj(POS, runs_per_162) AS (
-    VALUES ('C', 12.5), ('SS', 7.5), ('2B', 2.5), ('3B', 2.5),
-           ('OF', (-7.5 + 2.5 - 7.5) / 3.0), ('1B', -12.5)
+WITH team_pos AS (
+    -- 선수 × 연도 × 팀의 포지션 득점 (162경기 기준 보정값)
+    SELECT
+        playerID, yearID, teamID,
+        COALESCE(G_c, 0) * 12.5 + COALESCE(G_ss, 0) * 7.5
+          + (COALESCE(G_2b, 0) + COALESCE(G_3b, 0) + COALESCE(G_cf, 0)) * 2.5
+          + (COALESCE(G_lf, 0) + COALESCE(G_rf, 0)) * -7.5
+          + COALESCE(G_1b, 0) * -12.5
+          -- 외야 분할 미상이면 OF 경기를 LF·CF·RF 평균으로
+          + CASE WHEN COALESCE(G_lf, 0) + COALESCE(G_cf, 0) + COALESCE(G_rf, 0) = 0
+                 THEN COALESCE(G_of, 0) * (-7.5 + 2.5 - 7.5) / 3.0 ELSE 0 END      AS field_runs_raw,
+        COALESCE(G_c, 0) + COALESCE(G_1b, 0) + COALESCE(G_2b, 0) + COALESCE(G_3b, 0) + COALESCE(G_ss, 0)
+          + GREATEST(COALESCE(G_lf, 0) + COALESCE(G_cf, 0) + COALESCE(G_rf, 0), COALESCE(G_of, 0)) AS field_games,
+        GREATEST(COALESCE(G_defense, 0) - COALESCE(G_p, 0), 0)                     AS field_cap,
+        COALESCE(G_dh, 0)                                                           AS dh_games
+    FROM appearances
+), team_pos_runs AS (
+    SELECT playerID, yearID, teamID,
+        (field_runs_raw * LEAST(1, field_cap / NULLIF(field_games, 0)) - 17.5 * dh_games) / 162.0 AS pos_runs
+    FROM team_pos
 ), hit AS (
     SELECT
         c.playerID, c.yearID, c.stint, c.lgID, g.env,
         c.pa, c.bpf, c.lg_r_pa, c.wraa, lw.lg_wrc_pa,
-        b.G AS bg, b.SB, b.CS,
+        b.teamID, b.G AS bg, b.SB, b.CS,
         (b.H - b.b2 - b.b3 - b.HR) + (b.BB - COALESCE(b.IBB, 0)) + COALESCE(b.HBP, 0) AS sb_opp
     FROM batting_stint_ctx c
     JOIN batting b ON b.playerID = c.playerID AND b.yearID = c.yearID AND b.stint = c.stint
@@ -43,11 +62,11 @@ WITH pos_adj(POS, runs_per_162) AS (
     WHERE h.CS IS NOT NULL AND h.SB IS NOT NULL
     GROUP BY ALL
 ), pos AS (
-    SELECT f.playerID, f.yearID, f.stint,
-           SUM(f.G * a.runs_per_162) / 162.0 AS pos_raw,
-           SUM(f.G)                          AS fg
-    FROM fielding f JOIN pos_adj a USING (POS)
-    GROUP BY ALL
+    -- 팀 단위 포지션 득점을 그 팀의 stint들에 타격 경기 비율로 나눈다(대부분 팀당 stint 1개)
+    SELECT h.playerID, h.yearID, h.stint,
+           t.pos_runs * h.bg / NULLIF(SUM(h.bg) OVER (PARTITION BY h.playerID, h.yearID, h.teamID), 0) AS pos_r
+    FROM hit h
+    JOIN team_pos_runs t ON t.playerID = h.playerID AND t.yearID = h.yearID AND t.teamID = h.teamID
 ), frv AS (
     SELECT i.playerID, f.year AS yearID, f.frv
     FROM savant_fld f JOIN player_ids i USING (mlbam)
@@ -61,10 +80,7 @@ WITH pos_adj(POS, runs_per_162) AS (
         -- FRV는 선수·시즌 값 → 타석 비율로 팀별 행에 나눈다
         COALESCE(fr.frv * h.pa / NULLIF(SUM(h.pa) OVER (PARTITION BY h.playerID, h.yearID), 0), 0) AS fld_r,
         fr.frv IS NOT NULL                                                        AS fld_measured,
-        -- 한 경기 여러 포지션이면 수비 경기 합이 타격 경기보다 클 수 있다 → 타격 경기로 눌러 준다
-        COALESCE(p.pos_raw * LEAST(1, h.bg / NULLIF(p.fg, 0)), 0)
-          + CASE WHEN (h.lgID = 'AL' AND h.yearID >= 1973) OR (h.lgID = 'NL' AND h.yearID IN (2020) OR h.lgID = 'NL' AND h.yearID >= 2022)
-                 THEN -17.5 * GREATEST(0, h.bg - COALESCE(p.fg, 0)) / 162.0 ELSE 0 END AS pos_r
+        COALESCE(p.pos_r, 0)                                                      AS pos_r
     FROM hit h
     JOIN env e USING (yearID, env)
     LEFT JOIN lg_sb s USING (yearID, lgID)

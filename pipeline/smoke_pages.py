@@ -71,11 +71,14 @@ TABLE_CELLS = [
     ("ruthba01", 0, "1920", "NYA", "xwOBA", "—", None),          # 2015년 이전은 없음
     ("skenepa01", 1, "2025", "PIT", "xERA", "2.65", None),
     # WAR
-    ("judgeaa01", 0, "2022", "NYA", "WAR", "11.2", None),
+    ("judgeaa01", 0, "2022", "NYA", "WAR", "11.3", None),
     ("judgeaa01", 0, "2022", "NYA", "수비 WAR", "0.5", None),
-    ("martipe02", 1, "2000", "BOS", "WAR", "11.5", None),
-    ("martipe02", 1, "2000", "BOS", "WAR(FIP)", "10.3", None),
-    ("martipe02", 1, "2000", "BOS", "WAR(RA9)", "12.6", None),
+    ("martipe02", 1, "2000", "BOS", "WAR", "11.4", None),
+    ("martipe02", 1, "2000", "BOS", "WAR(FIP)", "10.2", None),
+    ("martipe02", 1, "2000", "BOS", "WAR(RA9)", "12.5", None),
+    ("riverma01", 1, "2004", "NYA", "WAR", "3.2", None),       # 레버리지 근사 적용 (적용 전 2.3)
+    ("riverma01", 1, "통산", "", "WAR", "46.4", None),
+    ("mayswi01", 0, "통산", "", "WAR", "138.0", None),         # 중견수 보정 (외야 미구분 때 125.4)
 ]
 
 # (URL, 부문 라벨, 상위 선수 순서) — 1위만 보면 정렬이 중간에서 깨진 것을 놓친다
@@ -89,7 +92,7 @@ LEADER_ORDER = [
     ("/leaders?view=career&group=pitching", "압도도",
      ["Pedro Martinez", "Lefty Grove", "Clayton Kershaw"]),
     ("/leaders?view=career", "WAR",
-     ["Babe Ruth", "Ty Cobb", "Barry Bonds", "Ted Williams", "Hank Aaron"]),
+     ["Ty Cobb", "Babe Ruth", "Barry Bonds", "Tris Speaker", "Ted Williams"]),
 ]
 
 # (경로, 페이지에 반드시 있어야 할 문구) — 사용자 지표가 자동으로 붙었는지
@@ -112,10 +115,10 @@ LEADERS = [
     ("/leaders?view=career", "압도도", "Aaron Judge", "3.15"),
     ("/leaders?view=career&group=pitching", "압도도", "Pedro Martinez", "2.47"),
     ("/leaders?view=career&group=pitching", "보정 SO", "Nolan Ryan", "7,594"),
-    ("/leaders?view=career", "WAR", "Babe Ruth", "169.2"),
-    ("/leaders?view=career&group=pitching", "WAR", "Cy Young", "161.7"),
+    ("/leaders?view=career", "WAR", "Ty Cobb", "170.8"),
+    ("/leaders?view=career&group=pitching", "WAR", "Cy Young", "162.8"),
     ("/leaders?view=career", "xwOBA", "Aaron Judge", ".439"),
-    ("/leaders?year=2025", "WAR", "Aaron Judge", "10.6"),
+    ("/leaders?year=2025", "WAR", "Aaron Judge", "10.4"),
 ]
 
 

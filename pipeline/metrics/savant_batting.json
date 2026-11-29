@@ -1,0 +1,51 @@
+{
+  "id": "savant_batting",
+  "group": "batting",
+  "title": "Statcast 타격",
+  "description": "Baseball Savant 리더보드의 시즌 집계(2015년~, OAA는 2016년~). xwOBA는 타구 속도·발사각(과 삼진·볼넷)으로 기대되는 wOBA로, 운을 걷어 낸 타격 질을 본다. Savant는 선수·시즌 단위로만 주므로 이적 시즌은 합계 행에만 표시한다. 통산은 2015년 이후 시즌의 가중 평균(OAA는 합). 선수 연결은 Chadwick register의 ID 매핑을 쓴다.",
+  "sql": "savant_batting.sql",
+  "season_level": true,
+  "requires": ["player_ids", "savant_bat"],
+  "outputs": [
+    {
+      "key": "svXwoba", "label": "xwOBA", "format": "avg", "rate": true,
+      "expr": "SUM(xw_n) / NULLIF(SUM(xw_d), 0)",
+      "description": "기대 wOBA (타구 질 기반, Savant)"
+    },
+    {
+      "key": "svBarrel", "label": "Barrel%", "format": "pct", "rate": true,
+      "expr": "SUM(br_n) / NULLIF(SUM(bbe_d), 0)",
+      "description": "배럴 타구 비율 (타구당) — 장타가 되기 쉬운 속도·각도 조합"
+    },
+    {
+      "key": "svHardHit", "label": "HardHit%", "format": "pct", "rate": true,
+      "expr": "SUM(hh_n) / NULLIF(SUM(bbe_d), 0)",
+      "description": "타구 속도 95mph 이상 비율 (타구당)"
+    },
+    {
+      "key": "svEV", "label": "EV", "format": "dec1", "rate": true,
+      "expr": "SUM(ev_n) / NULLIF(SUM(bbe_d), 0)",
+      "description": "평균 타구 속도 (mph)"
+    },
+    {
+      "key": "svSprint", "label": "Sprint", "format": "dec1", "rate": true,
+      "expr": "SUM(sp_n) / NULLIF(SUM(sp_d), 0)",
+      "description": "스프린트 속도 (ft/s, 가장 빠른 1초 구간). 리그 평균 약 27, 30 이상이면 최상위"
+    },
+    {
+      "key": "svOAA", "label": "OAA", "format": "int",
+      "expr": "CASE WHEN COUNT(oaa) > 0 THEN SUM(oaa) END",
+      "description": "Outs Above Average — 평균 수비수 대비 더 잡아낸 아웃 수 (2016년~, 포수 제외)"
+    }
+  ],
+  "checks": [
+    {
+      "description": "나눠 실은 값이 다시 합쳐지면 Savant 원본과 같아야 한다 — 단일 팀 시즌의 xwOBA·EV가 원본과 반올림 오차 안",
+      "sql": "WITH one AS (SELECT playerID, yearID FROM batting WHERE yearID >= 2015 GROUP BY ALL HAVING COUNT(*) = 1) SELECT p.playerID, p.yearID, p.svXwoba, v.xwoba, p.svEV, v.avg_ev FROM savant_batting_plus p JOIN one USING (playerID, yearID) JOIN player_ids i USING (playerID) JOIN savant_bat v ON v.mlbam = i.mlbam AND v.year = p.yearID WHERE p.scope = 'stint' AND (ABS(p.svXwoba - v.xwoba) > 0.0006 OR ABS(p.svEV - v.avg_ev) > 0.06)"
+    },
+    {
+      "description": "2015년 이전 시즌에는 값이 없어야 한다",
+      "sql": "SELECT playerID, yearID FROM savant_batting_plus WHERE yearID < 2015 AND (svXwoba IS NOT NULL OR svEV IS NOT NULL)"
+    }
+  ]
+}

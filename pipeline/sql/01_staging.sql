@@ -15,6 +15,7 @@ SELECT
     stint::INTEGER   AS stint,
     teamID,
     lgID,
+    G::INTEGER       AS G,     -- 출전 경기 (WAR: 투수 타격 구분·지명타자 경기 추정)
     AB::INTEGER      AS AB,
     R::INTEGER       AS R,     -- 리그 득점 환경(선형 가중치 보정)에 쓴다
     H::INTEGER       AS H,
@@ -25,7 +26,9 @@ SELECT
     IBB::INTEGER     AS IBB,   -- 1955년 이전 미기록. wOBA는 고의사구를 뺀 볼넷(uBB)을 쓴다
     HBP::INTEGER     AS HBP,   -- 1884년 이전 미기록
     SF::INTEGER      AS SF,    -- 1954년 이전 대부분 미기록
-    SH::INTEGER      AS SH
+    SH::INTEGER      AS SH,
+    SB::INTEGER      AS SB,    -- WAR 주루 성분
+    CS::INTEGER      AS CS     -- 도루 실패. 리그마다 기록 시작 시점이 달라 비어 있으면 주루 성분 0
 FROM read_csv('{lahman}/Batting.csv', header = true, nullstr = '');
 
 CREATE OR REPLACE TABLE pitching AS
@@ -36,6 +39,8 @@ SELECT
     teamID,
     lgID,
     G::INTEGER       AS G,
+    GS::INTEGER      AS GS,    -- WAR 대체 수준(선발/구원 비율)
+    R::INTEGER       AS R,     -- WAR RA9 판(실점 기준)
     ER::INTEGER      AS ER,
     IPouts::INTEGER  AS IPouts,
     HR::INTEGER      AS HR,    -- 1925년 일부(147행) 미기록 → 그 행은 FIP 없음
@@ -55,3 +60,15 @@ SELECT
     BPF::INTEGER     AS BPF,   -- 타자용 3년 구장 계수(100 = 중립). 니그로리그 등은 없음
     PPF::INTEGER     AS PPF    -- 투수용
 FROM read_csv('{lahman}/Teams.csv', header = true, nullstr = '');
+
+-- 수비 출전 (WAR 포지션 보정). 외야는 OF 하나로 합쳐져 있다(LF·CF·RF 구분 없음).
+-- PH·PR(대타·대주자)은 1917–48 니그로리그 일부에만 있는 행이다
+CREATE OR REPLACE TABLE fielding AS
+SELECT
+    playerID,
+    yearID::INTEGER  AS yearID,
+    stint::INTEGER   AS stint,
+    lgID,
+    POS,
+    G::INTEGER       AS G
+FROM read_csv('{lahman}/Fielding.csv', header = true, nullstr = '');

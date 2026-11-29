@@ -1,0 +1,42 @@
+{
+  "id": "savant_pitching",
+  "group": "pitching",
+  "title": "Statcast 투구",
+  "description": "Baseball Savant 리더보드의 투수 시즌 집계(2015년~). 허용한 타구의 질로 본 기대 성적이다. xERA는 xwOBA를 ERA 눈금으로 옮긴 Savant 값. 이적 시즌은 합계 행에만 표시하고, 통산은 2015년 이후 시즌의 가중 평균.",
+  "sql": "savant_pitching.sql",
+  "season_level": true,
+  "requires": ["player_ids", "savant_pit"],
+  "outputs": [
+    {
+      "key": "svXwobaA", "label": "xwOBA", "format": "avg", "rate": true, "lowerIsBetter": true,
+      "expr": "SUM(xw_n) / NULLIF(SUM(xw_d), 0)",
+      "description": "허용한 기대 wOBA (Savant)"
+    },
+    {
+      "key": "svXera", "label": "xERA", "format": "rate2", "rate": true, "lowerIsBetter": true,
+      "expr": "SUM(xera_n) / NULLIF(SUM(xera_d), 0)",
+      "description": "기대 평균자책점 (Savant, xwOBA 기반)"
+    },
+    {
+      "key": "svBarrelA", "label": "Barrel%", "format": "pct", "rate": true, "lowerIsBetter": true,
+      "expr": "SUM(br_n) / NULLIF(SUM(bbe_d), 0)",
+      "description": "허용한 배럴 타구 비율 (타구당)"
+    },
+    {
+      "key": "svHardHitA", "label": "HardHit%", "format": "pct", "rate": true, "lowerIsBetter": true,
+      "expr": "SUM(hh_n) / NULLIF(SUM(bbe_d), 0)",
+      "description": "허용한 95mph 이상 타구 비율"
+    },
+    {
+      "key": "svEVA", "label": "EV", "format": "dec1", "rate": true, "lowerIsBetter": true,
+      "expr": "SUM(ev_n) / NULLIF(SUM(bbe_d), 0)",
+      "description": "허용한 평균 타구 속도 (mph)"
+    }
+  ],
+  "checks": [
+    {
+      "description": "나눠 실은 값이 다시 합쳐지면 Savant 원본과 같아야 한다 — 단일 팀 시즌의 xERA·xwOBA가 원본과 반올림 오차 안",
+      "sql": "WITH one AS (SELECT playerID, yearID FROM pitching WHERE yearID >= 2015 GROUP BY ALL HAVING COUNT(*) = 1) SELECT p.playerID, p.yearID, p.svXera, v.xera FROM savant_pitching_plus p JOIN one USING (playerID, yearID) JOIN player_ids i USING (playerID) JOIN savant_pit v ON v.mlbam = i.mlbam AND v.year = p.yearID WHERE p.scope = 'stint' AND (ABS(p.svXera - v.xera) > 0.006 OR ABS(p.svXwobaA - v.xwoba) > 0.0006)"
+    }
+  ]
+}

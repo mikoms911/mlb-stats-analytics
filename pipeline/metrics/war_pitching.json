@@ -1,0 +1,39 @@
+{
+  "id": "war_pitching",
+  "group": "pitching",
+  "title": "투수 WAR",
+  "description": "대체 선수 대비 승리 기여. FIP 판(FanGraphs식: 삼진·볼넷·피홈런만 투수 책임)과 RA9 판(Baseball-Reference식: 실점 전부)을 따로 계산해 산술 평균한 값을 WAR로 쓴다. 통합 대체 수준(2,430경기당 1,000승, 투수 43%)에 맞춘다. 구원 투수의 레버리지 보정이 없어 마무리 투수는 공식 값보다 낮게 나오고, RA9 판에는 bbref의 팀 수비 보정이 없다.",
+  "sql": "war_pitching.sql",
+  "params": { "min_fip_coverage": 0.8 },
+  "outputs": [
+    {
+      "key": "warPit", "label": "WAR", "format": "dec1",
+      "expr": "CASE WHEN COUNT(war_f) = COUNT(*) THEN (SUM(war_f) + SUM(war_r)) / 2 END",
+      "description": "투수 WAR = (FIP 판 + RA9 판) / 2"
+    },
+    {
+      "key": "warPitF", "label": "WAR(FIP)", "format": "dec1",
+      "expr": "CASE WHEN COUNT(war_f) = COUNT(*) THEN SUM(war_f) END",
+      "description": "FIP 기반 WAR (fWAR식). 피홈런 미기록 시즌(1925 일부)이 섞이면 비움"
+    },
+    {
+      "key": "warPitR", "label": "WAR(RA9)", "format": "dec1",
+      "expr": "SUM(war_r)",
+      "description": "실점 기반 WAR (bWAR식, 팀 수비 보정 없음)"
+    }
+  ],
+  "checks": [
+    {
+      "description": "연도·득점 환경별 투수 WAR(RA9 판) 합 = 승리 풀 (2,430경기당 430승) — ±0.5승",
+      "sql": "SELECT w.yearID, g.env, SUM(w.war_r), e.pool_pit_wins FROM war_pitching_stint w JOIN league_group g USING (yearID, lgID) JOIN war_env e ON e.yearID = w.yearID AND e.env = g.env GROUP BY w.yearID, g.env, e.pool_pit_wins HAVING ABS(SUM(w.war_r) - e.pool_pit_wins) > 0.5"
+    },
+    {
+      "description": "FIP 판도 같은 풀에 맞아야 한다 (피홈런 미기록 행 제외 집계) — ±0.5승",
+      "sql": "SELECT w.yearID, g.env, SUM(w.war_f), e.pool_pit_wins FROM war_pitching_stint w JOIN league_group g USING (yearID, lgID) JOIN war_env e ON e.yearID = w.yearID AND e.env = g.env WHERE w.war_f IS NOT NULL AND w.k_f IS NOT NULL GROUP BY w.yearID, g.env, e.pool_pit_wins HAVING ABS(SUM(w.war_f) - e.pool_pit_wins) > 0.5"
+    },
+    {
+      "description": "대체 수준 배율 k가 상식 범위(0.3~3)여야 한다 — 벗어나면 대체 수준 가정이 그 시대에 맞지 않는 것",
+      "sql": "SELECT DISTINCT yearID, lgID, k_r, k_f FROM war_pitching_stint WHERE k_r NOT BETWEEN 0.3 AND 3 OR k_f NOT BETWEEN 0.3 AND 3"
+    }
+  ]
+}

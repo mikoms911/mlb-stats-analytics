@@ -30,7 +30,8 @@ function formatValue(value: number, format: ValueFormat) {
     case "ip":
       return formatIP(value);
     case "pct":
-      return formatCustom(value, "pct");
+    case "dec1":
+      return formatCustom(value, format);
     default:
       return value.toLocaleString("ko-KR");
   }

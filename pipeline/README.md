@@ -4,14 +4,18 @@
 `data/derived/`로 내보낸다. 앱은 `src/lib/derived.ts`에서 이 파일을 읽어 선수 기록표·리더보드·용어집에 붙인다.
 
 ```
-data/lahman/*.csv ──▶ sql/01_staging        타입 지정 적재 (쓰는 컬럼이 사라지면 여기서 실패)
-                  ──▶ sql/02_league         리그 평균 · 득점 환경 묶음 · wOBA 가중치 · FIP 상수 · 구장 계수
-                  ──▶ sql/03_batting_plus   OPS+ · wOBA · wRC+
-                  ──▶ sql/04_pitching_plus  ERA+ · FIP
-                  ──▶ metrics/*.json+.sql   사용자 지표 (metrics.py 틀)
-                  ──▶ checks.py + 지표별 checks   무결성 + 공개 사이트 기준값 대조 ── 실패 시 출력 중단
-                  ──▶ data/derived/*.csv, data/derived/custom/*  ──▶ 앱
-                      build/lahman.duckdb  (탐색 분석용, git 제외)
+ [수집 — 네트워크, 가끔]                     [계산 — 오프라인, 매번 약 3초]
+ fetch_external.py                           data/lahman/*.csv
+   Savant 리더보드 7종 × 2015–2025  ─┐         ──▶ sql/01_staging        타입 지정 적재 (쓰는 컬럼이 사라지면 여기서 실패)
+   Chadwick ID register            ─┼▶ data/raw ──▶ sql/02_league         리그 평균 · 득점 환경 묶음 · wOBA 가중치 · FIP 상수
+                                    │         ──▶ sql/03_batting_plus   OPS+ · wOBA · wRC+
+                                    │         ──▶ sql/04_pitching_plus  ERA+ · FIP
+                                    │         ──▶ sql/05_war_context    WAR 승리 풀 · 승리당 득점
+                                    └────────▶ external.py            ID 매핑 · Savant 테이블 (없으면 빈 테이블)
+                                               ──▶ metrics/*.json+.sql   사용자 지표 (metrics.py 틀)
+                                               ──▶ checks · 매핑 검사 · 지표별 checks ── 실패 시 출력 중단
+                                               ──▶ data/derived/*.csv, data/derived/custom/*  ──▶ 앱
+                                                   build/lahman.duckdb  (탐색 분석용, git 제외)
 ```
 
 ## 실행
@@ -21,7 +25,11 @@ data/lahman/*.csv ──▶ sql/01_staging        타입 지정 적재 (쓰는 �
 python -m venv pipeline/.venv
 pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt
 
-# 파이프라인 (앱 루트에서, 약 1.5초)
+# 외부 데이터 수집 (처음 한 번 약 4분, 이후 시즌 갱신 때만). 없어도 파이프라인은 돈다(Savant 지표만 빠짐)
+pipeline/.venv/Scripts/python -I pipeline/fetch_external.py
+pipeline/.venv/Scripts/python -I pipeline/fetch_external.py --refresh   # 최신 시즌만 다시 받기
+
+# 파이프라인 (앱 루트에서, 약 3초)
 pipeline/.venv/Scripts/python -I pipeline/run.py
 pipeline/.venv/Scripts/python -I pipeline/run.py --no-export   # 검증만
 
@@ -240,11 +248,70 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 기대값부터 의심한다.** 처음 적은 오타니 2023 wOBA .412는 FanGraphs가 공개한 그해 가중치를 대입한 값(.434)과도
 맞지 않아 뺐다. Lahman 새 릴리스로 교체한 뒤에는 파이프라인을 다시 돌려 대조 결과가 유지되는지 본다.
 
+## Statcast (Baseball Savant) 연동
+
+`fetch_external.py`가 받고 `external.py`가 적재, `metrics/savant_batting`·`savant_pitching`이 지표로 만든다.
+
+| 보드 | 연도 | 쓰는 값 |
+|---|---|---|
+| expected_statistics (타자·투수) | 2015– | xwOBA · xBA · xSLG · xERA · Savant wOBA(매핑 검증용) |
+| statcast (타자·투수) | 2015– | 평균 타구 속도 · 95mph+ 비율(HardHit%) · 배럴% · 타구 수 |
+| sprint_speed | 2015– | 스프린트 속도 · 경쟁 주루 횟수 |
+| outs_above_average | 2016– | OAA |
+| fielding-run-value | 2016– | Fielding Run Value(득점 단위, 포수 프레이밍 포함) → **WAR 수비 성분** |
+
+- **매핑 검증**: Savant가 계산한 wOBA와 우리가 Lahman으로 계산한 wOBA를 2,769시즌(300타석+)에 대조 —
+  **상관 1.000, 평균 차 0.0028**. ID 매핑과 우리 wOBA 구현을 함께 확인한다. 매핑률 100%
+- Savant 값은 선수·시즌 단위라 팀별 행에 타석(투수는 아웃) 비율로 나눠 싣고 `season_level`로 이적 시즌 팀별 행은 비운다.
+  나눠 실은 값이 합계 행에서 원본과 같아지는지 지표 checks로 확인한다
+- **원본 함정**: Savant CSV 헤더는 BOM 바로 뒤에 따옴표로 시작하고 첫 필드에 쉼표가 있다(`﻿"last_name, first_name"`).
+  DuckDB CSV 리더가 따옴표를 못 알아봐 방언 감지에서 실패한다(구분자·따옴표를 지정해도). 파이썬 csv(`utf-8-sig`)로 읽는다
+- OAA 보드의 `year` 컬럼은 비어 있다 → 연도는 파일 이름에서 꺼낸다
+- 2015년 이전 시즌은 값이 없다(`—`). 통산은 2015년 이후 시즌만의 가중 평균
+
+## WAR — Lahman + Savant로 재현
+
+FanGraphs·Baseball-Reference가 2013년에 맞춘 **통합 대체 수준**을 따른다: 2,430경기당 대체 선수 대비 1,000승
+(타자 57% · 투수 43%), 승리당 득점 RPW = 9 × 득점/이닝 × 1.5 + 3. 연도·득점 환경별 합이 이 풀과 정확히 같은지 검사한다.
+
+**야수** (`metrics/war_batting`) = (타격 + 주루 + 수비 + 포지션 + 리그 보정 + 대체 수준) / RPW
+- 타격: 구장 보정 wRC − 투수 제외 리그 평균 (wRC+ 재료 그대로)
+- 주루: wSB(도루·도루실패). 도루실패 미기록 시즌은 0
+- 수비: **Savant FRV (2016~)**, 그 전은 0
+- 포지션: 포지션별 출전 경기 × 보정값/162 (C +12.5 · SS +7.5 · 2B/3B/CF +2.5 · LF/RF −7.5 · 1B −12.5 · DH −17.5).
+  Lahman은 외야가 OF 하나라 세 값의 평균(−4.2). 지명타자 경기는 DH 규칙이 있는 리그·연도만
+- 투수의 타격은 뺀다(투구 경기 × 2보다 타격 경기가 많아야 타자 — 오타니는 둘 다 계산)
+
+**투수** (`metrics/war_pitching`): **FIP 판(fWAR식)과 RA9 판(bWAR식)을 따로 계산해 산술 평균**
+- 조화 평균은 쓰지 않는다. WAR는 0·음수가 될 수 있어(0.1과 3.0 → 0.19, −1과 2 → −4) 산술 평균이 맞다
+- FanGraphs 투수 WAR 틀: 구장 보정 R9, 리그 RA9 대비 막은 실점, 투수별 동적 RPW, 선발 0.12·구원 0.03 대체 수준
+- 대체 수준 배율 k로 투수 합을 풀에 맞춘다. 피홈런 기록이 이닝의 80% 미만인 시즌(1925 니그로리그)은 FIP 판을 내지 않는다
+  (k가 7.6까지 튀어 소수 투수에게 풀이 몰렸다)
+
+**공개 값과 비교** (공개 값은 기억에 의존한 근사치 — 참고용):
+
+| 선수·시즌 | 우리 | bWAR / fWAR(근사) | |
+|---|---|---|---|
+| 저지 2022 | 11.2 (수비 +0.5) | 10.6 / 11.4 | ✅ |
+| 루스 1923 | 14.1 | 14.1 / — | ✅ |
+| 오타니 2023 | 타격 6.3 + 투구 3.3 | 10.0 / 9.0 | ✅ |
+| 페드로 2000 | 11.5 (FIP 10.3 · RA9 12.6) | 11.7 / 9.4 | ✅ |
+| 트라웃 2016 | 8.4 | 10.5 / 9.5 | 낮음 |
+| 오지 스미스 1985 | 3.2 | 약 5 | 낮음 |
+
+**알려진 편향** (원인이 분명하다):
+- 2016년 이전 명수비수 과소평가(메이스 125 vs 공개 약 150) — 수비 측정값 없음
+- 코너 외야수 과대평가(윌리엄스 144 vs 약 125) — 외야 포지션 미구분
+- 19세기 투수 과대(래드번 1884 RA9 판 26.5) — 비자책 실점이 흔했던 시대, 팀 수비 보정 없음
+- 마무리 투수 과소(리베라 2004 2.3) — 레버리지 보정 없음
+- 주루는 도루만 — 추가 진루·병살 회피가 빠진다(트라웃 등)
+
 ## 알려진 문제
 
 - **앱의 피안타율·피출루율이 잘못된 BFP의 영향을 받는다**(기존 코드, 이번 작업 범위 밖). 단일 시즌은
   분모가 음수가 되어 `—`로 나오지만, BFP 0인 시즌(1914–15 FL)이 섞인 **통산 합계는 분모가 작아져 부풀 수 있다**.
   `leaders.ts`의 `aggregatePitching`에도 같은 'BFP < 아웃이면 미기록' 규칙을 적용해야 한다
+- 타격 기록표 컬럼이 40개를 넘었다. 컬럼 묶음 접기/탭 같은 화면 정리가 필요하다
 
 ## 외부 데이터 조사 (2026-11-30 확인)
 
@@ -262,6 +329,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 
 ## 다음 단계 후보
 
-- WAR (방향 결정 필요 — 대화 기록 참고)
-- Baseball Savant 연동 (리더보드 CSV부터)
+- WAR 편향 줄이기: 외야 포지션 분리(Lahman `FieldingOFsplit.csv`·`Appearances.csv` 추가), 구원 레버리지
+- Savant 투구 단위 데이터(필요한 분석이 생길 때, 캐시 + 느린 요청)
+- 타격 기록표 컬럼 정리(묶음 접기·탭)
 - 앱 피안타율·피출루율의 BFP 결측 처리

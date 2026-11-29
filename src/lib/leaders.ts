@@ -18,7 +18,7 @@ import { Stat } from "./types";
 // ================================================================ 부문 정의
 
 export type LeaderGroup = "batting" | "pitching";
-export type ValueFormat = "int" | "avg" | "rate2" | "ip" | "pct";
+export type ValueFormat = "int" | "avg" | "rate2" | "ip" | "pct" | "dec1";
 
 // 키는 기록표의 컬럼 키와 같게 둔다 → 기록표 1위 강조가 같은 부문 정의를 그대로 쓴다.
 export type BattingLeaderKey =

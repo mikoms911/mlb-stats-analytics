@@ -44,3 +44,6 @@ next-env.d.ts
 /pipeline/.venv/
 /pipeline/build/
 __pycache__/
+
+# 외부 원본 데이터 (Savant는 MLB 소유 — 커밋하지 않는다)
+/data/raw/

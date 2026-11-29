@@ -64,6 +64,18 @@ TABLE_CELLS = [
     ("martipe02", 1, "2000", "BOS", "보정 K%", "41.2%", None),
     ("ryanno01", 1, "1973", "CAL", "보정 SO", "505", None),
     ("skenepa01", 1, "2025", "PIT", "보정 SO", "218", None),     # 기준 연도 투수는 거의 그대로(216)
+    # Statcast (Savant 리더보드 원본 값이 그대로 와야 한다)
+    ("judgeaa01", 0, "2022", "NYA", "xwOBA", ".466", None),
+    ("judgeaa01", 0, "2022", "NYA", "Barrel%", "26.5%", None),
+    ("judgeaa01", 0, "2022", "NYA", "EV", "95.9", None),
+    ("ruthba01", 0, "1920", "NYA", "xwOBA", "—", None),          # 2015년 이전은 없음
+    ("skenepa01", 1, "2025", "PIT", "xERA", "2.65", None),
+    # WAR
+    ("judgeaa01", 0, "2022", "NYA", "WAR", "11.2", None),
+    ("judgeaa01", 0, "2022", "NYA", "수비 WAR", "0.5", None),
+    ("martipe02", 1, "2000", "BOS", "WAR", "11.5", None),
+    ("martipe02", 1, "2000", "BOS", "WAR(FIP)", "10.3", None),
+    ("martipe02", 1, "2000", "BOS", "WAR(RA9)", "12.6", None),
 ]
 
 # (URL, 부문 라벨, 상위 선수 순서) — 1위만 보면 정렬이 중간에서 깨진 것을 놓친다
@@ -76,6 +88,8 @@ LEADER_ORDER = [
     # 규정 시즌 5개 미만(스넬·윌헬름)이 통산 1·2위로 올라오지 않는지
     ("/leaders?view=career&group=pitching", "압도도",
      ["Pedro Martinez", "Lefty Grove", "Clayton Kershaw"]),
+    ("/leaders?view=career", "WAR",
+     ["Babe Ruth", "Ty Cobb", "Barry Bonds", "Ted Williams", "Hank Aaron"]),
 ]
 
 # (경로, 페이지에 반드시 있어야 할 문구) — 사용자 지표가 자동으로 붙었는지
@@ -98,6 +112,10 @@ LEADERS = [
     ("/leaders?view=career", "압도도", "Aaron Judge", "3.15"),
     ("/leaders?view=career&group=pitching", "압도도", "Pedro Martinez", "2.47"),
     ("/leaders?view=career&group=pitching", "보정 SO", "Nolan Ryan", "7,594"),
+    ("/leaders?view=career", "WAR", "Babe Ruth", "169.2"),
+    ("/leaders?view=career&group=pitching", "WAR", "Cy Young", "161.7"),
+    ("/leaders?view=career", "xwOBA", "Aaron Judge", ".439"),
+    ("/leaders?year=2025", "WAR", "Aaron Judge", "10.6"),
 ]
 
 

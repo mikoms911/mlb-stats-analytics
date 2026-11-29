@@ -75,13 +75,16 @@ data/lahman/*.csv
 상세(계산식 근거, 시대 보정 정리, 사용자 지표 추가법, 데이터 함정)는 **`pipeline/README.md`**를 볼 것.
 
 ```bash
-pipeline/.venv/Scripts/python -I pipeline/run.py          # data/lahman → data/derived (검증 실패 시 출력 안 함)
+pipeline/.venv/Scripts/python -I pipeline/fetch_external.py  # Savant 리더보드·Chadwick ID → data/raw (네트워크, 가끔만)
+pipeline/.venv/Scripts/python -I pipeline/run.py          # data/lahman(+raw) → data/derived (검증 실패 시 출력 안 함)
 pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 후 화면 스모크 검증
 ```
 
 - 2TM·리그 통합·통산 행의 파생값은 **개별 행 값을 평균 내지 말고** 파이프라인 값(stint 0 / lgID TOT / career)을 쓴다
 - 리더보드 집계는 `get*DerivedForStints`로 같은 값을 찾는다 → 기록표 강조와 리더보드가 같은 값으로 판정된다
-- **사용자 지표**(현재: 시대 보정 타격·투구, 압도도 타격·투구)는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
+- **외부 데이터**(Baseball Savant·Chadwick)는 수집(`fetch_external.py` → `data/raw`, git 제외)과 계산(`run.py`)이 분리돼 있다.
+  `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지
+- **사용자 지표**(현재: 시대 보정·압도도·Statcast·WAR, 타격·투구 각각)는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
   앱 코드를 고치지 말 것. 용어집은 정적 페이지라 지표 추가 후 **다시 빌드**해야 보인다
 - 파생값이 없으면 키마다 `null`을 돌려준다. `{}`(→ undefined)를 돌려주면 리더보드 정렬이 NaN 비교로 깨진다(실제 버그)
 - 파생 파일이 없으면 앱은 정상 동작하고 해당 칸만 `—`가 된다

@@ -40,6 +40,7 @@ FORMATS = {
     "avg": "ROUND({x}, 3)",
     "rate2": "ROUND({x}, 2)",
     "pct": "ROUND({x}, 4)",
+    "dec1": "ROUND({x}, 1)",   # 타구 속도·스프린트 속도·WAR 등 소수 첫째 자리
 }
 KEY_PATTERN = re.compile(r"^[a-z][A-Za-z0-9]*$")  # 소문자 시작 — 코어 컬럼(HR, OPSplus 등)과 겹치지 않게
 
@@ -80,6 +81,8 @@ class MetricDef:
     params: dict[str, object] = field(default_factory=dict)
     checks: list[Check] = field(default_factory=list)
     season_level: bool = False
+    # 외부 데이터 테이블(external.py). 하나라도 실제 데이터가 없으면 이 지표를 건너뛴다
+    requires: list[str] = field(default_factory=list)
 
     @property
     def stint_table(self) -> str:
@@ -102,6 +105,7 @@ def load_defs(directory: Path = METRICS_DIR) -> list[MetricDef]:
             outputs=[Output(**o) for o in raw["outputs"]],
             checks=[Check(**c) for c in raw.get("checks", [])],
             season_level=bool(raw.get("season_level", False)),
+            requires=list(raw.get("requires", [])),
         )
         problems = []
         if not re.fullmatch(r"[a-z][a-z0-9_]*", d.id):

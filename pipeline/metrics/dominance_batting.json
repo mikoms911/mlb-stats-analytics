@@ -4,6 +4,7 @@
   "title": "타격 압도도",
   "description": "같은 해·같은 리그 규정 타자들 사이에서 wRC+가 평균보다 몇 표준편차 위였는지(z점수). wRC+는 리그·구장을 보정하지만 '동료들이 얼마나 퍼져 있었나'는 반영하지 않는다. 시대가 지날수록 선수 간 격차가 줄어(wRC+ 표준편차 1900년대 약 30 → 2025년 약 22) 같은 wRC+라도 현대의 압도도가 더 크다. 규정 타석을 채운 시즌만, 규정 타자가 10명 미만인 리그 시즌은 제외. 통산은 규정 시즌 5개 이상인 선수의 타석 가중 평균.",
   "sql": "dominance_batting.sql",
+  "column_group": "advanced",
   "season_level": true,
   "params": { "min_pool": 10, "min_career_seasons": 5 },
   "outputs": [

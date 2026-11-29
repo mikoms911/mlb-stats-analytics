@@ -4,6 +4,7 @@
   "title": "야수 WAR",
   "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록과 Savant 수비 지표로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비(Savant Fielding Run Value, 2016년~) + 포지션 보정 + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 2016년 이전에는 수비 측정값이 없어 0으로 둔다 — 명수비수는 실제보다 낮게, 수비가 약한 강타자는 높게 나온다. 투수의 타격은 포함하지 않는다.",
   "sql": "war_batting.sql",
+  "column_group": "advanced",
   "outputs": [
     {
       "key": "warBat", "label": "WAR", "format": "dec1",

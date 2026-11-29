@@ -34,6 +34,8 @@ import duckdb
 METRICS_DIR = Path(__file__).resolve().parent / "metrics"
 
 GROUPS = {"batting", "pitching"}
+# 앱 기록표의 컬럼 묶음 탭 (src/components/ColumnGroupTabs.tsx · globals.css와 같은 목록)
+COLUMN_GROUPS = {"advanced", "statcast", "era", "custom"}
 # pct: 0~1 비율을 소수 넷째 자리까지 저장, 앱이 31.2% 처럼 표시
 FORMATS = {
     "int": "ROUND({x})::INTEGER",
@@ -83,6 +85,8 @@ class MetricDef:
     season_level: bool = False
     # 외부 데이터 테이블(external.py). 하나라도 실제 데이터가 없으면 이 지표를 건너뛴다
     requires: list[str] = field(default_factory=list)
+    # 앱 기록표에서 어느 탭에 놓을지 (advanced · statcast · era · custom)
+    column_group: str = "custom"
 
     @property
     def stint_table(self) -> str:
@@ -106,6 +110,7 @@ def load_defs(directory: Path = METRICS_DIR) -> list[MetricDef]:
             checks=[Check(**c) for c in raw.get("checks", [])],
             season_level=bool(raw.get("season_level", False)),
             requires=list(raw.get("requires", [])),
+            column_group=raw.get("column_group", "custom"),
         )
         problems = []
         if not re.fullmatch(r"[a-z][a-z0-9_]*", d.id):
@@ -116,6 +121,8 @@ def load_defs(directory: Path = METRICS_DIR) -> list[MetricDef]:
             problems.append(f"group '{d.group}' 는 {sorted(GROUPS)} 중 하나")
         if not (directory / d.sql).is_file():
             problems.append(f"SQL 파일 없음: {d.sql}")
+        if d.column_group not in COLUMN_GROUPS:
+            problems.append(f"column_group '{d.column_group}' 는 {sorted(COLUMN_GROUPS)} 중 하나")
         for o in d.outputs:
             if not KEY_PATTERN.match(o.key) or o.key in RESERVED_KEYS:
                 problems.append(f"출력 키 '{o.key}' 사용 불가(소문자 시작 영문·숫자, 예약어 제외)")
@@ -223,6 +230,7 @@ def manifest(defs: list[MetricDef]) -> list[dict]:
     return [
         {
             "id": d.id, "group": d.group, "title": d.title, "description": d.description,
+            "columnGroup": d.column_group,
             "outputs": [
                 {"key": o.key, "label": o.label, "format": o.format, "rate": o.rate,
                  "lowerIsBetter": o.lowerIsBetter, "description": o.description}

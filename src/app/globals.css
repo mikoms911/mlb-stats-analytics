@@ -24,3 +24,16 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/*
+ * 기록표 컬럼 묶음 탭 (components/ColumnGroupTabs.tsx).
+ * 활성 탭이 X면 fixed(연도·팀 등)와 X가 아닌 묶음의 셀을 숨긴다. "all"이면 규칙이 없어 전부 보인다.
+ * 묶음 목록은 pipeline/metrics.py COLUMN_GROUPS + standard 와 같게 유지할 것.
+ */
+[data-col-active="standard"] [data-col-group]:not([data-col-group="fixed"]):not([data-col-group="standard"]),
+[data-col-active="advanced"] [data-col-group]:not([data-col-group="fixed"]):not([data-col-group="advanced"]),
+[data-col-active="statcast"] [data-col-group]:not([data-col-group="fixed"]):not([data-col-group="statcast"]),
+[data-col-active="era"] [data-col-group]:not([data-col-group="fixed"]):not([data-col-group="era"]),
+[data-col-active="custom"] [data-col-group]:not([data-col-group="fixed"]):not([data-col-group="custom"]) {
+  display: none;
+}

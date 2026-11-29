@@ -4,6 +4,7 @@
   "title": "Statcast 투구",
   "description": "Baseball Savant 리더보드의 투수 시즌 집계(2015년~). 허용한 타구의 질로 본 기대 성적이다. xERA는 xwOBA를 ERA 눈금으로 옮긴 Savant 값. 이적 시즌은 합계 행에만 표시하고, 통산은 2015년 이후 시즌의 가중 평균.",
   "sql": "savant_pitching.sql",
+  "column_group": "statcast",
   "season_level": true,
   "requires": ["player_ids", "savant_pit"],
   "outputs": [

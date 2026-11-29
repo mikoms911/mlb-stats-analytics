@@ -68,6 +68,19 @@ data/lahman/*.csv
 | `lib/similarity.ts` | 유사 선수 추천 (타자 HR·BA·OPS / 투수 ERA·WHIP·SV·등판당이닝) |
 | `lib/glossary.ts` | 용어집·표기 범례. **표시 규칙을 바꾸면 여기도 같이 고칠 것** |
 | `lib/derived.ts` | 분석 파이프라인 출력(`data/derived/`) 조회. OPS+·wOBA·wRC+·ERA+·FIP + 사용자 지표. 행 묶음 → 집계 범위 키 판정(`*ForStints`) |
+| `lib/columnGroups.ts` · `components/ColumnGroupTabs.tsx` | 기록표 컬럼 묶음 탭(기본·세이버·Statcast·시대 보정·전체). 아래 '컬럼 묶음 탭' 참고 |
+
+### 기록표 컬럼 묶음 탭
+
+타격·투구 기록표는 컬럼이 40개 가까이 되어 묶음 탭으로 나눠 보여 준다(기본 탭 = 표준 기록).
+
+- **서버가 모든 컬럼을 그리고**, 셀마다 `data-col-group`(fixed·standard·advanced·statcast·era·custom)을 단다.
+  클라이언트 컴포넌트는 감싼 div의 `data-col-active`만 바꾸고, 숨김은 `globals.css` 규칙이 한다
+  → 탭 전환에 재요청이 없고, HTML에 전 컬럼이 있어 `smoke_pages.py`가 그대로 동작한다
+- 사용자 지표는 정의 JSON의 `column_group`으로 탭이 정해진다. 데이터가 없는 탭(예: Savant 미수집 시 Statcast)은 안 보인다
+- 묶음 목록은 세 곳이 같아야 한다: `pipeline/metrics.py`의 `COLUMN_GROUPS`, `lib/columnGroups.ts`, `globals.css` 규칙
+- `"use client"` 파일에서 내보낸 일반 함수는 서버 컴포넌트에서 호출할 수 없다(클라이언트 참조가 됨) → 탭 목록 계산은 `lib/columnGroups.ts`에
+- 새 코어 컬럼을 추가하면 `COLUMNS`에 `group`을 반드시 지정할 것 (없으면 탭 전환 때 항상 보이거나 어긋난다)
 
 ### 분석 파이프라인 (`pipeline/`)
 
@@ -224,7 +237,9 @@ head -1 <새경로>/Teams.csv | od -c | head -2
    1884년 도루 `—` 미강조, 리더보드 리그 1위와 기록표 강조 일치
 7. **파생 지표 스모크**: `npx next start -p 3457` 후 `pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py`.
    상태 코드·기록표 값과 1위 강조(헨더슨 1989 팀별 행 미강조 포함)·리더보드 1위와 상위 순서·용어집 사용자 지표를 본다.
-   새 지표를 붙이면 여기에 기대값을 추가할 것
+   새 지표를 붙이면 여기에 기대값을 추가할 것.
+   스모크는 HTML만 보므로 **컬럼 탭의 실제 숨김(CSS·클라이언트 동작)은 못 본다** — 탭을 손댔으면 브라우저에서
+   탭마다 보이는 헤더 수와 행별 칸 수가 맞는지 확인할 것(2026-11-30: 타격 기본 21·세이버 10·Statcast 10·시대 보정 9·전체 38)
 8. **리더보드 스팟 체크**: 2000 AL 페드로 ERA 1.74·WHIP 0.74·피안타율 .167·피출루율 .213,
    2023 타율 디아스 .330 / 아라에스 .354, 통산 리베라 652세이브·월시 ERA 1.82·윌리엄스 출루율 .482
 9. 테스트용 임시 파일·백그라운드 서버 정리 (Windows에서는 백그라운드 작업을 멈춰도 `next start`의

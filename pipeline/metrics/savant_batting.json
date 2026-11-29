@@ -4,6 +4,7 @@
   "title": "Statcast 타격",
   "description": "Baseball Savant 리더보드의 시즌 집계(2015년~, OAA는 2016년~). xwOBA는 타구 속도·발사각(과 삼진·볼넷)으로 기대되는 wOBA로, 운을 걷어 낸 타격 질을 본다. Savant는 선수·시즌 단위로만 주므로 이적 시즌은 합계 행에만 표시한다. 통산은 2015년 이후 시즌의 가중 평균(OAA는 합). 선수 연결은 Chadwick register의 ID 매핑을 쓴다.",
   "sql": "savant_batting.sql",
+  "column_group": "statcast",
   "season_level": true,
   "requires": ["player_ids", "savant_bat"],
   "outputs": [

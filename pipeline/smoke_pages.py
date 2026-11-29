@@ -103,6 +103,12 @@ PAGE_TEXT = [
     ("/glossary", "시대 보정 성적"),
     ("/glossary", "보정 OPS"),
     ("/leaders?view=career", "사용자"),
+    # 기록표 컬럼 묶음 탭: 서버가 기본 탭(기본)으로 그리고, 셀마다 묶음 속성이 붙어 있어야 한다
+    ("/players/judgeaa01", 'data-col-active="standard"'),
+    ("/players/judgeaa01", 'data-col-group="statcast"'),
+    ("/players/judgeaa01", ">세이버</button>"),
+    ("/players/judgeaa01", ">Statcast</button>"),
+    ("/players/martipe02", ">시대 보정</button>"),
 ]
 
 # (URL, 부문 라벨, 1위 선수, 1위 값)

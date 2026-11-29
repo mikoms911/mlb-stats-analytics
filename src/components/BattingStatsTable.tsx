@@ -9,36 +9,40 @@ import {
   getCustomValues,
   getCareerCustomValues,
   CustomOutputDef,
+  ColumnGroup,
 } from "@/lib/derived";
+import { buildTabs, sortByGroup } from "@/lib/columnGroups";
+import { ColumnGroupTabs } from "./ColumnGroupTabs";
 import { TeamLink } from "./TeamLink";
 
 type ColumnKey = keyof BattingSeason;
 
-const COLUMNS: { key: ColumnKey; label: string }[] = [
-  { key: "year", label: "연도" },
-  { key: "age", label: "나이" },
-  { key: "teamID", label: "Tm" },
-  { key: "lgID", label: "Lg" },
-  { key: "G", label: "G" },
-  { key: "PA", label: "PA" },
-  { key: "AB", label: "AB" },
-  { key: "R", label: "R" },
-  { key: "H", label: "H" },
-  { key: "doubles", label: "2B" },
-  { key: "triples", label: "3B" },
-  { key: "HR", label: "HR" },
-  { key: "RBI", label: "RBI" },
-  { key: "SB", label: "SB" },
-  { key: "CS", label: "CS" },
-  { key: "BB", label: "BB" },
-  { key: "SO", label: "SO" },
-  { key: "BA", label: "BA" },
-  { key: "OBP", label: "OBP" },
-  { key: "SLG", label: "SLG" },
-  { key: "OPS", label: "OPS" },
-  { key: "OPSplus", label: "OPS+" },
-  { key: "wOBA", label: "wOBA" },
-  { key: "wRCplus", label: "wRC+" },
+// group: 컬럼 묶음 탭 (fixed는 항상 보임). 탭 동작은 ColumnGroupTabs + globals.css
+const COLUMNS: { key: ColumnKey; label: string; group: ColumnGroup }[] = [
+  { key: "year", label: "연도", group: "fixed" },
+  { key: "age", label: "나이", group: "fixed" },
+  { key: "teamID", label: "Tm", group: "fixed" },
+  { key: "lgID", label: "Lg", group: "fixed" },
+  { key: "G", label: "G", group: "standard" },
+  { key: "PA", label: "PA", group: "standard" },
+  { key: "AB", label: "AB", group: "standard" },
+  { key: "R", label: "R", group: "standard" },
+  { key: "H", label: "H", group: "standard" },
+  { key: "doubles", label: "2B", group: "standard" },
+  { key: "triples", label: "3B", group: "standard" },
+  { key: "HR", label: "HR", group: "standard" },
+  { key: "RBI", label: "RBI", group: "standard" },
+  { key: "SB", label: "SB", group: "standard" },
+  { key: "CS", label: "CS", group: "standard" },
+  { key: "BB", label: "BB", group: "standard" },
+  { key: "SO", label: "SO", group: "standard" },
+  { key: "BA", label: "BA", group: "standard" },
+  { key: "OBP", label: "OBP", group: "standard" },
+  { key: "SLG", label: "SLG", group: "standard" },
+  { key: "OPS", label: "OPS", group: "standard" },
+  { key: "OPSplus", label: "OPS+", group: "advanced" },
+  { key: "wOBA", label: "wOBA", group: "advanced" },
+  { key: "wRCplus", label: "wRC+", group: "advanced" },
 ];
 
 const LEFT_ALIGN: Set<ColumnKey> = new Set(["teamID", "lgID"]);
@@ -94,13 +98,13 @@ function Row({
       {COLUMNS.map((col) => {
         if (isCareer && col.key === "year") {
           return (
-            <td key={col.key} className="px-2 py-2 text-left whitespace-nowrap">
+            <td key={col.key} data-col-group={col.group} className="px-2 py-2 text-left whitespace-nowrap">
               통산
             </td>
           );
         }
         if (isCareer && BLANK_ON_CAREER.has(col.key)) {
-          return <td key={col.key} className="px-2 py-2" />;
+          return <td key={col.key} data-col-group={col.group} className="px-2 py-2" />;
         }
 
         const value = season[col.key];
@@ -112,6 +116,7 @@ function Row({
         return (
           <td
             key={col.key}
+            data-col-group={col.group}
             className={`px-2 py-1.5 whitespace-nowrap ${
               LEFT_ALIGN.has(col.key) ? "text-left" : "text-right"
             } ${isLeader ? LEADER_CLASS : ""}`}
@@ -132,6 +137,7 @@ function Row({
         return (
           <td
             key={`custom-${col.key}`}
+            data-col-group={col.columnGroup}
             className={`px-2 py-1.5 whitespace-nowrap text-right ${isLeader ? LEADER_CLASS : ""}`}
           >
             {formatCustom(value, col.format)}
@@ -144,7 +150,7 @@ function Row({
 
 export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
   const rows = withLeagueTotals(seasons, (s) => s.lgID, toLeagueTotal);
-  const customColumns = getCustomOutputs("batting");
+  const customColumns = sortByGroup(getCustomOutputs("batting"));
   const playerID = seasons[0]?.playerID ?? "";
 
   const careerRow: BattingSeason = {
@@ -160,6 +166,7 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
   };
 
   return (
+    <ColumnGroupTabs tabs={buildTabs(customColumns)} defaultTab="standard" label="타격 기록 컬럼 묶음">
     <div className="overflow-x-auto border border-gray-300 rounded">
       <table className="min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
@@ -167,6 +174,7 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
             {COLUMNS.map((col) => (
               <th
                 key={col.key}
+                data-col-group={col.group}
                 className={`px-2 py-2 font-semibold whitespace-nowrap ${
                   LEFT_ALIGN.has(col.key) ? "text-left" : "text-right"
                 }`}
@@ -177,6 +185,7 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
             {customColumns.map((col) => (
               <th
                 key={`custom-${col.key}`}
+                data-col-group={col.columnGroup}
                 title={`사용자 지표 — ${col.description}`}
                 className="px-2 py-2 font-semibold whitespace-nowrap text-right text-violet-800 bg-violet-50"
               >
@@ -199,5 +208,6 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
         </tbody>
       </table>
     </div>
+    </ColumnGroupTabs>
   );
 }

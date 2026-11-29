@@ -8,34 +8,38 @@ import {
   getCustomValues,
   getCareerCustomValues,
   CustomOutputDef,
+  ColumnGroup,
 } from "@/lib/derived";
+import { buildTabs, sortByGroup } from "@/lib/columnGroups";
+import { ColumnGroupTabs } from "./ColumnGroupTabs";
 import { TeamLink } from "./TeamLink";
 
 type ColumnKey = keyof PitchingSeason | "IPdisplay";
 
-const COLUMNS: { key: ColumnKey; label: string }[] = [
-  { key: "year", label: "연도" },
-  { key: "teamID", label: "Tm" },
-  { key: "lgID", label: "Lg" },
-  { key: "W", label: "W" },
-  { key: "L", label: "L" },
-  { key: "ERA", label: "ERA" },
-  { key: "G", label: "G" },
-  { key: "GS", label: "GS" },
-  { key: "CG", label: "CG" },
-  { key: "SHO", label: "SHO" },
-  { key: "SV", label: "SV" },
-  { key: "IPdisplay", label: "IP" },
-  { key: "H", label: "H" },
-  { key: "R", label: "R" },
-  { key: "ER", label: "ER" },
-  { key: "HR", label: "HR" },
-  { key: "BB", label: "BB" },
-  { key: "SO", label: "SO" },
+// group: 컬럼 묶음 탭 (fixed는 항상 보임). 탭 동작은 ColumnGroupTabs + globals.css
+const COLUMNS: { key: ColumnKey; label: string; group: ColumnGroup }[] = [
+  { key: "year", label: "연도", group: "fixed" },
+  { key: "teamID", label: "Tm", group: "fixed" },
+  { key: "lgID", label: "Lg", group: "fixed" },
+  { key: "W", label: "W", group: "standard" },
+  { key: "L", label: "L", group: "standard" },
+  { key: "ERA", label: "ERA", group: "standard" },
+  { key: "G", label: "G", group: "standard" },
+  { key: "GS", label: "GS", group: "standard" },
+  { key: "CG", label: "CG", group: "standard" },
+  { key: "SHO", label: "SHO", group: "standard" },
+  { key: "SV", label: "SV", group: "standard" },
+  { key: "IPdisplay", label: "IP", group: "standard" },
+  { key: "H", label: "H", group: "standard" },
+  { key: "R", label: "R", group: "standard" },
+  { key: "ER", label: "ER", group: "standard" },
+  { key: "HR", label: "HR", group: "standard" },
+  { key: "BB", label: "BB", group: "standard" },
+  { key: "SO", label: "SO", group: "standard" },
   // bbref와 같은 위치·순서(WHIP 앞)
-  { key: "ERAplus", label: "ERA+" },
-  { key: "FIP", label: "FIP" },
-  { key: "WHIP", label: "WHIP" },
+  { key: "ERAplus", label: "ERA+", group: "advanced" },
+  { key: "FIP", label: "FIP", group: "advanced" },
+  { key: "WHIP", label: "WHIP", group: "standard" },
 ];
 
 const LEFT_ALIGN: Set<ColumnKey> = new Set(["teamID", "lgID"]);
@@ -87,17 +91,18 @@ function Row({
       {COLUMNS.map((col) => {
         if (isCareer && col.key === "year") {
           return (
-            <td key={col.key} className="px-2 py-2 text-left whitespace-nowrap">
+            <td key={col.key} data-col-group={col.group} className="px-2 py-2 text-left whitespace-nowrap">
               통산
             </td>
           );
         }
         if (isCareer && BLANK_ON_CAREER.has(col.key)) {
-          return <td key={col.key} className="px-2 py-2" />;
+          return <td key={col.key} data-col-group={col.group} className="px-2 py-2" />;
         }
         return (
           <td
             key={col.key}
+            data-col-group={col.group}
             className={`px-2 py-1.5 whitespace-nowrap ${
               LEFT_ALIGN.has(col.key) ? "text-left" : "text-right"
             }`}
@@ -111,7 +116,7 @@ function Row({
         );
       })}
       {customColumns.map((col) => (
-        <td key={`custom-${col.key}`} className="px-2 py-1.5 whitespace-nowrap text-right">
+        <td key={`custom-${col.key}`} data-col-group={col.columnGroup} className="px-2 py-1.5 whitespace-nowrap text-right">
           {formatCustom(season.custom[col.key], col.format)}
         </td>
       ))}
@@ -121,7 +126,7 @@ function Row({
 
 export function PitchingStatsTable({ seasons }: { seasons: PitchingSeason[] }) {
   const rows = withLeagueTotals(seasons, (s) => s.lgID, toLeagueTotal);
-  const customColumns = getCustomOutputs("pitching");
+  const customColumns = sortByGroup(getCustomOutputs("pitching"));
   const playerID = seasons[0]?.playerID ?? "";
 
   const careerRow: PitchingSeason = {
@@ -136,6 +141,7 @@ export function PitchingStatsTable({ seasons }: { seasons: PitchingSeason[] }) {
   };
 
   return (
+    <ColumnGroupTabs tabs={buildTabs(customColumns)} defaultTab="standard" label="투구 기록 컬럼 묶음">
     <div className="overflow-x-auto border border-gray-300 rounded">
       <table className="min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
@@ -143,6 +149,7 @@ export function PitchingStatsTable({ seasons }: { seasons: PitchingSeason[] }) {
             {COLUMNS.map((col) => (
               <th
                 key={col.key}
+                data-col-group={col.group}
                 className={`px-2 py-2 font-semibold whitespace-nowrap ${
                   LEFT_ALIGN.has(col.key) ? "text-left" : "text-right"
                 }`}
@@ -153,6 +160,7 @@ export function PitchingStatsTable({ seasons }: { seasons: PitchingSeason[] }) {
             {customColumns.map((col) => (
               <th
                 key={`custom-${col.key}`}
+                data-col-group={col.columnGroup}
                 title={`사용자 지표 — ${col.description}`}
                 className="px-2 py-2 font-semibold whitespace-nowrap text-right text-violet-800 bg-violet-50"
               >
@@ -174,5 +182,6 @@ export function PitchingStatsTable({ seasons }: { seasons: PitchingSeason[] }) {
         </tbody>
       </table>
     </div>
+    </ColumnGroupTabs>
   );
 }

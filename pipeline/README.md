@@ -197,6 +197,8 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | `title`, `description` | 용어집·툴팁에 그대로 나온다 |
 | `outputs[]` | `key`(소문자 시작, 코어 키와 겹치면 거부) · `label` · `format`(`int`/`avg`/`rate2`/`pct`) · `expr`(성분의 SUM으로 쓴 집계식) · `career_expr`(통산만 다른 식, 선택) · `rate`(규정타석/이닝 적용) · `lowerIsBetter` · `description` |
 | `season_level` | `true`면 같은 리그 이적 시즌의 팀별 행을 비운다(시즌 단위로만 의미 있는 지표) |
+| `column_group` | 기록표의 어느 탭에 놓을지: `advanced`(세이버) · `statcast` · `era`(시대 보정) · `custom`(사용자 지표, 기본값) |
+| `requires` | 필요한 외부 데이터 테이블(예: `["player_ids", "savant_bat"]`). 없으면 이 지표를 건너뛴다 |
 | `checks[]` | `description` + 위반 행을 돌려주는 `sql`. 1행이라도 나오면 출력이 막힌다 |
 
 성분 설계 요령(실제로 겪은 것):
@@ -322,7 +324,7 @@ FanGraphs·Baseball-Reference가 2013년에 맞춘 **통합 대체 수준**을 �
 
 - ~~앱의 피안타율·피출루율이 잘못된 BFP의 영향을 받는다~~ → **해결**: 앱(`lahman.ts`의 `validBfp`)도 읽을 때
   'BFP < 아웃이면 미기록'으로 바꾼다. 영향은 통산 1,000이닝+ 8명(리더보드 10위 밖)의 통산 값이었다
-- 타격 기록표 컬럼이 40개를 넘었다. 컬럼 묶음 접기/탭 같은 화면 정리가 필요하다
+- ~~타격 기록표 컬럼이 40개를 넘었다~~ → **해결**: 기록표에 컬럼 묶음 탭(기본 · 세이버 · Statcast · 시대 보정 · 전체)
 
 ## 외부 데이터 조사 (2026-11-30 확인)
 
@@ -343,5 +345,4 @@ FanGraphs·Baseball-Reference가 2013년에 맞춘 **통합 대체 수준**을 �
 - WAR 2016년 이전 수비: Lahman 수비 기록(PO·A·E)으로 만든 Total Zone류 근사, 또는 Retrosheet 플레이 데이터
 - 구원 레버리지 실측: Savant 투구 단위 데이터의 경기 상황(이닝·아웃·주자·점수차) + 레버리지 표로 gmLI 계산
 - Savant 투구 단위 데이터(필요한 분석이 생길 때, 캐시 + 느린 요청)
-- 타격 기록표 컬럼 정리(묶음 접기·탭)
 

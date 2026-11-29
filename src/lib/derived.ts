@@ -150,6 +150,9 @@ export const getPitchingDerivedForStints = (stints: StintRef[]) =>
 export type MetricGroup = "batting" | "pitching";
 export type CustomFormat = "int" | "avg" | "rate2" | "pct" | "dec1";
 
+/** 기록표 컬럼 묶음 탭. pipeline/metrics.py의 COLUMN_GROUPS + 코어 컬럼용 fixed·standard */
+export type ColumnGroup = "fixed" | "standard" | "advanced" | "statcast" | "era" | "custom";
+
 export interface CustomOutputDef {
   key: string;
   label: string;
@@ -157,6 +160,8 @@ export interface CustomOutputDef {
   rate: boolean;
   lowerIsBetter: boolean;
   description: string;
+  /** 지표 정의에서 물려받은 탭 (getCustomOutputs가 채운다) */
+  columnGroup: ColumnGroup;
 }
 
 export interface CustomMetricDef {
@@ -164,7 +169,9 @@ export interface CustomMetricDef {
   group: MetricGroup;
   title: string;
   description: string;
-  outputs: CustomOutputDef[];
+  /** 옛 파이프라인 출력에는 없을 수 있다 → custom */
+  columnGroup?: ColumnGroup;
+  outputs: Omit<CustomOutputDef, "columnGroup">[];
 }
 
 type CustomValues = Record<string, number | null>;
@@ -194,7 +201,9 @@ export function getCustomMetricDefs(group: MetricGroup): CustomMetricDef[] {
 }
 
 export function getCustomOutputs(group: MetricGroup): CustomOutputDef[] {
-  return getCustomMetricDefs(group).flatMap((d) => d.outputs);
+  return getCustomMetricDefs(group).flatMap((d) =>
+    d.outputs.map((o) => ({ ...o, columnGroup: d.columnGroup ?? "custom" })),
+  );
 }
 
 /** 같은 그룹의 모든 사용자 지표 값을 한 객체로 합친다(출력 키는 파이프라인이 중복을 막는다). */

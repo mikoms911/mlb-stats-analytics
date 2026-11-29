@@ -1,7 +1,15 @@
 import { BattingSeason } from "@/lib/types";
-import { computeBattingTotals, formatAvg } from "@/lib/stats";
+import { computeBattingTotals, formatAvg, formatCustom } from "@/lib/stats";
 import { isSeasonBattingLeader, isBattingLeaderKey } from "@/lib/leaders";
 import { withLeagueTotals } from "@/lib/seasonRows";
+import {
+  getBattingDerived,
+  getCareerBattingDerived,
+  getCustomOutputs,
+  getCustomValues,
+  getCareerCustomValues,
+  CustomOutputDef,
+} from "@/lib/derived";
 import { TeamLink } from "./TeamLink";
 
 type ColumnKey = keyof BattingSeason;
@@ -29,10 +37,12 @@ const COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: "SLG", label: "SLG" },
   { key: "OPS", label: "OPS" },
   { key: "OPSplus", label: "OPS+" },
+  { key: "wOBA", label: "wOBA" },
+  { key: "wRCplus", label: "wRC+" },
 ];
 
 const LEFT_ALIGN: Set<ColumnKey> = new Set(["teamID", "lgID"]);
-const RATE_KEYS: Set<ColumnKey> = new Set(["BA", "OBP", "SLG", "OPS"]);
+const RATE_KEYS: Set<ColumnKey> = new Set(["BA", "OBP", "SLG", "OPS", "wOBA"]);
 const BLANK_ON_CAREER: Set<ColumnKey> = new Set(["age", "teamID", "lgID"]);
 
 function renderCell(key: ColumnKey, value: BattingSeason[ColumnKey]): string {
@@ -52,17 +62,24 @@ function toLeagueTotal(group: BattingSeason[]): BattingSeason {
     // bbref처럼 합쳐진 팀 수를 팀 칸에 표시한다(2TM = 두 팀 합계).
     teamID: `${group.length}TM`,
     lgID: first.lgID,
+    // OPS+·wOBA·wRC+는 팀별 값을 평균 내면 틀린다(구장이 다름). 파이프라인의 합계 행(stint 0) 값을 쓴다.
+    ...getBattingDerived(first.playerID, first.year, first.lgID, 0),
+    custom: getCustomValues("batting", first.playerID, first.year, first.lgID, 0),
   };
 }
+
+const LEADER_CLASS = "font-bold bg-amber-100 text-amber-900 rounded";
 
 function Row({
   season,
   variant,
   highlightable,
+  customColumns,
 }: {
   season: BattingSeason;
   variant: "stint" | "total" | "career";
   highlightable: boolean;
+  customColumns: CustomOutputDef[];
 }) {
   const isCareer = variant === "career";
   const rowClass =
@@ -97,7 +114,7 @@ function Row({
             key={col.key}
             className={`px-2 py-1.5 whitespace-nowrap ${
               LEFT_ALIGN.has(col.key) ? "text-left" : "text-right"
-            } ${isLeader ? "font-bold bg-amber-100 text-amber-900 rounded" : ""}`}
+            } ${isLeader ? LEADER_CLASS : ""}`}
           >
             {col.key === "teamID" && variant === "stint" ? (
               <TeamLink teamID={season.teamID} year={season.year} />
@@ -107,21 +124,39 @@ function Row({
           </td>
         );
       })}
+      {/* 사용자 지표 — 리더보드 부문과 같은 키·같은 값이라 1위 강조도 같은 규칙을 쓴다 */}
+      {customColumns.map((col) => {
+        const value = season.custom[col.key] ?? null;
+        const isLeader =
+          highlightable && isSeasonBattingLeader(season.year, season.lgID, col.key, season.playerID, value);
+        return (
+          <td
+            key={`custom-${col.key}`}
+            className={`px-2 py-1.5 whitespace-nowrap text-right ${isLeader ? LEADER_CLASS : ""}`}
+          >
+            {formatCustom(value, col.format)}
+          </td>
+        );
+      })}
     </tr>
   );
 }
 
 export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
   const rows = withLeagueTotals(seasons, (s) => s.lgID, toLeagueTotal);
+  const customColumns = getCustomOutputs("batting");
+  const playerID = seasons[0]?.playerID ?? "";
 
   const careerRow: BattingSeason = {
     ...computeBattingTotals(seasons),
-    playerID: seasons[0]?.playerID ?? "",
+    playerID,
     year: 0,
     stint: 0,
     age: null,
     teamID: "",
     lgID: "",
+    ...getCareerBattingDerived(playerID),
+    custom: getCareerCustomValues("batting", playerID),
   };
 
   return (
@@ -139,6 +174,15 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
                 {col.label}
               </th>
             ))}
+            {customColumns.map((col) => (
+              <th
+                key={`custom-${col.key}`}
+                title={`사용자 지표 — ${col.description}`}
+                className="px-2 py-2 font-semibold whitespace-nowrap text-right text-violet-800 bg-violet-50"
+              >
+                {col.label}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -148,9 +192,10 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
               season={row.value}
               variant={row.isTotal ? "total" : "stint"}
               highlightable={row.isGroupTotal}
+              customColumns={customColumns}
             />
           ))}
-          <Row season={careerRow} variant="career" highlightable={false} />
+          <Row season={careerRow} variant="career" highlightable={false} customColumns={customColumns} />
         </tbody>
       </table>
     </div>

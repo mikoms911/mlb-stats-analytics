@@ -1,0 +1,139 @@
+"""Lahman 분석 파이프라인 진입점.
+
+    pipeline/.venv/Scripts/python -I pipeline/run.py          # 전체 실행
+    pipeline/.venv/Scripts/python -I pipeline/run.py --no-export   # 검증만
+
+단계: sql/*.sql 을 번호 순서로 실행 → checks.py 검증 → data/derived/*.csv 출력.
+검증이 실패하면 출력 파일을 건드리지 않는다(앱이 틀린 값을 읽지 않도록).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import duckdb
+
+PIPELINE_DIR = Path(__file__).resolve().parent
+# -I(격리) 모드는 스크립트 폴더를 import 경로에서 뺀다. 우리 코드 폴더만 명시적으로 넣는다.
+sys.path.insert(0, str(PIPELINE_DIR))
+import checks  # noqa: E402
+import metrics  # noqa: E402
+
+# -I 모드에서는 PYTHONIOENCODING이 무시되므로 콘솔 한글 깨짐을 여기서 막는다.
+sys.stdout.reconfigure(encoding="utf-8")
+
+APP_DIR = PIPELINE_DIR.parent
+LAHMAN_DIR = APP_DIR / "data" / "lahman"
+DERIVED_DIR = APP_DIR / "data" / "derived"
+CUSTOM_DIR = DERIVED_DIR / "custom"
+DB_PATH = PIPELINE_DIR / "build" / "lahman.duckdb"
+
+# 앱의 csv.ts는 따옴표를 해석하지 않고 쉼표로만 자른다.
+# 그래서 출력에는 ID·숫자만 넣고, 이름처럼 쉼표가 들어갈 수 있는 문자열은 넣지 않는다.
+# NULL은 빈 칸으로 쓴다 — 앱이 빈 칸을 미기록(null)으로 읽는 규칙과 같다.
+EXPORTS = {
+    "league_context.csv": "SELECT * FROM league_context",
+    "batting_plus.csv": """
+        SELECT playerID, yearID, lgID, stint, OPSplus, wOBA, wRCplus,
+               park_adjusted::INTEGER AS parkAdjusted
+        FROM batting_plus WHERE scope <> 'career'
+        ORDER BY playerID, yearID, lgID, stint""",
+    "batting_plus_career.csv": """
+        SELECT playerID, OPSplus, wOBA, wRCplus, park_adjusted::INTEGER AS parkAdjusted
+        FROM batting_plus WHERE scope = 'career' ORDER BY playerID""",
+    "pitching_plus.csv": """
+        SELECT playerID, yearID, lgID, stint, ERAplus, FIP, park_adjusted::INTEGER AS parkAdjusted
+        FROM pitching_plus WHERE scope <> 'career'
+        ORDER BY playerID, yearID, lgID, stint""",
+    "pitching_plus_career.csv": """
+        SELECT playerID, ERAplus, FIP, park_adjusted::INTEGER AS parkAdjusted
+        FROM pitching_plus WHERE scope = 'career' ORDER BY playerID""",
+}
+
+
+def run_sql_stages(con: duckdb.DuckDBPyConnection) -> None:
+    # read_csv 경로는 SQL 파라미터로 넘길 수 없어 {lahman} 자리표시자를 치환한다.
+    lahman = LAHMAN_DIR.as_posix()
+    for sql_file in sorted((PIPELINE_DIR / "sql").glob("*.sql")):
+        started = time.perf_counter()
+        con.execute(sql_file.read_text(encoding="utf-8").replace("{lahman}", lahman))
+        print(f"  ✓ {sql_file.name}  ({time.perf_counter() - started:.2f}s)")
+
+
+def copy_csv(con: duckdb.DuckDBPyConnection, query: str, target: Path) -> None:
+    # 임시 파일에 쓰고 바꿔치기 — 실행 중 앱이 반쯤 쓰인 파일을 읽지 않도록
+    tmp = target.with_suffix(".tmp")
+    con.execute(f"COPY ({query}) TO '{tmp.as_posix()}' (FORMAT csv, HEADER, NULLSTR '')")
+    tmp.replace(target)
+    rows = con.execute(f"SELECT COUNT(*) FROM ({query})").fetchone()[0]
+    print(f"  → {target.relative_to(APP_DIR).as_posix()}  ({rows:,}행)")
+
+
+def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef]) -> None:
+    DERIVED_DIR.mkdir(parents=True, exist_ok=True)
+    for name, query in EXPORTS.items():
+        copy_csv(con, query, DERIVED_DIR / name)
+
+    # 사용자 지표: 지표별 CSV + 앱이 읽는 목록(metrics.json)
+    CUSTOM_DIR.mkdir(parents=True, exist_ok=True)
+    written: set[str] = set()
+    for d in defs:
+        for name, query in metrics.export_queries(d).items():
+            copy_csv(con, query, CUSTOM_DIR / name)
+            written.add(name)
+    manifest = CUSTOM_DIR / "metrics.json"
+    tmp = manifest.with_suffix(".tmp")
+    tmp.write_text(json.dumps(metrics.manifest(defs), ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(manifest)
+    print(f"  → {manifest.relative_to(APP_DIR).as_posix()}  (지표 {len(defs)}개)")
+
+    # 정의를 지운 지표의 옛 출력은 치운다 (앱이 목록에 없는 파일을 읽지는 않지만 혼란 방지)
+    for stale in CUSTOM_DIR.glob("*.csv"):
+        if stale.name not in written:
+            stale.unlink()
+            print(f"  ✕ {stale.relative_to(APP_DIR).as_posix()} (정의 없음 — 삭제)")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Lahman 분석 파이프라인")
+    parser.add_argument("--no-export", action="store_true", help="검증까지만 하고 파일을 쓰지 않음")
+    args = parser.parse_args()
+
+    if not LAHMAN_DIR.is_dir():
+        print(f"원본 데이터가 없습니다: {LAHMAN_DIR}")
+        return 1
+
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect(str(DB_PATH))
+
+    print("[1/3] SQL 단계")
+    run_sql_stages(con)
+    defs = metrics.load_defs()
+    for d in defs:
+        started = time.perf_counter()
+        metrics.build(con, d)
+        print(f"  ✓ metrics/{d.id}  ({time.perf_counter() - started:.2f}s)")
+
+    print("[2/3] 검증")
+    results = [checks.run_all(con)] + [metrics.check(con, d) for d in defs]
+    if not all(results):
+        print("\n검증 실패 — data/derived 는 갱신하지 않았습니다.")
+        return 1
+
+    if args.no_export:
+        print("[3/3] 출력 생략 (--no-export)")
+    else:
+        print("[3/3] 출력")
+        export(con, defs)
+
+    con.close()
+    print(f"\n완료. 탐색용 DB: {DB_PATH.relative_to(APP_DIR).as_posix()}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

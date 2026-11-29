@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  CATEGORIES_BY_GROUP,
+  getCategories,
   QUALIFICATION_NOTE,
   LeaderGroup,
   ValueFormat,
@@ -100,7 +100,8 @@ export default async function LeadersPage({
     return `/leaders?${search.toString()}`;
   };
 
-  const categories = CATEGORIES_BY_GROUP[group];
+  // 코어 부문 + 사용자 지표 부문(pipeline/metrics)
+  const categories = getCategories(group);
   const note = QUALIFICATION_NOTE[group][view];
 
   return (
@@ -168,11 +169,21 @@ export default async function LeadersPage({
             <section key={category.key} className="border border-gray-300 rounded">
               <h2 className="bg-gray-100 px-3 py-2 font-semibold text-gray-800 border-b border-gray-300 flex justify-between">
                 <span>{category.label}</span>
-                {category.lowerIsBetter && (
-                  <span className="text-gray-500 font-normal" title="낮을수록 좋은 부문">
-                    ↓
-                  </span>
-                )}
+                <span className="flex gap-2 items-center">
+                  {category.customTitle && (
+                    <span
+                      className="text-xs font-normal text-violet-700 bg-violet-50 border border-violet-200 rounded px-1.5"
+                      title={`사용자 지표: ${category.customTitle}`}
+                    >
+                      사용자
+                    </span>
+                  )}
+                  {category.lowerIsBetter && (
+                    <span className="text-gray-500 font-normal" title="낮을수록 좋은 부문">
+                      ↓
+                    </span>
+                  )}
+                </span>
               </h2>
               {entries.length === 0 && (
                 <p className="px-3 py-2 text-sm text-gray-500">

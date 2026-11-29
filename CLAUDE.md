@@ -67,6 +67,26 @@ data/lahman/*.csv
 | `lib/seasonRows.ts` | 같은 해·같은 리그 여러 팀을 묶어 `2TM`/`3TM` TOTAL 행 생성 |
 | `lib/similarity.ts` | 유사 선수 추천 (타자 HR·BA·OPS / 투수 ERA·WHIP·SV·등판당이닝) |
 | `lib/glossary.ts` | 용어집·표기 범례. **표시 규칙을 바꾸면 여기도 같이 고칠 것** |
+| `lib/derived.ts` | 분석 파이프라인 출력(`data/derived/`) 조회. OPS+·wOBA·wRC+·ERA+·FIP + 사용자 지표. 행 묶음 → 집계 범위 키 판정(`*ForStints`) |
+
+### 분석 파이프라인 (`pipeline/`)
+
+리그 평균·구장 보정·득점 가중치가 필요한 지표는 앱에서 계산하지 않고 Python + DuckDB 파이프라인이 미리 만든다.
+상세(계산식 근거, 시대 보정 정리, 사용자 지표 추가법, 데이터 함정)는 **`pipeline/README.md`**를 볼 것.
+
+```bash
+pipeline/.venv/Scripts/python -I pipeline/run.py          # data/lahman → data/derived (검증 실패 시 출력 안 함)
+pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 후 화면 스모크 검증
+```
+
+- 2TM·리그 통합·통산 행의 파생값은 **개별 행 값을 평균 내지 말고** 파이프라인 값(stint 0 / lgID TOT / career)을 쓴다
+- 리더보드 집계는 `get*DerivedForStints`로 같은 값을 찾는다 → 기록표 강조와 리더보드가 같은 값으로 판정된다
+- **사용자 지표**는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
+  앱 코드를 고치지 말 것. 용어집은 정적 페이지라 지표 추가 후 **다시 빌드**해야 보인다
+- 파생값이 없으면 키마다 `null`을 돌려준다. `{}`(→ undefined)를 돌려주면 리더보드 정렬이 NaN 비교로 깨진다(실제 버그)
+- 파생 파일이 없으면 앱은 정상 동작하고 해당 칸만 `—`가 된다
+- 파생 CSV에는 ID·숫자만 넣는다(`csv.ts`가 따옴표를 해석하지 않음). 이름·설명은 `custom/metrics.json`에
+- 앱은 파생 파일을 첫 요청에 캐시하므로 파이프라인을 다시 돌렸으면 서버를 재시작할 것
 
 ### 성능 설계
 
@@ -153,7 +173,9 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 # 3) 쓰는 파일만 복사
 #    People / Batting / Pitching / Fielding / Teams / TeamsFranchises + readme
 
-# 4) npx tsc --noEmit && npx next build
+# 4) pipeline/.venv/Scripts/python -I pipeline/run.py   ← 파생 지표 재생성 + bbref 대조
+#    (01_staging.sql이 쓰는 컬럼이 사라졌으면 여기서 실패한다)
+#    npx tsc --noEmit && npx next build
 # 5) 과거 기록이 그대로인지 확인 (루스 714홈런, 로즈 4256안타 등)
 # 6) src/app/page.tsx·lib/lahman.ts의 연도 표기 갱신
 ```
@@ -164,7 +186,10 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 
 ## 알려진 한계
 
-- **OPS+ 미구현**: 리그 평균·구장 보정(park factor)이 필요해 `—`로 표시
+- **파생 지표는 공개 사이트 재현값**: OPS+·ERA+는 bbref와 평균 1점 안팎(최대 6점), wRC+는 FanGraphs와 평균 2.5점,
+  FIP는 일치. wOBA 가중치는 타석별 기록이 없어 BaseRuns로 유도하므로 FanGraphs와 소수 셋째 자리에서 다를 수 있다.
+  니그로리그는 구장 계수가 없어 중립으로 계산하고, 1~3팀 규모 리그 시즌은 `—`, 1871–73 NA는 wOBA·wRC+만 `—`
+- 투구 기록표는 파생 지표·사용자 지표도 1위 강조가 없다(코어 투구 부문과 같은 상태)
 - **데이터에 없어 못 만드는 부문**: 홀드(컬럼 없음), 피장타율·피OPS(투수가 허용한 2B·3B 없음)
 - 피안타율·피출루율은 BFP 기반. SH·SF가 1969년 이전 미기록이라 그 시기는 근사값, BFP가 빈 구간(1922–25 일부)이 섞이면 미기록 처리
 - **Lahman과 bbref 수치가 다른 항목이 있다**: 예) 루스 통산 타점 Lahman 2217 / bbref 2214.
@@ -190,6 +215,10 @@ head -1 <새경로>/Teams.csv | od -c | head -2
    라이언 5714삼진, 사이영 511승, 오지 스미스 1980년 621어시스트
 6. **강조 회귀**: 헨더슨 1989년 개별 행 미강조 + `2TM` 합계 77도루 강조,
    1884년 도루 `—` 미강조, 리더보드 리그 1위와 기록표 강조 일치
-7. **리더보드 스팟 체크**: 2000 AL 페드로 ERA 1.74·WHIP 0.74·피안타율 .167·피출루율 .213,
+7. **파생 지표 스모크**: `npx next start -p 3457` 후 `pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py`.
+   상태 코드·기록표 값과 1위 강조(헨더슨 1989 팀별 행 미강조 포함)·리더보드 1위와 상위 순서·용어집 사용자 지표를 본다.
+   새 지표를 붙이면 여기에 기대값을 추가할 것
+8. **리더보드 스팟 체크**: 2000 AL 페드로 ERA 1.74·WHIP 0.74·피안타율 .167·피출루율 .213,
    2023 타율 디아스 .330 / 아라에스 .354, 통산 리베라 652세이브·월시 ERA 1.82·윌리엄스 출루율 .482
-8. 테스트용 임시 파일·백그라운드 서버 정리
+9. 테스트용 임시 파일·백그라운드 서버 정리 (Windows에서는 백그라운드 작업을 멈춰도 `next start`의
+   node 자식 프로세스가 포트를 잡고 남는 경우가 있다 — 포트가 비었는지 확인할 것)

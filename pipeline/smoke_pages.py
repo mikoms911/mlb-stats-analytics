@@ -1,0 +1,188 @@
+"""떠 있는 앱 서버에 대한 화면 스모크 검증 (읽기 전용, 표준 라이브러리만).
+
+    npm run build && npx next start -p 3457      # 다른 터미널
+    pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py [--base http://localhost:3457]
+
+파이프라인 값(data/derived)이 화면까지 제대로 왔는지 본다.
+ - 상태 코드: 주요 경로 200, 없는 선수·구단 404
+ - 선수 기록표: 특정 행의 지표 값과 1위 강조 여부
+ - 리더보드: 부문별 1위 선수·값
+기대값은 검증 당시 파이프라인 출력과 bbref 대조로 확인한 값이다(pipeline/README.md).
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import re
+import sys
+import urllib.error
+import urllib.request
+
+sys.stdout.reconfigure(encoding="utf-8")
+
+HIGHLIGHT_CLASS = "bg-amber-100"  # BattingStatsTable의 1위 강조 클래스
+
+STATUS = {
+    "/": 200, "/teams": 200, "/glossary": 200, "/leaders": 200,
+    "/leaders?view=career": 200, "/leaders?group=pitching": 200,
+    "/players/ruthba01": 200, "/players/gibsojo99": 200,
+    "/players/__nope__": 404, "/teams/__nope__": 404, "/teams/BSN": 404,
+    "/leaders?year=bogus": 200, "/leaders?lg=ZZZ": 200,
+}
+
+# (선수, 표 순서[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)
+TABLE_CELLS = [
+    ("troutmi01", 0, "2018", "LAA", "OPS+", "199", True),     # 2018 AL OPS+ 1위
+    ("henderi01", 0, "1989", "NYA", "OPS+", "112", False),    # 이적 시즌 팀별 행은 강조 금지
+    ("henderi01", 0, "1989", "OAK", "OPS+", "148", False),
+    ("henderi01", 0, "1989", "2TM", "OPS+", "133", None),     # 팀별 값의 평균(130)이 아님
+    ("piazzmi01", 0, "1998", "3TM", "OPS+", "152", None),
+    ("ruthba01", 0, "1920", "NYA", "OPS+", "261", True),
+    ("ruthba01", 0, "통산", "", "OPS+", "208", None),
+    ("martipe02", 1, "2000", "BOS", "ERA+", "291", None),
+    ("riverma01", 1, "통산", "", "ERA+", "204", None),
+    # wOBA · wRC+ · FIP
+    ("troutmi01", 0, "2018", "LAA", "wOBA", ".453", True),
+    ("troutmi01", 0, "2018", "LAA", "wRC+", "192", True),     # FanGraphs 191
+    ("henderi01", 0, "1989", "OAK", "wRC+", "154", False),    # 팀별 행 강조 금지
+    ("henderi01", 0, "1989", "2TM", "wRC+", "141", None),
+    ("martipe02", 1, "2000", "BOS", "FIP", "2.17", None),      # FanGraphs 2.17
+    # 사용자 지표: 시대 보정 성적 (기준 2025)
+    ("ruthba01", 0, "1920", "NYA", "보정 HR", "69", None),
+    ("ruthba01", 0, "1920", "NYA", "보정 OPS", "1.345", None),
+    ("bondsba01", 0, "2001", "SFN", "보정 OPS", "1.344", True),  # 2001 NL 1위
+    ("judgeaa01", 0, "2022", "NYA", "보정 HR", "64", None),       # 현대 선수는 거의 그대로
+]
+
+# (URL, 부문 라벨, 상위 선수 순서) — 1위만 보면 정렬이 중간에서 깨진 것을 놓친다
+# (값이 undefined로 섞여 NaN 비교가 되면서 루스·본즈가 순위에서 빠졌던 버그)
+LEADER_ORDER = [
+    ("/leaders?view=career", "보정 HR",
+     ["Babe Ruth", "Hank Aaron", "Barry Bonds", "Willie Mays", "Albert Pujols"]),
+    ("/leaders?view=career", "홈런",
+     ["Barry Bonds", "Hank Aaron", "Babe Ruth", "Albert Pujols"]),
+]
+
+# (경로, 페이지에 반드시 있어야 할 문구) — 사용자 지표가 자동으로 붙었는지
+PAGE_TEXT = [
+    ("/glossary", "시대 보정 성적"),
+    ("/glossary", "보정 OPS"),
+    ("/leaders?view=career", "사용자"),
+]
+
+# (URL, 부문 라벨, 1위 선수, 1위 값)
+LEADERS = [
+    ("/leaders?view=career", "OPS+", "Babe Ruth", "208"),
+    ("/leaders?view=career&group=pitching", "ERA+", "Mariano Rivera", "204"),
+    ("/leaders?year=2000&lg=AL&group=pitching", "ERA+", "Pedro Martinez", "291"),
+    ("/leaders?year=2018", "OPS+", "Mike Trout", "199"),
+    ("/leaders?view=career", "wRC+", "Babe Ruth", "204"),
+    ("/leaders?view=career", "wOBA", "Babe Ruth", ".507"),
+    ("/leaders?view=career&group=pitching", "FIP", "Ed Walsh", "2.02"),
+    ("/leaders?view=career", "보정 HR", "Babe Ruth", "933"),
+]
+
+
+def fetch(base: str, path: str) -> tuple[int, str]:
+    try:
+        with urllib.request.urlopen(base + path, timeout=30) as res:
+            return res.status, res.read().decode("utf-8")
+    except urllib.error.HTTPError as e:
+        return e.code, ""
+
+
+def strip(fragment: str) -> str:
+    return html.unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
+
+
+def parse_tables(page: str) -> list[tuple[list[str], list[list[tuple[str, bool]]]]]:
+    """표마다 (헤더, [행 → [(셀 텍스트, 강조 여부)]])."""
+    tables = []
+    for t in re.findall(r"<table.*?</table>", page, re.S):
+        head = [strip(h) for h in re.findall(r"<th.*?</th>", t, re.S)]
+        rows = []
+        for r in re.findall(r"<tr.*?</tr>", t, re.S):
+            cells = re.findall(r"<td.*?</td>", r, re.S)
+            if cells:
+                rows.append([(strip(c), HIGHLIGHT_CLASS in c) for c in cells])
+        tables.append((head, rows))
+    return tables
+
+
+def leader_rows(page: str, label: str) -> list[tuple[str, str]]:
+    """부문 섹션의 (이름, 값) 목록. 섹션 텍스트: [라벨, (표시들), 🥇, 이름, 팀, 값, 2, 이름, 팀, 값, ...]"""
+    for section in re.findall(r"<section.*?</section>", page, re.S):
+        parts = [p.strip() for p in html.unescape(re.sub(r"<[^>]+>", "|", section)).split("|") if p.strip()]
+        if parts and parts[0] == label and "🥇" in parts:
+            body = parts[parts.index("🥇"):]
+            return [(body[i + 1], body[i + 3]) for i in range(0, len(body) - 3, 4)]
+    return []
+
+
+def leader_top(page: str, label: str) -> tuple[str, str] | None:
+    rows = leader_rows(page, label)
+    return rows[0] if rows else None
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--base", default="http://localhost:3457")
+    base = parser.parse_args().base.rstrip("/")
+    failures: list[str] = []
+
+    try:
+        fetch(base, "/")
+    except urllib.error.URLError:
+        print(f"서버에 연결할 수 없습니다: {base}  (npx next start -p 3457 먼저 실행)")
+        return 2
+
+    for path, expected in STATUS.items():
+        code, _ = fetch(base, path)
+        if code != expected:
+            failures.append(f"상태 {path}: {code} (기대 {expected})")
+    print(f"  상태 코드 {len(STATUS)}건 확인")
+
+    pages: dict[str, list] = {}
+    for pid, table_idx, year, team, column, value, highlight in TABLE_CELLS:
+        if pid not in pages:
+            pages[pid] = parse_tables(fetch(base, f"/players/{pid}")[1])
+        head, rows = pages[pid][table_idx]
+        col, year_col, team_col = head.index(column), head.index("연도"), head.index("Tm")
+        row = next((r for r in rows if r[year_col][0] == year and r[team_col][0] == team), None)
+        label = f"{pid} {year} {team or '통산'} {column}"
+        if row is None:
+            failures.append(f"{label}: 행 없음")
+            continue
+        text, marked = row[col]
+        if text != value:
+            failures.append(f"{label}: {text} (기대 {value})")
+        if highlight is not None and marked != highlight:
+            failures.append(f"{label}: 강조 {marked} (기대 {highlight})")
+    print(f"  기록표 셀 {len(TABLE_CELLS)}건 확인")
+
+    for path, label, name, value in LEADERS:
+        top = leader_top(fetch(base, path)[1], label)
+        if top != (name, value):
+            failures.append(f"리더 {path} {label}: {top} (기대 {(name, value)})")
+    print(f"  리더보드 {len(LEADERS)}건 확인")
+
+    for path, label, names in LEADER_ORDER:
+        got = [name for name, _ in leader_rows(fetch(base, path)[1], label)[: len(names)]]
+        if got != names:
+            failures.append(f"순위 {path} {label}: {got} (기대 {names})")
+    print(f"  리더보드 순서 {len(LEADER_ORDER)}건 확인")
+
+    for path, text in PAGE_TEXT:
+        if text not in html.unescape(fetch(base, path)[1]):
+            failures.append(f"문구 {path}: '{text}' 없음")
+    print(f"  페이지 문구 {len(PAGE_TEXT)}건 확인")
+
+    for f in failures:
+        print(f"  ✗ {f}")
+    print("통과" if not failures else f"실패 {len(failures)}건")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

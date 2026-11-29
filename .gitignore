@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 분석 파이프라인 (가상환경·탐색용 DB·캐시)
+/pipeline/.venv/
+/pipeline/build/
+__pycache__/

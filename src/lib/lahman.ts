@@ -8,6 +8,7 @@ import {
 } from "./stats";
 import { BattingSeason, PitchingSeason, FieldingSeason, Stat } from "./types";
 import { seasonAge } from "./age";
+import { getBattingDerived, getPitchingDerived, getCustomValues } from "./derived";
 
 // Lahman Baseball Database (lahman_1871-2025_csv) 기반 — 실제 MLB 팀·선수 기록.
 // 2025판부터 Seamheads 니그로리그 기록이 함께 들어 있다(MLB가 2024년 공식 편입).
@@ -378,7 +379,8 @@ function toBattingSeason(stint: BattingStint, age: number | null): BattingSeason
     age,
     PA: computePlateAppearances(stint),
     ...computeRates(stint),
-    OPSplus: null,
+    ...getBattingDerived(stint.playerID, stint.year, stint.lgID, stint.stint),
+    custom: getCustomValues("batting", stint.playerID, stint.year, stint.lgID, stint.stint),
   };
 }
 
@@ -481,7 +483,12 @@ export function getAllPitchingStints(): PitchingStint[] {
 
 export function getPlayerPitchingSeasons(playerID: string): PitchingSeason[] {
   const stints = pitching.byPlayer().get(playerID) ?? [];
-  return stints.map((s) => ({ ...s, ...computePitchingRates(s) }));
+  return stints.map((s) => ({
+    ...s,
+    ...computePitchingRates(s),
+    ...getPitchingDerived(s.playerID, s.year, s.lgID, s.stint),
+    custom: getCustomValues("pitching", s.playerID, s.year, s.lgID, s.stint),
+  }));
 }
 
 // ---------------------------------------------------------------- 수비

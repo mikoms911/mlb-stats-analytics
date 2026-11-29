@@ -1,4 +1,4 @@
-import { GLOSSARY_SECTIONS } from "@/lib/glossary";
+import { getGlossarySections } from "@/lib/glossary";
 
 export default function GlossaryPage() {
   return (
@@ -7,7 +7,7 @@ export default function GlossaryPage() {
       <p className="text-gray-600 mb-6">선수·팀 기록 페이지에서 쓰이는 약어와 스탯 설명</p>
 
       <div className="space-y-8">
-        {GLOSSARY_SECTIONS.map((section) => (
+        {getGlossarySections().map((section) => (
           <section key={section.id} id={section.id}>
             <h2 className="text-lg font-bold text-gray-900 mb-2">{section.title}</h2>
             <div className="border border-gray-300 rounded overflow-x-auto">

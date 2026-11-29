@@ -1,3 +1,5 @@
+import { getCustomMetricDefs } from "./derived";
+
 export interface GlossaryTerm {
   abbr: string;
   name: string;
@@ -121,7 +123,19 @@ export const GLOSSARY_SECTIONS: GlossarySection[] = [
         abbr: "OPS+",
         name: "OPS+",
         description:
-          "리그 평균과 구장 요인(park factor)까지 보정한 OPS. 계산이 복잡해 이 목업에서는 아직 계산하지 않음(—)",
+          "100 × (OBP / 리그 OBP + SLG / 리그 SLG − 1). 리그 평균은 투수 타격을 뺀 같은 해·같은 리그 값이고, 구장 계수(BPF)의 제곱근만큼 보정한다. 100이 리그 평균, 150이면 평균보다 50% 좋음. 1~3팀 규모 리그 시즌은 기준이 없어 —",
+      },
+      {
+        abbr: "wOBA",
+        name: "가중 출루율",
+        description:
+          "출루 방법마다 득점 가치를 달리 매긴 출루율. (볼넷·사구·1루타·2루타·3루타·홈런 × 각 가중치) / (타수 + 고의사구 뺀 볼넷 + 사구 + 희생플라이). 가중치는 그 해 득점 환경에서 BaseRuns 추정식으로 직접 유도해 FanGraphs 값과 약간 다를 수 있음. 리그 평균 wOBA = 리그 출루율이 되게 맞춘다",
+      },
+      {
+        abbr: "wRC+",
+        name: "조정 득점 창출력",
+        description:
+          "wOBA로 계산한 득점 기여를 리그·구장 보정해 리그 평균 100으로 나타낸 값. 160이면 평균 타자보다 60% 많은 득점을 만들었다는 뜻. 득점 모형이 맞지 않는 1871–73년은 —",
       },
     ],
   },
@@ -144,6 +158,18 @@ export const GLOSSARY_SECTIONS: GlossarySection[] = [
       { abbr: "BB", name: "볼넷", description: "허용한 볼넷 수" },
       { abbr: "SO", name: "삼진", description: "잡아낸 삼진 수" },
       { abbr: "ERA", name: "평균자책점", description: "9 × ER / IP — 9이닝당 내준 자책점" },
+      {
+        abbr: "ERA+",
+        name: "조정 평균자책점",
+        description:
+          "100 × 리그 ERA × 구장 계수(PPF) / ERA. 100이 리그 평균이고 높을수록 좋음. 자책점이 0이면 계산할 수 없어 —, 1~3팀 규모 리그 시즌도 —",
+      },
+      {
+        abbr: "FIP",
+        name: "수비 무관 평균자책점",
+        description:
+          "(13 × 피홈런 + 3 × (볼넷 + 사구) − 2 × 탈삼진) / 이닝 + 상수. 수비의 영향을 받지 않는 결과만으로 ERA와 같은 눈금에 맞춘 값(FanGraphs 정의). 상수는 그 해 메이저리그 전체 FIP가 리그 ERA와 같아지게 정한다. 낮을수록 좋음",
+      },
       { abbr: "WHIP", name: "이닝당 피안타허용률", description: "(BB + H) / IP — 1이닝당 내보낸 주자 수" },
       {
         abbr: "피안타율",
@@ -199,3 +225,27 @@ export const GLOSSARY_SECTIONS: GlossarySection[] = [
     ],
   },
 ];
+
+/**
+ * 고정 용어집 + 사용자 지표(pipeline/metrics) 항목.
+ * 용어집 페이지는 정적이라 빌드 때 지표 목록을 읽는다 — 지표를 추가했으면 다시 빌드할 것.
+ */
+export function getGlossarySections(): GlossarySection[] {
+  const defs = [...getCustomMetricDefs("batting"), ...getCustomMetricDefs("pitching")];
+  if (defs.length === 0) return GLOSSARY_SECTIONS;
+  return [
+    ...GLOSSARY_SECTIONS,
+    {
+      id: "custom",
+      title: "사용자 지표",
+      terms: defs.flatMap((d) => [
+        { abbr: d.title, name: d.group === "batting" ? "타격 · 정의" : "투구 · 정의", description: d.description },
+        ...d.outputs.map((o) => ({
+          abbr: o.label,
+          name: d.title,
+          description: o.description + (o.lowerIsBetter ? " (낮을수록 좋음)" : ""),
+        })),
+      ]),
+    },
+  ];
+}

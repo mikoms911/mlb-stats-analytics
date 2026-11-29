@@ -32,7 +32,12 @@ export interface BattingSeason {
   OBP: number;
   SLG: number;
   OPS: number;
+  // 아래는 분석 파이프라인 파생값 (없으면 null)
   OPSplus: number | null;
+  wOBA: number | null;
+  wRCplus: number | null;
+  /** 사용자 지표 값 (pipeline/metrics, 출력 키 → 값) */
+  custom: Record<string, number | null>;
 }
 
 export interface PitchingSeason {
@@ -58,6 +63,13 @@ export interface PitchingSeason {
   IP: number;
   ERA: number;
   WHIP: number;
+  // 아래는 분석 파이프라인 파생값 (없으면 null)
+  /** 리그·구장 보정 ERA */
+  ERAplus: number | null;
+  /** 수비 무관 평균자책점 */
+  FIP: number | null;
+  /** 사용자 지표 값 (pipeline/metrics, 출력 키 → 값) */
+  custom: Record<string, number | null>;
 }
 
 export interface FieldingSeason {

@@ -7,6 +7,12 @@ import {
   PitchingStint,
 } from "./lahman";
 import { computeRates, computePlateAppearances, computePitchingRates } from "./stats";
+import {
+  getBattingDerivedForStints,
+  getPitchingDerivedForStints,
+  getCustomMetricDefs,
+  getCustomValuesForStints,
+} from "./derived";
 import { Stat } from "./types";
 
 // ================================================================ 부문 정의
@@ -17,12 +23,13 @@ export type ValueFormat = "int" | "avg" | "rate2" | "ip";
 // 키는 기록표의 컬럼 키와 같게 둔다 → 기록표 1위 강조가 같은 부문 정의를 그대로 쓴다.
 export type BattingLeaderKey =
   | "H" | "doubles" | "triples" | "HR" | "RBI" | "R" | "BB" | "SB"
-  | "BA" | "OBP" | "SLG" | "OPS";
+  | "BA" | "OBP" | "SLG" | "OPS" | "OPSplus" | "wOBA" | "wRCplus";
 export type PitchingLeaderKey =
-  | "W" | "SV" | "SO" | "IPouts" | "SHO" | "ERA" | "WHIP" | "oppBA" | "oppOBP";
+  | "W" | "SV" | "SO" | "IPouts" | "SHO" | "ERA" | "ERAplus" | "FIP" | "WHIP" | "oppBA" | "oppOBP";
 export type LeaderCategoryKey = BattingLeaderKey | PitchingLeaderKey;
 
-export interface LeaderCategory<K extends LeaderCategoryKey = LeaderCategoryKey> {
+/** 키는 코어 부문(위 유니온) 또는 사용자 지표 출력 키(문자열) */
+export interface LeaderCategory<K extends string = string> {
   key: K;
   label: string;
   format: ValueFormat;
@@ -30,9 +37,11 @@ export interface LeaderCategory<K extends LeaderCategoryKey = LeaderCategoryKey>
   rate: boolean;
   /** 평균자책점처럼 낮을수록 좋은 부문 */
   lowerIsBetter: boolean;
+  /** 사용자 지표면 지표 제목 (리더보드에서 구분 표시) */
+  customTitle?: string;
 }
 
-const cat = <K extends LeaderCategoryKey>(
+const cat = <K extends string>(
   key: K,
   label: string,
   format: ValueFormat = "int",
@@ -52,6 +61,10 @@ export const BATTING_CATEGORIES: LeaderCategory<BattingLeaderKey>[] = [
   cat("OBP", "출루율", "avg", { rate: true }),
   cat("SLG", "장타율", "avg", { rate: true }),
   cat("OPS", "OPS", "avg", { rate: true }),
+  // 리그·구장 보정 지표 — 값은 분석 파이프라인(data/derived)에서 온다
+  cat("OPSplus", "OPS+", "int", { rate: true }),
+  cat("wOBA", "wOBA", "avg", { rate: true }),
+  cat("wRCplus", "wRC+", "int", { rate: true }),
 ];
 
 export const PITCHING_CATEGORIES: LeaderCategory<PitchingLeaderKey>[] = [
@@ -61,21 +74,34 @@ export const PITCHING_CATEGORIES: LeaderCategory<PitchingLeaderKey>[] = [
   cat("IPouts", "이닝", "ip"),
   cat("SHO", "완봉"),
   cat("ERA", "평균자책점", "rate2", { rate: true, lowerIsBetter: true }),
+  cat("ERAplus", "ERA+", "int", { rate: true }),
+  cat("FIP", "FIP", "rate2", { rate: true, lowerIsBetter: true }),
   cat("WHIP", "WHIP", "rate2", { rate: true, lowerIsBetter: true }),
   cat("oppBA", "피안타율", "avg", { rate: true, lowerIsBetter: true }),
   cat("oppOBP", "피출루율", "avg", { rate: true, lowerIsBetter: true }),
 ];
 
-export const CATEGORIES_BY_GROUP = {
-  batting: BATTING_CATEGORIES,
-  pitching: PITCHING_CATEGORIES,
-} as const;
+/** 코어 부문 뒤에 사용자 지표(pipeline/metrics) 부문을 붙인 전체 목록. 첫 호출 때 한 번 만든다. */
+const categoriesByGroup = lazy((): Record<LeaderGroup, LeaderCategory[]> => {
+  const custom = (group: LeaderGroup): LeaderCategory[] =>
+    getCustomMetricDefs(group).flatMap((d) =>
+      d.outputs.map((o) => ({ ...cat(o.key, o.label, o.format, o), customTitle: d.title })),
+    );
+  return {
+    batting: [...BATTING_CATEGORIES, ...custom("batting")],
+    pitching: [...PITCHING_CATEGORIES, ...custom("pitching")],
+  };
+});
 
-const BATTING_KEYS = new Set<string>(BATTING_CATEGORIES.map((c) => c.key));
+export function getCategories(group: LeaderGroup): LeaderCategory[] {
+  return categoriesByGroup()[group];
+}
+
+const battingCategoryByKey = lazy(() => new Map(getCategories("batting").map((c) => [c.key, c])));
 
 /** 타격 기록표의 컬럼이 리더 부문인지 (투구의 SO 등과 섞이지 않게 그룹별로 판정) */
-export function isBattingLeaderKey(key: string): key is BattingLeaderKey {
-  return BATTING_KEYS.has(key);
+export function isBattingLeaderKey(key: string): boolean {
+  return battingCategoryByKey().has(key);
 }
 
 // ================================================================ 규정 기준 (bbref와 동일)
@@ -103,7 +129,10 @@ function minVolume(group: LeaderGroup, scope: Scope, teamGames: number): number 
 
 // ================================================================ 집계
 
-/** 한 선수가 어떤 범위(한 리그의 한 시즌, 한 시즌 전체, 커리어)에 쌓은 합계. */
+/**
+ * 한 선수가 어떤 범위(한 리그의 한 시즌, 한 시즌 전체, 커리어)에 쌓은 합계.
+ * values에는 코어 부문(K)과 사용자 지표 출력 키가 함께 들어간다.
+ */
 interface Aggregate<K extends string> {
   playerID: string;
   /** 범위 안에서 가장 많이 뛴 팀 (리더보드 표시용) */
@@ -115,7 +144,7 @@ interface Aggregate<K extends string> {
    * 니그로리그는 같은 리그 안에서도 팀 경기 수가 36~70경기로 크게 달라 리그 단위가 아니라 팀 단위로 본다.
    */
   teamGames: number;
-  values: Record<K, Stat>;
+  values: Record<K, Stat> & Record<string, Stat>;
 }
 
 interface BattingAggregate extends Aggregate<BattingLeaderKey> {
@@ -156,7 +185,12 @@ function aggregateBatting(playerID: string, stints: BattingStint[]): BattingAggr
   const { BA, OBP, SLG, OPS } = computeRates({ AB, H, BB, doubles, triples, HR, HBP, SF });
   return {
     playerID, team, AB, volume: PA, teamGames,
-    values: { H, doubles, triples, HR, RBI, R, BB, SB, BA, OBP, SLG, OPS },
+    values: {
+      H, doubles, triples, HR, RBI, R, BB, SB, BA, OBP, SLG, OPS,
+      // 묶음 범위(리그 시즌/리그 통합 시즌/통산)에 맞는 파이프라인 값을 찾는다 — 기록표 값과 같다
+      ...getBattingDerivedForStints(stints),
+      ...getCustomValuesForStints("batting", stints),
+    },
   };
 }
 
@@ -198,6 +232,8 @@ function aggregatePitching(playerID: string, stints: PitchingStint[]): PitchingA
     playerID, team, volume: IPouts, teamGames,
     values: {
       W, SV, SO, IPouts, SHO, ERA, WHIP,
+      ...getPitchingDerivedForStints(stints),
+      ...getCustomValuesForStints("pitching", stints),
       oppBA: oppAB > 0 ? H / oppAB : null,
       oppOBP: oppOBPDenom > 0 ? (H + BB + z(HBP)) / oppOBPDenom : null,
     },
@@ -274,8 +310,10 @@ function qualifies(a: Aggregate<string>, category: LeaderCategory, group: Leader
  * 누적 부문의 0은 제외한다(세이브가 없던 시대에 "0세이브 1위"가 나오지 않도록).
  */
 function rankableValue(a: Aggregate<string>, category: LeaderCategory, group: LeaderGroup, scope: Scope): number | null {
-  const value = (a.values as Record<string, Stat>)[category.key];
-  if (value === null || !qualifies(a, category, group, scope)) return null;
+  const value = (a.values as Record<string, Stat | undefined>)[category.key];
+  // undefined·NaN도 막는다 — 정렬 비교에 섞이면 순위 전체가 조용히 뒤틀린다
+  if (value === null || value === undefined || Number.isNaN(value)) return null;
+  if (!qualifies(a, category, group, scope)) return null;
   if (!category.rate && value <= 0) return null;
   return value;
 }
@@ -354,8 +392,6 @@ function getSeasonLeaderSet(group: LeaderGroup, year: number, lgID: string, cate
   return result;
 }
 
-const BATTING_CATEGORY_BY_KEY = new Map(BATTING_CATEGORIES.map((c) => [c.key, c]));
-
 /**
  * 타격 기록표의 이 셀이 그 해 그 리그 1위 기록인지.
  *
@@ -366,12 +402,13 @@ const BATTING_CATEGORY_BY_KEY = new Map(BATTING_CATEGORIES.map((c) => [c.key, c]
 export function isSeasonBattingLeader(
   year: number,
   lgID: string,
-  key: BattingLeaderKey,
+  key: string,
   playerID: string,
   value: Stat
 ): boolean {
-  if (value === null) return false;
-  const leader = getSeasonLeaderSet("batting", year, lgID, BATTING_CATEGORY_BY_KEY.get(key)!);
+  const category = battingCategoryByKey().get(key);
+  if (value === null || category === undefined) return false;
+  const leader = getSeasonLeaderSet("batting", year, lgID, category);
   return leader !== null && leader.value === value && leader.ids.has(playerID);
 }
 
@@ -416,7 +453,7 @@ export function getSeasonLeagues(year: number): string[] {
 export interface CareerBatterProfile {
   playerID: string;
   AB: number;
-  values: Record<BattingLeaderKey, Stat>;
+  values: Record<BattingLeaderKey, Stat> & Record<string, Stat>;
 }
 
 // 통산 타격 프로필 전체 (자격 기준 없음) — 유사 선수 추천 등에서 재사용

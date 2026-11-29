@@ -1,4 +1,5 @@
 import { BattingSeason, PitchingSeason, FieldingSeason, Stat } from "./types";
+import type { CustomFormat } from "./derived";
 
 /** 비율 계산에서는 기록되지 않은 값(null)을 0으로 본다 — bbref도 옛 시즌의 OBP를 이렇게 낸다. */
 const z = (v: Stat): number => v ?? 0;
@@ -56,6 +57,14 @@ export function formatAvg(value: number): string {
   return value < 1 ? fixed.replace(/^0/, "") : fixed;
 }
 
+/** 사용자 지표 값 표시 (형식은 pipeline/metrics/*.json 의 format) */
+export function formatCustom(value: number | null | undefined, format: CustomFormat): string {
+  if (value === null || value === undefined) return "—";
+  if (format === "avg") return formatAvg(value);
+  if (format === "rate2") return formatRate2(value);
+  return String(value);
+}
+
 /** 여러 시즌(또는 한 시즌의 여러 팀)을 하나로 합친 타격 기록. */
 export type BattingTotals = Pick<
   BattingSeason,
@@ -80,6 +89,9 @@ export type BattingTotals = Pick<
   | "SLG"
   | "OPS"
   | "OPSplus"
+  | "wOBA"
+  | "wRCplus"
+  | "custom"
 >;
 
 export function computeBattingTotals(seasons: BattingSeason[]): BattingTotals {
@@ -108,7 +120,12 @@ export function computeBattingTotals(seasons: BattingSeason[]): BattingTotals {
     ...counting,
     PA: computePlateAppearances(counting),
     ...computeRates(counting),
+    // 파이프라인 파생값은 합계를 내도 다시 계산되지 않는다(구장·연도 가중이 필요).
+    // 호출 측(표의 2TM·통산 행)이 derived.ts에서 그 범위의 값을 찾아 덮어쓴다.
     OPSplus: null,
+    wOBA: null,
+    wRCplus: null,
+    custom: {},
   };
 }
 

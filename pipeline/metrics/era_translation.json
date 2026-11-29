@@ -1,0 +1,45 @@
+{
+  "id": "era_translation",
+  "group": "batting",
+  "title": "시대 보정 성적",
+  "description": "그 시즌을 기준 연도(현재 2025년)의 메이저리그 환경·중립 구장에서 쳤다면 어떤 성적이었을지 환산한 값. 사건(1루타·2루타·3루타·홈런·볼넷+사구)마다 '타석당 리그보다 더 친 만큼'을 그대로 기준 환경에 더한다(차이법). 리그의 몇 배였는지를 옮기는 비율법은 홈런이 드물던 시대에 폭주하고(루스 1920년 235홈런), 표준편차로 옮기는 방법은 현대 선수까지 깎아서(본즈 2001년 73→60) 차이법을 택했다.",
+  "sql": "era_translation.sql",
+  "params": { "reference_year": 2025 },
+  "outputs": [
+    {
+      "key": "eraHR", "label": "보정 HR", "format": "int",
+      "expr": "SUM(t_hr)",
+      "description": "기준 환경으로 옮긴 홈런 수"
+    },
+    {
+      "key": "eraBA", "label": "보정 BA", "format": "avg", "rate": true,
+      "expr": "SUM(t_h) / NULLIF(SUM(t_ab), 0)",
+      "description": "기준 환경으로 옮긴 타율"
+    },
+    {
+      "key": "eraOBP", "label": "보정 OBP", "format": "avg", "rate": true,
+      "expr": "(SUM(t_h) + SUM(t_bb)) / NULLIF(SUM(t_den), 0)",
+      "description": "기준 환경으로 옮긴 출루율"
+    },
+    {
+      "key": "eraSLG", "label": "보정 SLG", "format": "avg", "rate": true,
+      "expr": "SUM(t_tb) / NULLIF(SUM(t_ab), 0)",
+      "description": "기준 환경으로 옮긴 장타율"
+    },
+    {
+      "key": "eraOPS", "label": "보정 OPS", "format": "avg", "rate": true,
+      "expr": "(SUM(t_h) + SUM(t_bb)) / NULLIF(SUM(t_den), 0) + SUM(t_tb) / NULLIF(SUM(t_ab), 0)",
+      "description": "기준 환경으로 옮긴 OPS"
+    }
+  ],
+  "checks": [
+    {
+      "description": "평균 타자는 기준 환경의 평균이 되어야 한다 — 연도·리그별 투수 제외 타자 전체의 보정 출루율이 기준 출루율과 ±0.01 안",
+      "sql": "WITH ref AS (SELECT (SUM(H) + SUM(BB) + SUM(COALESCE(HBP,0)))::DOUBLE / SUM(AB + BB + COALESCE(HBP,0) + COALESCE(SF,0)) AS obp FROM batting JOIN league_group USING (yearID, lgID) ANTI JOIN pitcher_batting_stints USING (playerID, yearID, stint) WHERE yearID = {reference_year} AND env = 'MLB'), lg AS (SELECT yearID, lgID, (SUM(t_h) + SUM(t_bb)) / SUM(t_den) AS obp FROM era_translation_stint ANTI JOIN pitcher_batting_stints USING (playerID, yearID, stint) GROUP BY ALL) SELECT yearID, lgID, lg.obp, ref.obp FROM lg, ref WHERE ABS(lg.obp - ref.obp) > 0.01"
+    },
+    {
+      "description": "기준 연도와 비슷한 환경의 현대 선수는 거의 그대로여야 한다 — 저지 2022 홈런 62 → 55~70",
+      "sql": "SELECT eraHR FROM era_translation_plus WHERE playerID = 'judgeaa01' AND yearID = 2022 AND scope = 'stint' AND eraHR NOT BETWEEN 55 AND 70"
+    }
+  ]
+}

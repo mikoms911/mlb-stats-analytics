@@ -62,6 +62,7 @@ export function formatCustom(value: number | null | undefined, format: CustomFor
   if (value === null || value === undefined) return "—";
   if (format === "avg") return formatAvg(value);
   if (format === "rate2") return formatRate2(value);
+  if (format === "pct") return `${(value * 100).toFixed(1)}%`;
   return String(value);
 }
 

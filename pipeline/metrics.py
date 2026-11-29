@@ -16,6 +16,10 @@ JSON 정의의 outputs[].expr 는 성분의 SUM 으로 쓴 집계식이다. 틀�
 (코어 지표의 03·04 SQL과 같은 범위 규칙 — 앱의 derived.ts가 이 규칙으로 키를 찾는다)
 
 checks[].sql 은 위반 행을 돌려주는 쿼리다. 1행이라도 나오면 검증 실패로 출력이 막힌다.
+
+season_level: true 는 '한 리그 시즌 전체'에서만 의미가 있는 지표(예: 같은 해 동료 대비 z점수)용이다.
+같은 리그에서 2팀 이상 뛴 시즌의 팀별 행은 비우고 합계 행(stint 0)에만 값을 둔다.
+팀별 행에 시즌 값을 그대로 보이면 그 팀에서 따로 낸 기록처럼 읽히기 때문이다.
 """
 
 from __future__ import annotations
@@ -30,7 +34,13 @@ import duckdb
 METRICS_DIR = Path(__file__).resolve().parent / "metrics"
 
 GROUPS = {"batting", "pitching"}
-FORMATS = {"int": "ROUND({x})::INTEGER", "avg": "ROUND({x}, 3)", "rate2": "ROUND({x}, 2)"}
+# pct: 0~1 비율을 소수 넷째 자리까지 저장, 앱이 31.2% 처럼 표시
+FORMATS = {
+    "int": "ROUND({x})::INTEGER",
+    "avg": "ROUND({x}, 3)",
+    "rate2": "ROUND({x}, 2)",
+    "pct": "ROUND({x}, 4)",
+}
 KEY_PATTERN = re.compile(r"^[a-z][A-Za-z0-9]*$")  # 소문자 시작 — 코어 컬럼(HR, OPSplus 등)과 겹치지 않게
 
 # 앱의 기록표·리더보드 키와 겹치면 안 되는 이름 (src/lib/types.ts, leaders.ts)
@@ -49,6 +59,8 @@ class Output:
     rate: bool = False
     lowerIsBetter: bool = False
     description: str = ""
+    # 통산 범위에서만 다른 식을 쓸 때 (예: '규정 시즌 5개 이상일 때만'). 없으면 expr
+    career_expr: str | None = None
 
 
 @dataclass
@@ -67,6 +79,7 @@ class MetricDef:
     outputs: list[Output]
     params: dict[str, object] = field(default_factory=dict)
     checks: list[Check] = field(default_factory=list)
+    season_level: bool = False
 
     @property
     def stint_table(self) -> str:
@@ -88,6 +101,7 @@ def load_defs(directory: Path = METRICS_DIR) -> list[MetricDef]:
             params=raw.get("params", {}),
             outputs=[Output(**o) for o in raw["outputs"]],
             checks=[Check(**c) for c in raw.get("checks", [])],
+            season_level=bool(raw.get("season_level", False)),
         )
         problems = []
         if not re.fullmatch(r"[a-z][a-z0-9_]*", d.id):
@@ -113,18 +127,38 @@ def load_defs(directory: Path = METRICS_DIR) -> list[MetricDef]:
 
 
 def _aggregate_sql(d: MetricDef) -> str:
-    exprs = ",\n        ".join(f"({o.expr}) AS {o.key}" for o in d.outputs)
-    rounded = ",\n    ".join(FORMATS[o.format].format(x=o.key) + f" AS {o.key}" for o in d.outputs)
+    def expr(o: Output) -> str:
+        e = _apply_params(o.expr, d.params)
+        if o.career_expr:
+            # GROUPING = 7 → (playerID)만 남은 통산 범위
+            ce = _apply_params(o.career_expr, d.params)
+            e = f"CASE WHEN GROUPING(yearID, lgID, stint) = 7 THEN ({ce}) ELSE ({e}) END"
+        return f"({e}) AS {o.key}"
+
+    exprs = ",\n        ".join(expr(o) for o in d.outputs)
+
+    def rounded(o: Output) -> str:
+        value = FORMATS[o.format].format(x=o.key)
+        if d.season_level:
+            # 같은 리그 2팀 이상 시즌의 팀별 행은 비운다 (합계 행에만 값)
+            value = f"CASE WHEN grp = 0 AND n_in_league > 1 THEN NULL ELSE {value} END"
+        return f"{value} AS {o.key}"
+
+    columns = ",\n    ".join(rounded(o) for o in d.outputs)
     return f"""
 CREATE OR REPLACE TABLE {d.plus_table} AS
-WITH agg AS (
+WITH s AS (
+    SELECT *, COUNT(*) OVER (PARTITION BY playerID, yearID, lgID) AS _n_in_league
+    FROM {d.stint_table}
+), agg AS (
     SELECT
         playerID, yearID, lgID, stint,
         GROUPING(yearID, lgID, stint) AS grp,
         COUNT(*)                      AS n_rows,
         COUNT(DISTINCT lgID)          AS n_leagues,
+        MAX(_n_in_league)             AS n_in_league,
         {exprs}
-    FROM {d.stint_table}
+    FROM s
     GROUP BY GROUPING SETS (
         (playerID, yearID, lgID, stint),
         (playerID, yearID, lgID),
@@ -139,7 +173,7 @@ SELECT
     CASE grp WHEN 0 THEN stint WHEN 1 THEN 0 WHEN 3 THEN 0 END AS stint,
     CASE grp WHEN 0 THEN 'stint' WHEN 1 THEN 'season_total'
              WHEN 3 THEN 'season_all' ELSE 'career' END        AS scope,
-    {rounded}
+    {columns}
 FROM agg
 WHERE (grp <> 1 OR n_rows > 1)
   AND (grp <> 3 OR n_leagues > 1);

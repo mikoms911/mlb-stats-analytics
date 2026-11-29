@@ -148,7 +148,7 @@ export const getPitchingDerivedForStints = (stints: StintRef[]) =>
 // (용어집은 정적 페이지라 빌드 때 목록을 읽는다 → 지표를 추가했으면 다시 빌드)
 
 export type MetricGroup = "batting" | "pitching";
-export type CustomFormat = "int" | "avg" | "rate2";
+export type CustomFormat = "int" | "avg" | "rate2" | "pct";
 
 export interface CustomOutputDef {
   key: string;

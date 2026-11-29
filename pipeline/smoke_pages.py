@@ -53,6 +53,17 @@ TABLE_CELLS = [
     ("ruthba01", 0, "1920", "NYA", "보정 OPS", "1.345", None),
     ("bondsba01", 0, "2001", "SFN", "보정 OPS", "1.344", True),  # 2001 NL 1위
     ("judgeaa01", 0, "2022", "NYA", "보정 HR", "64", None),       # 현대 선수는 거의 그대로
+    # 사용자 지표: 압도도 (season_level — 이적 시즌 팀별 행은 비고 합계 행에만)
+    ("bondsba01", 0, "2004", "SFN", "압도도", "4.36", True),     # 역대 시즌 1위, 2004 NL 1위
+    ("henderi01", 0, "1989", "OAK", "압도도", "—", False),
+    ("henderi01", 0, "1989", "2TM", "압도도", "1.29", None),
+    ("judgeaa01", 0, "통산", "", "압도도", "3.15", None),
+    ("martipe02", 1, "2000", "BOS", "압도도", "5.43", None),
+    # 사용자 지표: 투수 시대 보정 (보정 ERA = 2025 ERA × 100 / ERA+)
+    ("martipe02", 1, "2000", "BOS", "보정 ERA", "1.43", None),
+    ("martipe02", 1, "2000", "BOS", "보정 K%", "41.2%", None),
+    ("ryanno01", 1, "1973", "CAL", "보정 SO", "505", None),
+    ("skenepa01", 1, "2025", "PIT", "보정 SO", "218", None),     # 기준 연도 투수는 거의 그대로(216)
 ]
 
 # (URL, 부문 라벨, 상위 선수 순서) — 1위만 보면 정렬이 중간에서 깨진 것을 놓친다
@@ -62,6 +73,9 @@ LEADER_ORDER = [
      ["Babe Ruth", "Hank Aaron", "Barry Bonds", "Willie Mays", "Albert Pujols"]),
     ("/leaders?view=career", "홈런",
      ["Barry Bonds", "Hank Aaron", "Babe Ruth", "Albert Pujols"]),
+    # 규정 시즌 5개 미만(스넬·윌헬름)이 통산 1·2위로 올라오지 않는지
+    ("/leaders?view=career&group=pitching", "압도도",
+     ["Pedro Martinez", "Lefty Grove", "Clayton Kershaw"]),
 ]
 
 # (경로, 페이지에 반드시 있어야 할 문구) — 사용자 지표가 자동으로 붙었는지
@@ -81,6 +95,9 @@ LEADERS = [
     ("/leaders?view=career", "wOBA", "Babe Ruth", ".507"),
     ("/leaders?view=career&group=pitching", "FIP", "Ed Walsh", "2.02"),
     ("/leaders?view=career", "보정 HR", "Babe Ruth", "933"),
+    ("/leaders?view=career", "압도도", "Aaron Judge", "3.15"),
+    ("/leaders?view=career&group=pitching", "압도도", "Pedro Martinez", "2.47"),
+    ("/leaders?view=career&group=pitching", "보정 SO", "Nolan Ryan", "7,594"),
 ]
 
 

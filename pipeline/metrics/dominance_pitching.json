@@ -1,0 +1,31 @@
+{
+  "id": "dominance_pitching",
+  "group": "pitching",
+  "title": "투구 압도도",
+  "description": "같은 해·같은 리그 규정 투수들 사이에서 ERA+가 평균보다 몇 표준편차 위였는지(z점수). ERA+가 리그·구장을 보정한 뒤, 그 시즌 동료들의 분포 대비 위치를 본다. 규정 이닝을 채운 시즌만, 규정 투수가 10명 미만인 리그 시즌은 제외. 통산은 규정 시즌 5개 이상인 선수의 이닝 가중 평균.",
+  "sql": "dominance_pitching.sql",
+  "season_level": true,
+  "params": { "min_pool": 10, "min_career_seasons": 5 },
+  "outputs": [
+    {
+      "key": "domPit", "label": "압도도", "format": "rate2", "rate": true,
+      "expr": "SUM(z_w) / NULLIF(SUM(w), 0)",
+      "career_expr": "CASE WHEN SUM(q) >= {min_career_seasons} THEN SUM(z_w) / NULLIF(SUM(w), 0) END",
+      "description": "규정 투수 대비 ERA+ z점수 (σ). 0이 규정 투수 평균, 2 이상이면 리그 최상위권"
+    }
+  ],
+  "checks": [
+    {
+      "description": "z점수 정의 확인 — 풀이 있는 연도·리그마다 규정 투수 z의 평균 ≈ 0, 표준편차 ≈ 1",
+      "sql": "WITH r AS (SELECT yearID, lgID, SUM(z_w) / SUM(w) AS z FROM dominance_pitching_stint WHERE w IS NOT NULL GROUP BY playerID, yearID, lgID) SELECT yearID, lgID, AVG(z), STDDEV_SAMP(z) FROM r GROUP BY ALL HAVING ABS(AVG(z)) > 0.001 OR ABS(STDDEV_SAMP(z) - 1) > 0.001"
+    },
+    {
+      "description": "값이 있는 리그 시즌은 규정 이닝(팀 경기 수 × 1이닝, 이적 시즌은 큰 쪽)을 채워야 한다 — 원본에서 다시 계산해 대조",
+      "sql": "WITH ls AS (SELECT p.playerID, p.yearID, p.lgID, SUM(p.IPouts) AS outs, MAX(t.G) AS g FROM pitching p JOIN teams t USING (yearID, teamID) GROUP BY ALL), d AS (SELECT playerID, yearID, lgID FROM dominance_pitching_stint GROUP BY ALL HAVING SUM(w) IS NOT NULL) SELECT d.* FROM d JOIN ls USING (playerID, yearID, lgID) WHERE ls.outs < ls.g * 3"
+    },
+    {
+      "description": "통산 값은 규정 시즌 5개 이상인 선수에게만 — 위반이면 행",
+      "sql": "WITH q AS (SELECT playerID, SUM(q) AS seasons FROM dominance_pitching_stint GROUP BY ALL) SELECT p.playerID FROM dominance_pitching_plus p JOIN q USING (playerID) WHERE p.scope = 'career' AND p.domPit IS NOT NULL AND q.seasons < {min_career_seasons}"
+    }
+  ]
+}

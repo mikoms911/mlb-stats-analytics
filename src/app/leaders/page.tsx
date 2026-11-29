@@ -9,7 +9,7 @@ import {
   getSeasonLeaders,
   getCareerLeaders,
 } from "@/lib/leaders";
-import { formatAvg, formatIP, formatRate2 } from "@/lib/stats";
+import { formatAvg, formatCustom, formatIP, formatRate2 } from "@/lib/stats";
 import { YearSelector } from "@/components/YearSelector";
 
 interface LeadersSearchParams {
@@ -29,6 +29,8 @@ function formatValue(value: number, format: ValueFormat) {
       return formatRate2(value);
     case "ip":
       return formatIP(value);
+    case "pct":
+      return formatCustom(value, "pct");
     default:
       return value.toLocaleString("ko-KR");
   }

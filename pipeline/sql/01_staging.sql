@@ -42,7 +42,8 @@ SELECT
     BB::INTEGER      AS BB,
     SO::INTEGER      AS SO,
     HBP::INTEGER     AS HBP,
-    IBB::INTEGER     AS IBB    -- 1921년부터 일부 기록
+    IBB::INTEGER     AS IBB,   -- 1921년부터 일부 기록
+    BFP::INTEGER     AS BFP    -- 상대 타자 수. 1922–25년 일부(156행) 미기록
 FROM read_csv('{lahman}/Pitching.csv', header = true, nullstr = '');
 
 CREATE OR REPLACE TABLE teams AS
@@ -50,6 +51,7 @@ SELECT
     yearID::INTEGER  AS yearID,
     lgID,
     teamID,
+    G::INTEGER       AS G,     -- 팀 경기 수 (규정타석·규정이닝 기준, 앱 leaders.ts와 같은 규칙)
     BPF::INTEGER     AS BPF,   -- 타자용 3년 구장 계수(100 = 중립). 니그로리그 등은 없음
     PPF::INTEGER     AS PPF    -- 투수용
 FROM read_csv('{lahman}/Teams.csv', header = true, nullstr = '');

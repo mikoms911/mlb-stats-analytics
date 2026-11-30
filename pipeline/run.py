@@ -130,8 +130,14 @@ def main() -> int:
         print(f"  ✓ metrics/{d.id}  ({time.perf_counter() - started:.2f}s)")
 
     print("[2/3] 검증")
-    results = [checks.run_all(con), external.check(con, available)]
+    t0 = time.perf_counter()
+    results = [checks.run_all(con)]
+    t1 = time.perf_counter()
+    results.append(external.check(con, available))
+    t2 = time.perf_counter()
     results += [metrics.check(con, d) for d in defs]
+    t3 = time.perf_counter()
+    print(f"  (검증 시간: 코어 {t1 - t0:.1f}s · 외부 매핑 {t2 - t1:.1f}s · 지표 {t3 - t2:.1f}s)")
     if not all(results):
         print("\n검증 실패 — data/derived 는 갱신하지 않았습니다.")
         return 1

@@ -78,7 +78,8 @@ TABLE_CELLS = [
     ("martipe02", 1, "2000", "BOS", "WAR(RA9)", "12.5", None),
     ("riverma01", 1, "2004", "NYA", "WAR", "3.2", None),       # 레버리지 근사 적용 (적용 전 2.3)
     ("riverma01", 1, "통산", "", "WAR", "46.4", None),
-    ("mayswi01", 0, "통산", "", "WAR", "138.0", None),         # 중견수 보정 (외야 미구분 때 125.4)
+    ("mayswi01", 0, "통산", "", "WAR", "144.1", None),         # 중견수 보정 + Total Zone (125.4 → 138.0 → 144.1)
+    ("smithoz01", 0, "1985", "SLN", "수비 WAR", "0.6", None),  # 2016년 이전 수비 = Total Zone 근사
 ]
 
 # (URL, 부문 라벨, 상위 선수 순서) — 1위만 보면 정렬이 중간에서 깨진 것을 놓친다
@@ -92,7 +93,7 @@ LEADER_ORDER = [
     ("/leaders?view=career&group=pitching", "압도도",
      ["Pedro Martinez", "Lefty Grove", "Clayton Kershaw"]),
     ("/leaders?view=career", "WAR",
-     ["Ty Cobb", "Babe Ruth", "Barry Bonds", "Tris Speaker", "Ted Williams"]),
+     ["Ty Cobb", "Babe Ruth", "Barry Bonds", "Tris Speaker", "Willie Mays"]),
     # BFP < 아웃 행을 미기록으로 읽은 뒤에도 통산 피안타율 순위가 그대로인지 (영향은 10위 밖 8명)
     ("/leaders?view=career&group=pitching", "피안타율",
      ["Sandy Koufax", "Nolan Ryan", "Sid Fernandez"]),
@@ -124,7 +125,7 @@ LEADERS = [
     ("/leaders?view=career", "압도도", "Aaron Judge", "3.15"),
     ("/leaders?view=career&group=pitching", "압도도", "Pedro Martinez", "2.47"),
     ("/leaders?view=career&group=pitching", "보정 SO", "Nolan Ryan", "7,594"),
-    ("/leaders?view=career", "WAR", "Ty Cobb", "170.8"),
+    ("/leaders?view=career", "WAR", "Ty Cobb", "173.5"),
     ("/leaders?view=career&group=pitching", "WAR", "Cy Young", "162.8"),
     ("/leaders?view=career", "xwOBA", "Aaron Judge", ".439"),
     ("/leaders?year=2025", "WAR", "Aaron Judge", "10.4"),

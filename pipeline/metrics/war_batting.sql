@@ -5,7 +5,8 @@
 --   타격   = 구장 보정 wRC − 투수 제외 리그 평균 wRC/PA × PA   (03단계 wRC+ 계산과 같은 재료)
 --   주루   = wSB: 도루 × 0.2 + 도루실패 × −(2 × 아웃당 득점 + 0.075) − 리그 wSB × 출루 기회
 --            도루실패가 기록되지 않은 시즌은 0 (도루만 세면 과대평가된다)
---   수비   = Savant Fielding Run Value (2016~, 득점 단위, 포수 프레이밍 포함). 그 전은 0
+--   수비   = 2016~ Savant Fielding Run Value (실측, 득점 단위, 포수 프레이밍 포함)
+--            그 전은 Total Zone 근사 (06단계 — Lahman 수비 집계를 FRV에 맞춰 보정, 프레이밍 없음)
 --   포지션 = Appearances의 포지션별 출전 경기 × 보정값 / 162 (LF·CF·RF 구분, 지명타자 경기 직접)
 --            한 경기 여러 포지션이면 수비 경기 합이 G_defense보다 커진다 → 수비 몫을 G_defense 기준으로 눌러 준다
 --            Appearances는 선수 × 연도 × 팀 단위 → 같은 팀 여러 stint면 타격 경기 비율로 나눈다
@@ -14,7 +15,8 @@
 --   대체 수준 = 그 해 타자 승리 풀(05단계) × RPW 를 타석 비례로 나눔
 --   → 연도·득점 환경별 타자 WAR 합 = 승리 풀 (검사로 확인)
 --
--- 한계: 2016년 이전 수비가 0이라 명수비수(오지 스미스 등)는 낮게, 수비가 약한 강타자는 높게 나온다.
+-- 한계: 2016년 이전 수비(Total Zone 근사)는 시즌 집계 기반이라 잡음이 커서 FRV 대비 상관 약 0.4이고,
+--       회귀 기울기로 보정해 0 쪽으로 줄어 있다 — 명수비수는 여전히 공개 값보다 낮게 나온다.
 --       주루는 도루만 본다(추가 진루·병살 회피 없음).
 
 CREATE OR REPLACE TABLE war_batting_stint AS
@@ -67,25 +69,30 @@ WITH team_pos AS (
            t.pos_runs * h.bg / NULLIF(SUM(h.bg) OVER (PARTITION BY h.playerID, h.yearID, h.teamID), 0) AS pos_r
     FROM hit h
     JOIN team_pos_runs t ON t.playerID = h.playerID AND t.yearID = h.yearID AND t.teamID = h.teamID
-), frv AS (
-    SELECT i.playerID, f.year AS yearID, f.frv
+), fld_src AS (
+    -- 수비 득점 출처: 2016년~ Savant FRV(실측) / 그 전 Total Zone 근사(06단계, Lahman 수비 집계)
+    -- 2016년 이후에 FRV가 없는 선수(출전이 아주 적음)는 0 — 실측 시대에 추정값을 섞지 않는다
+    SELECT i.playerID, f.year AS yearID, f.frv AS fld, 'frv' AS src
     FROM savant_fld f JOIN player_ids i USING (mlbam)
-    WHERE f.frv IS NOT NULL
+    WHERE f.frv IS NOT NULL AND f.year >= 2016
+    UNION ALL
+    SELECT playerID, yearID, tz_runs, 'tz' FROM total_zone WHERE yearID < 2016
 ), parts AS (
     SELECT
         h.*, e.rpw, e.pool_bat_wins,
         h.wraa + h.pa * h.lg_r_pa * (2 - h.bpf) - h.pa * h.lg_wrc_pa              AS bat_r,
         CASE WHEN h.CS IS NOT NULL AND h.SB IS NOT NULL AND s.lg_wsb IS NOT NULL
              THEN h.SB * 0.2 + h.CS * e.run_cs - s.lg_wsb * h.sb_opp ELSE 0 END    AS bsr_r,
-        -- FRV는 선수·시즌 값 → 타석 비율로 팀별 행에 나눈다
-        COALESCE(fr.frv * h.pa / NULLIF(SUM(h.pa) OVER (PARTITION BY h.playerID, h.yearID), 0), 0) AS fld_r,
-        fr.frv IS NOT NULL                                                        AS fld_measured,
+        -- 수비 득점은 선수·시즌 값 → 타석 비율로 팀별 행에 나눈다
+        COALESCE(fr.fld * h.pa / NULLIF(SUM(h.pa) OVER (PARTITION BY h.playerID, h.yearID), 0), 0) AS fld_r,
+        fr.fld IS NOT NULL                                                        AS fld_measured,
+        fr.src                                                                    AS fld_src,
         COALESCE(p.pos_r, 0)                                                      AS pos_r
     FROM hit h
     JOIN env e USING (yearID, env)
     LEFT JOIN lg_sb s USING (yearID, lgID)
     LEFT JOIN pos p USING (playerID, yearID, stint)
-    LEFT JOIN frv fr USING (playerID, yearID)
+    LEFT JOIN fld_src fr USING (playerID, yearID)
 ), adj AS (
     SELECT *,
         -- 리그 보정: 같은 연도·리그에서 (타격+주루+수비+포지션) 합이 0이 되도록
@@ -97,7 +104,7 @@ WITH team_pos AS (
 )
 SELECT
     playerID, yearID, stint, lgID,
-    bat_r, bsr_r, fld_r, pos_r, lg_r, rep_r, rpw, fld_measured,
+    bat_r, bsr_r, fld_r, pos_r, lg_r, rep_r, rpw, fld_measured, fld_src,
     (bat_r + bsr_r + fld_r + pos_r + lg_r + rep_r) / rpw    AS war,
     (fld_r) / rpw                                           AS war_fld
 FROM adj;

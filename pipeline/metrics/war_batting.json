@@ -2,19 +2,23 @@
   "id": "war_batting",
   "group": "batting",
   "title": "야수 WAR",
-  "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록과 Savant 수비 지표로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비(Savant Fielding Run Value, 2016년~) + 포지션 보정 + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 2016년 이전에는 수비 측정값이 없어 0으로 둔다 — 명수비수는 실제보다 낮게, 수비가 약한 강타자는 높게 나온다. 투수의 타격은 포함하지 않는다.",
+  "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록과 Savant 수비 지표로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비 + 포지션 보정(좌·중·우익수 구분) + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 수비는 2016년부터 Savant Fielding Run Value(실측), 그 전은 Lahman 수비 집계로 만든 Total Zone 근사(FRV에 맞춰 보정, 잡음이 커서 0 쪽으로 줄어 있음)다. 투수의 타격은 포함하지 않는다.",
   "sql": "war_batting.sql",
   "column_group": "advanced",
   "outputs": [
     {
-      "key": "warBat", "label": "WAR", "format": "dec1",
+      "key": "warBat",
+      "label": "WAR",
+      "format": "dec1",
       "expr": "SUM(war)",
       "description": "야수 WAR (대체 선수 대비 승리). 2 이상 주전, 5 이상 올스타, 8 이상 MVP급"
     },
     {
-      "key": "warFld", "label": "수비 WAR", "format": "dec1",
+      "key": "warFld",
+      "label": "수비 WAR",
+      "format": "dec1",
       "expr": "CASE WHEN BOOL_OR(fld_measured) THEN SUM(war_fld) END",
-      "description": "WAR 중 수비 몫 (Savant Fielding Run Value ÷ 승리당 득점, 2016년~)"
+      "description": "WAR 중 수비 몫 — 2016년~ Savant Fielding Run Value, 그 전 Total Zone 근사 (÷ 승리당 득점)"
     }
   ],
   "checks": [
@@ -25,6 +29,10 @@
     {
       "description": "리그 보정 후 (타격+주루+수비+포지션+리그) 합은 연도·리그마다 0이어야 한다",
       "sql": "SELECT yearID, lgID, SUM(bat_r + bsr_r + fld_r + pos_r + lg_r) FROM war_batting_stint GROUP BY ALL HAVING ABS(SUM(bat_r + bsr_r + fld_r + pos_r + lg_r)) > 0.01"
+    },
+    {
+      "description": "Total Zone 보정 확인 — 2016년 이후 비포수 1,500아웃+ 선수-시즌에서 TZ와 Savant FRV의 상관이 0.35 이상 (FRV가 있을 때만)",
+      "sql": "WITH t AS (SELECT p.playerID, p.yearID, SUM(p.d * s.runs_per_play) AS tz FROM total_zone_parts p JOIN tz_slope s USING (component) WHERE component NOT LIKE 'C_%' AND yearID >= 2016 GROUP BY ALL), f AS (SELECT i.playerID, v.year AS yearID, v.frv FROM savant_fld v JOIN player_ids i USING (mlbam) WHERE v.frv IS NOT NULL), inn AS (SELECT playerID, yearID, SUM(InnOuts) AS io FROM fielding WHERE POS NOT IN ('P', 'C') GROUP BY ALL), r AS (SELECT CORR(t.tz, f.frv) AS c, COUNT(*) AS n FROM t JOIN f USING (playerID, yearID) JOIN inn USING (playerID, yearID) WHERE inn.io >= 1500) SELECT c, n FROM r WHERE n > 100 AND c < 0.35"
     }
   ]
 }

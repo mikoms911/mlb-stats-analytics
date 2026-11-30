@@ -28,6 +28,7 @@ import duckdb
 APP_DIR = Path(__file__).resolve().parent.parent
 RAW_DIR = APP_DIR / "data" / "raw"
 LAHMAN_DIR = APP_DIR / "data" / "lahman"
+NORM_DIR = APP_DIR / "pipeline" / "build" / "raw_norm"   # 정규화한 Savant CSV (git 제외 폴더)
 
 
 def _raw_table(con: duckdb.DuckDBPyConnection, board: str, columns: list[str]) -> str | None:
@@ -36,19 +37,26 @@ def _raw_table(con: duckdb.DuckDBPyConnection, board: str, columns: list[str]) -
     files = sorted((RAW_DIR / "savant" / board).glob("*.csv"))
     if not files:
         return None
-    rows: list[tuple] = []
-    for f in files:
-        with f.open(encoding="utf-8-sig", newline="") as fh:   # utf-8-sig: BOM 제거
-            reader = csv.DictReader(fh)
-            missing = [c for c in columns if c not in (reader.fieldnames or [])]
-            if missing:
-                raise ValueError(f"{f.relative_to(APP_DIR)}: 컬럼 없음 {missing} — Savant 형식이 바뀌었을 수 있음")
-            for r in reader:
-                rows.append((int(f.stem), *[(r[c] if r[c] != "" else None) for c in columns]))
+    # 파이썬 csv로 읽어 필요한 컬럼만, BOM 없는 깨끗한 CSV로 다시 쓴 뒤 DuckDB가 한 번에 읽는다.
+    # (처음엔 executemany로 한 행씩 넣었는데 9천 행에 2.3초, 외부 적재 전체가 25초 걸렸다)
+    NORM_DIR.mkdir(parents=True, exist_ok=True)
+    norm = NORM_DIR / f"{board}.csv"
+    with norm.open("w", encoding="utf-8", newline="") as out:
+        writer = csv.writer(out)
+        writer.writerow(["year", *columns])
+        for f in files:
+            with f.open(encoding="utf-8-sig", newline="") as fh:   # utf-8-sig: BOM 제거
+                reader = csv.DictReader(fh)
+                missing = [c for c in columns if c not in (reader.fieldnames or [])]
+                if missing:
+                    raise ValueError(f"{f.relative_to(APP_DIR)}: 컬럼 없음 {missing} — Savant 형식이 바뀌었을 수 있음")
+                for r in reader:
+                    writer.writerow([int(f.stem), *[r[c] for c in columns]])
     table = f"raw_{board}"
-    cols_sql = ", ".join(f'"{c}" VARCHAR' for c in columns)
-    con.execute(f"CREATE OR REPLACE TEMP TABLE {table} (year INTEGER, {cols_sql})")
-    con.executemany(f"INSERT INTO {table} VALUES ({', '.join(['?'] * (len(columns) + 1))})", rows)
+    types = {"year": "INTEGER", **{c: "VARCHAR" for c in columns}}
+    con.execute(f"""
+        CREATE OR REPLACE TEMP TABLE {table} AS
+        SELECT * FROM read_csv('{norm.as_posix()}', header = true, nullstr = '', columns = {types})""")
     return table
 
 

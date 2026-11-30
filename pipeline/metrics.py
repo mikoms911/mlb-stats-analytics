@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -216,7 +217,11 @@ def check(con: duckdb.DuckDBPyConnection, d: MetricDef) -> bool:
         print(f"  ✗ [{d.id}] 키 중복 {dup}건")
         ok = False
     for c in d.checks:
+        started = time.perf_counter()
         rows = con.execute(_apply_params(c.sql, d.params)).fetchall()
+        elapsed = time.perf_counter() - started
+        if elapsed > 2:  # 검사 하나가 느리면 알린다 (조인 실수로 행이 폭증한 경우를 잡기 위함)
+            print(f"  · [{d.id}] 느린 검사 {elapsed:.1f}s: {c.description[:50]}")
         if rows:
             print(f"  ✗ [{d.id}] {c.description}: 위반 {len(rows)}건 (예: {rows[0]})")
             ok = False

@@ -188,7 +188,7 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 
 # 3) 쓰는 파일만 복사
 #    People / Batting / Pitching / Fielding / Teams / TeamsFranchises + readme
-#    + Appearances (파이프라인 WAR 포지션 보정 전용 — 앱은 읽지 않는다)
+#    + Appearances · FieldingOFsplit (파이프라인 WAR 포지션 보정·Total Zone 전용 — 앱은 읽지 않는다)
 
 # 4) pipeline/.venv/Scripts/python -I pipeline/run.py   ← 파생 지표 재생성 + bbref 대조
 #    (01_staging.sql이 쓰는 컬럼이 사라졌으면 여기서 실패한다)

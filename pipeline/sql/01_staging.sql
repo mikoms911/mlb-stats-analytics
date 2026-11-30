@@ -42,6 +42,7 @@ SELECT
     GS::INTEGER      AS GS,    -- WAR 대체 수준(선발/구원 비율)
     SV::INTEGER      AS SV,    -- WAR 구원 레버리지 근사 (Lahman은 1969년 이전도 소급 세이브)
     R::INTEGER       AS R,     -- WAR RA9 판(실점 기준)
+    H::INTEGER       AS H,     -- Total Zone: 팀 인플레이 타구 = 아웃 − 삼진 + 안타 − 홈런
     ER::INTEGER      AS ER,
     IPouts::INTEGER  AS IPouts,
     HR::INTEGER      AS HR,    -- 1925년 일부(147행) 미기록 → 그 행은 FIP 없음
@@ -61,6 +62,38 @@ SELECT
     BPF::INTEGER     AS BPF,   -- 타자용 3년 구장 계수(100 = 중립). 니그로리그 등은 없음
     PPF::INTEGER     AS PPF    -- 투수용
 FROM read_csv('{lahman}/Teams.csv', header = true, nullstr = '');
+
+-- 수비 집계 (Total Zone 근사). 외야는 OF 하나로 합쳐져 있다. 포수 행의 SB·CS·PB는 포수가 허용한 도루·저지·포일
+-- InnOuts는 1900–1959년 절반가량 비어 있다 → 출전 비율은 InnOuts가 다 있으면 InnOuts, 아니면 경기 수
+CREATE OR REPLACE TABLE fielding AS
+SELECT
+    playerID,
+    yearID::INTEGER  AS yearID,
+    stint::INTEGER   AS stint,
+    teamID,
+    lgID,
+    POS,
+    G::INTEGER       AS G,
+    InnOuts::INTEGER AS InnOuts,
+    PO::INTEGER      AS PO,
+    A::INTEGER       AS A,
+    DP::INTEGER      AS DP,
+    SB::INTEGER      AS SB,
+    CS::INTEGER      AS CS,
+    PB::INTEGER      AS PB
+FROM read_csv('{lahman}/Fielding.csv', header = true, nullstr = '');
+
+-- 외야 포지션별 수비 (LF·CF·RF). MLB에서 95% 이상 채워진 건 1954년부터(1920년은 외야 자살의 14%만)
+CREATE OR REPLACE TABLE fielding_of AS
+SELECT
+    playerID,
+    yearID::INTEGER  AS yearID,
+    teamID,
+    lgID,
+    POS,
+    InnOuts::INTEGER AS InnOuts,   -- 포지션별 수비 이닝 (출전 비율은 경기 수보다 이닝이 훨씬 정확하다)
+    PO::INTEGER      AS PO
+FROM read_csv('{lahman}/FieldingOFsplit.csv', header = true, nullstr = '');
 
 -- 포지션별 출전 경기 (WAR 포지션 보정). 선수 × 연도 × 팀 단위(stint 없음).
 -- Fielding.csv는 외야가 OF 하나로 합쳐져 있어 Appearances를 쓴다: LF·CF·RF가 나뉘고(분할 미상은 1889년 3행뿐)

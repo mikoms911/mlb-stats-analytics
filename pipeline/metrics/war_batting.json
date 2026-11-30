@@ -2,7 +2,7 @@
   "id": "war_batting",
   "group": "batting",
   "title": "야수 WAR",
-  "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록과 Savant 수비 지표로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비 + 포지션 보정(좌·중·우익수 구분) + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 수비는 2016년부터 Savant Fielding Run Value(실측), 그 전은 Lahman 수비 집계로 만든 Total Zone 근사(FRV에 맞춰 보정, 잡음이 커서 0 쪽으로 줄어 있음)다. 투수의 타격은 포함하지 않는다.",
+  "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록과 Savant 수비 지표로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비 + 포지션 보정(좌·중·우익수 구분) + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 수비는 2016년부터 Savant Fielding Run Value(실측), 그 전은 Lahman 수비 집계로 만든 Total Zone 근사(FRV에 맞춰 보정, 잡음이 커서 0 쪽으로 줄어 있고 출전이 적은 시즌일수록 더 줄인다)다. 통산은 여러 시즌이 합쳐져 잡음이 상쇄되므로 이 축소를 덜 한다(10시즌이면 약 2배) — 그래서 통산 WAR은 시즌 WAR의 합과 다를 수 있다. 투수의 타격은 포함하지 않는다.",
   "sql": "war_batting.sql",
   "column_group": "advanced",
   "outputs": [
@@ -11,14 +11,16 @@
       "label": "WAR",
       "format": "dec1",
       "expr": "SUM(war)",
-      "description": "야수 WAR (대체 선수 대비 승리). 2 이상 주전, 5 이상 올스타, 8 이상 MVP급"
+      "description": "야수 WAR (대체 선수 대비 승리). 2 이상 주전, 5 이상 올스타, 8 이상 MVP급",
+      "career_expr": "SUM(war + war_fld_career_adj)"
     },
     {
       "key": "warFld",
       "label": "수비 WAR",
       "format": "dec1",
       "expr": "CASE WHEN BOOL_OR(fld_measured) THEN SUM(war_fld) END",
-      "description": "WAR 중 수비 몫 — 2016년~ Savant Fielding Run Value, 그 전 Total Zone 근사 (÷ 승리당 득점)"
+      "description": "WAR 중 수비 몫 — 2016년~ Savant Fielding Run Value, 그 전 Total Zone 근사 (÷ 승리당 득점). 통산은 2016년 이전 몫을 통산 축소로 다시 계산한다",
+      "career_expr": "CASE WHEN BOOL_OR(fld_measured) THEN SUM(war_fld + war_fld_career_adj) END"
     }
   ],
   "checks": [
@@ -33,6 +35,18 @@
     {
       "description": "Total Zone 보정 확인 — 2016년 이후 비포수 1,500아웃+ 선수-시즌에서 TZ와 Savant FRV의 상관이 0.35 이상 (FRV가 있을 때만)",
       "sql": "WITH t AS (SELECT p.playerID, p.yearID, SUM(p.d * s.runs_per_play) AS tz FROM total_zone_parts p JOIN tz_slope s USING (component) WHERE component NOT LIKE 'C_%' AND yearID >= 2016 GROUP BY ALL), f AS (SELECT i.playerID, v.year AS yearID, v.frv FROM savant_fld v JOIN player_ids i USING (mlbam) WHERE v.frv IS NOT NULL), inn AS (SELECT playerID, yearID, SUM(InnOuts) AS io FROM fielding WHERE POS NOT IN ('P', 'C') GROUP BY ALL), r AS (SELECT CORR(t.tz, f.frv) AS c, COUNT(*) AS n FROM t JOIN f USING (playerID, yearID) JOIN inn USING (playerID, yearID) WHERE inn.io >= 1500) SELECT c, n FROM r WHERE n > 100 AND c < 0.35"
+    },
+    {
+      "description": "Total Zone 통산 배율이 0과 1 + k 사이 (k = 0인 성분은 정확히 1, 수비 아웃 0인 대수비 통산만 0)",
+      "sql": "SELECT c.* FROM total_zone_career c JOIN tz_slope s USING (component) WHERE c.career_mult IS NULL OR c.career_mult < 0 OR (c.career_mult = 0 AND c.career_outs > 0) OR c.career_mult > 1 + s.career_k + 1e-9 OR (s.career_k = 0 AND c.career_mult <> 1)"
+    },
+    {
+      "description": "통산 보정은 2016년 이전 TZ 행에만 — Savant FRV 시대·수비 없는 행은 0",
+      "sql": "SELECT playerID, yearID, stint FROM war_batting_stint WHERE COALESCE(fld_src, '') <> 'tz' AND ABS(war_fld_career_adj) > 1e-9"
+    },
+    {
+      "description": "Total Zone 시즌 배율이 0과 1 + k 사이 (k = 0인 성분은 정확히 1, 수비 아웃 0이면 0)",
+      "sql": "SELECT t.* FROM total_zone_season t JOIN tz_slope s USING (component) WHERE t.season_mult IS NULL OR t.season_mult < 0 OR (t.season_mult = 0 AND t.season_outs_player > 0) OR t.season_mult > 1 + s.season_k + 1e-9 OR (s.season_k = 0 AND t.season_mult <> 1)"
     }
   ]
 }

@@ -20,16 +20,52 @@
 --            신뢰도만큼 0 쪽으로 줄이는 효과가 있어 그대로 쓴다
 --
 -- 단위: 선수 × 연도 × 팀 (Appearances가 팀 단위). WAR은 시즌 합을 타석 비율로 팀별 행에 나눈다.
+--
+--   통산   = 위 계수는 '한 시즌'의 신뢰도만큼 줄인 값이다. 여러 시즌을 합치면 기회 편차 잡음이 서로 상쇄돼
+--            신뢰도가 오르므로, 통산에서는 시즌 축소를 그대로 더하면 과하게 줄어든다(명수비수·최악 수비수가 0 쪽으로 몰림).
+--            → 통산 배율 m = (1 + k) × X / (X + k × x1)   (X = 그 성분의 통산 수비 아웃, x1 = 규정 시즌 중앙값)
+--              신뢰도를 X / (X + k·x1) 꼴로 두고 시즌(X = x1)일 때 1이 되게 맞춘 것. 통산이 길수록 1 + k에 다가가고,
+--              한 시즌에 못 미치는 짧은 통산은 1보다 작아진다(교체 출전 위주 시즌까지 시즌 계수를 받은 몫을 되돌림)
+--            k는 2016–2025 Savant FRV에서 선수별 여러 시즌 합(TZ 합 ↔ FRV 합)에 맞춰 정했다(아래 tz_slope)
+--            통산 범위에서만 쓴다 → 통산 WAR ≠ 시즌 WAR의 합
+--   시즌   = 같은 꼴의 m을 시즌 수비 아웃 X로도 쓴다(season_k, 값은 통산과 따로). 계수는 규정 시즌(1,500아웃+) 기준이라
+--            그대로 두면 교체 출전 위주 시즌을 과하게 쳐 준다 — 2016–25 비포수 1,500아웃 미만 시즌에서
+--            FRV ↔ TZ 기울기가 0.59(값이 1.7배 부풀어 있음)였다
 
 -- 득점 환산 계수: 2016–2025, 한 포지션만 뛴 1,500아웃(약 500이닝)+ 선수-시즌에서 Savant FRV에 대한 회귀 기울기.
 -- 괄호는 그때의 상관. 포수는 FRV의 throwing_runs / blocking_runs 성분과 대조했다(FRV 총합은 프레이밍 포함이라 못 씀)
 --   OF 0.157 (0.42) · 3B 0.135 (0.55) · SS 0.111 (0.34) · 2B 0.095 (0.37) · 1B 0.034 (0.08 — 거의 잡음)
 --   C_arm 0.457 (0.83) · C_block 0.304 (0.48)
+--
+-- 통산 배율 상수 (career_k, season_outs) — 2016–2025, 한 포지션 90%+ 선수-시즌을 선수별로 합쳐
+-- FRV 합 ≈ runs_per_play × m(X) × TZ 플레이 차 합 이 되도록 k를 가중 최소제곱(가중치 1/X)으로 맞췄다.
+-- season_outs = 그 성분의 1,500아웃+ 시즌 수비 아웃 중앙값. 괄호는 선수 단위 부트스트랩 10–90%
+--   2B·3B·SS·OF: 공통 k = 1.2 (0.86~1.52). 포지션별로 따로 맞추면 2B·SS는 표본(선수 100명 안팎)이 작아
+--                 0.1~5로 흔들려 묶었다. 10시즌이면 약 2.0배, 상한 2.2배
+--   C_arm 0.16 (0.10~0.28): 도루저지는 시도마다 직접 세는 기록이라 시즌 단위로도 이미 믿을 만하다 → 통산 배율 약 1.15
+--   C_block 1.36 (0.61~2.13)
+--   1B 0: FRV와 상관이 0.1 안팎이라 늘어날 신호가 없다 → 배율 1 (시즌 값 그대로)
+-- 2016–25 범위라 10시즌을 넘는 통산은 모형으로 늘려 본 값이다
+--
+-- 시즌 배율 상수 (season_k) — 2016–25 비포수 선수-시즌(출전량 제한 없음)에서 FRV ↔ TZ 기울기가
+-- 1,500아웃 미만 · 이상 · 전체 모두 1에 가깝게 되는 값을 골랐다
+--   k     0      0.2    0.35   0.5    0.8    1.2
+--   <1500 0.59   0.84   0.94   1.03   1.13   1.22    (1.2를 그대로 쓰면 짧은 시즌을 너무 줄인다)
+--   1500+ 0.99   1.03   1.03   1.03   1.02   1.02
+--   MSE는 18.17~18.26으로 거의 같다 — 순서(상관)는 안 바뀌고 눈금만 맞추는 보정이다
+--   통산 k(1.2)와 다른 이유: 통산 k는 여러 시즌 합에서 잡음이 상쇄되는 정도까지 담고, 시즌 k는 한 시즌 안의 출전량 차이만 본다.
+--   TZ 잡음이 '독립 잡음 + 신호' 꼴을 정확히 따르지 않아 한 k로 둘 다 맞출 수 없었다
+--   2B·3B·SS·OF: 0.5 · 포수: 0 (시즌 안에서 출전량별 기울기가 0.84 · 1.03 · 0.98 · 1.03으로 평평) · 1B: 0 (신호 없음)
 CREATE OR REPLACE TABLE tz_slope AS
 SELECT * FROM (VALUES
-    ('1B', 0.034), ('2B', 0.095), ('3B', 0.135), ('SS', 0.111), ('OF', 0.157),
-    ('C_arm', 0.457), ('C_block', 0.304)
-) AS t(component, runs_per_play);
+    ('1B',      0.034, 0.0,  0.0, 3150),
+    ('2B',      0.095, 1.2,  0.5, 3267),
+    ('3B',      0.135, 1.2,  0.5, 3266),
+    ('SS',      0.111, 1.2,  0.5, 3496),
+    ('OF',      0.157, 1.2,  0.5, 2758),
+    ('C_arm',   0.457, 0.16, 0.0, 2298),
+    ('C_block', 0.304, 1.36, 0.0, 2298)
+) AS t(component, runs_per_play, career_k, season_k, season_outs);
 
 CREATE OR REPLACE TABLE total_zone_parts AS
 WITH team_bip AS (
@@ -175,9 +211,47 @@ cat AS (
 )
 SELECT * FROM inf_d UNION ALL SELECT * FROM of_d UNION ALL SELECT * FROM cat_d;
 
+-- 선수 × 연도 × 성분 시즌 배율과 수비 아웃 (팀을 합친 시즌 단위)
+-- X = 그 성분 포지션의 수비 아웃(이닝 미기록 시대는 경기 × 27 — 교체 출전이 많으면 X가 부풀어 배율이 약간 커진다)
+-- 배율 m(X, k) = (1 + k) · X / (X + k · season_outs), k = 0이면 1. 수비 아웃 0인 대수비는 0
+CREATE OR REPLACE TABLE total_zone_season AS
+WITH yrs AS (
+    SELECT DISTINCT playerID, yearID, component,
+        CASE WHEN component LIKE 'C_%' THEN 'C' ELSE component END AS pos
+    FROM total_zone_parts WHERE d IS NOT NULL
+), outs AS (
+    SELECT playerID, yearID, POS AS pos, SUM(COALESCE(InnOuts, G * 27))::DOUBLE AS x
+    FROM fielding WHERE POS IN ('1B', '2B', '3B', 'SS', 'OF', 'C') GROUP BY ALL
+)
+SELECT y.playerID, y.yearID, y.component, o.x AS season_outs_player,
+    CASE WHEN s.season_k = 0 THEN 1.0
+         ELSE (1 + s.season_k) * o.x / (o.x + s.season_k * s.season_outs) END AS season_mult
+FROM yrs y
+JOIN outs o USING (playerID, yearID, pos)
+JOIN tz_slope s USING (component);
+
+-- 선수 × 성분 통산 배율 (2016년 이전 — WAR에서 TZ를 쓰는 범위만 센다)
+CREATE OR REPLACE TABLE total_zone_career AS
+SELECT t.playerID, t.component, SUM(t.season_outs_player) AS career_outs,
+    CASE WHEN MAX(s.career_k) = 0 THEN 1.0
+         ELSE (1 + MAX(s.career_k)) * SUM(t.season_outs_player)
+              / (SUM(t.season_outs_player) + MAX(s.career_k) * MAX(s.season_outs)) END AS career_mult
+FROM total_zone_season t
+JOIN tz_slope s USING (component)
+WHERE t.yearID < 2016
+GROUP BY ALL;
+
 -- 선수 × 연도 수비 득점 (WAR 입력)
+--   tz_runs        시즌 축소 × 시즌 배율 (기록표·시즌 리더보드)
+--   tz_runs_career 통산 축소 — 그 시즌 몫(플레이 차 × 계수)에 선수의 통산 배율을 곱한 값. 통산 범위에서 합칠 때만 쓴다
+--                  (시즌 배율 대신 통산 배율 — 둘을 곱하면 출전량 보정이 두 번 들어간다)
 CREATE OR REPLACE TABLE total_zone AS
-SELECT p.playerID, p.yearID, SUM(p.d * s.runs_per_play) AS tz_runs
-FROM total_zone_parts p JOIN tz_slope s USING (component)
+SELECT p.playerID, p.yearID,
+    SUM(p.d * s.runs_per_play * COALESCE(ts.season_mult, 1)) AS tz_runs,
+    SUM(p.d * s.runs_per_play * COALESCE(c.career_mult, 1))  AS tz_runs_career
+FROM total_zone_parts p
+JOIN tz_slope s USING (component)
+LEFT JOIN total_zone_season ts USING (playerID, yearID, component)
+LEFT JOIN total_zone_career c USING (playerID, component)
 WHERE p.d IS NOT NULL
 GROUP BY ALL;

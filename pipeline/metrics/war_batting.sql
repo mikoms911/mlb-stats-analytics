@@ -16,7 +16,9 @@
 --   → 연도·득점 환경별 타자 WAR 합 = 승리 풀 (검사로 확인)
 --
 -- 한계: 2016년 이전 수비(Total Zone 근사)는 시즌 집계 기반이라 잡음이 커서 FRV 대비 상관 약 0.4이고,
---       회귀 기울기로 보정해 0 쪽으로 줄어 있다 — 명수비수는 여전히 공개 값보다 낮게 나온다.
+--       회귀 기울기로 보정해 0 쪽으로 줄어 있다(출전이 적은 시즌일수록 더, 06단계 시즌 배율) — 명수비수는 여전히 공개 값보다 낮게 나온다.
+--       통산 범위는 여러 시즌이 합쳐져 신뢰도가 오르므로 축소를 덜 한다(war_fld_career_adj, 06단계 통산 배율)
+--       → 통산 WAR은 시즌 WAR의 합과 다르다(2016년 이전 수비 몫만큼).
 --       주루는 도루만 본다(추가 진루·병살 회피 없음).
 
 CREATE OR REPLACE TABLE war_batting_stint AS
@@ -72,11 +74,12 @@ WITH team_pos AS (
 ), fld_src AS (
     -- 수비 득점 출처: 2016년~ Savant FRV(실측) / 그 전 Total Zone 근사(06단계, Lahman 수비 집계)
     -- 2016년 이후에 FRV가 없는 선수(출전이 아주 적음)는 0 — 실측 시대에 추정값을 섞지 않는다
-    SELECT i.playerID, f.year AS yearID, f.frv AS fld, 'frv' AS src
+    -- fld_career: 통산 범위용 수비 득점. TZ는 통산 축소(06단계 total_zone_career), FRV는 실측이라 그대로
+    SELECT i.playerID, f.year AS yearID, f.frv AS fld, f.frv AS fld_career, 'frv' AS src
     FROM savant_fld f JOIN player_ids i USING (mlbam)
     WHERE f.frv IS NOT NULL AND f.year >= 2016
     UNION ALL
-    SELECT playerID, yearID, tz_runs, 'tz' FROM total_zone WHERE yearID < 2016
+    SELECT playerID, yearID, tz_runs, tz_runs_career, 'tz' FROM total_zone WHERE yearID < 2016
 ), parts AS (
     SELECT
         h.*, e.rpw, e.pool_bat_wins,
@@ -85,6 +88,7 @@ WITH team_pos AS (
              THEN h.SB * 0.2 + h.CS * e.run_cs - s.lg_wsb * h.sb_opp ELSE 0 END    AS bsr_r,
         -- 수비 득점은 선수·시즌 값 → 타석 비율로 팀별 행에 나눈다
         COALESCE(fr.fld * h.pa / NULLIF(SUM(h.pa) OVER (PARTITION BY h.playerID, h.yearID), 0), 0) AS fld_r,
+        COALESCE(fr.fld_career * h.pa / NULLIF(SUM(h.pa) OVER (PARTITION BY h.playerID, h.yearID), 0), 0) AS fld_career_r,
         fr.fld IS NOT NULL                                                        AS fld_measured,
         fr.src                                                                    AS fld_src,
         COALESCE(p.pos_r, 0)                                                      AS pos_r
@@ -106,5 +110,8 @@ SELECT
     playerID, yearID, stint, lgID,
     bat_r, bsr_r, fld_r, pos_r, lg_r, rep_r, rpw, fld_measured, fld_src,
     (bat_r + bsr_r + fld_r + pos_r + lg_r + rep_r) / rpw    AS war,
-    (fld_r) / rpw                                           AS war_fld
+    (fld_r) / rpw                                           AS war_fld,
+    -- 통산 범위에서만 더하는 수비 보정(통산 축소 − 시즌 축소). 리그 보정·대체 수준은 시즌 값 그대로 둔다
+    --   — 시즌마다 리그 합 0·승리 풀 검사를 지키고, 통산 보정은 선수 간 상대 순서만 바꾸는 몫이라서
+    (fld_career_r - fld_r) / rpw                            AS war_fld_career_adj
 FROM adj;

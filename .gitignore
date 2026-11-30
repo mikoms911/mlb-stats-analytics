@@ -47,3 +47,11 @@ __pycache__/
 
 # 외부 원본 데이터 (Savant는 MLB 소유 — 커밋하지 않는다)
 /data/raw/
+
+# 원본·파생 데이터 — 저장소에 넣지 않고 README의 받는 법·파이프라인으로 만든다
+# (파생 CSV에는 Savant 기반 지표도 섞여 있다)
+/data/lahman/
+/data/derived/
+
+# 로컬 로그
+*.log

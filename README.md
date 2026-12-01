@@ -13,6 +13,7 @@
 | 선수 기록표 (`/players/[id]`) | 타격·투구·수비 시즌별 기록, 기본 · 세이버 · Statcast · 시대 보정 탭, 리그 1위 강조, 유사 선수 |
 | 리더보드 (`/leaders`) | 시즌·통산 부문별 순위 (규정타석·규정이닝 적용, 리그 선택) |
 | 팀 (`/teams`, `/teams/[franchID]`) | 프랜차이즈별 연도 기록 |
+| 분석 (`/analysis`) | 질문 하나에 결과 표 하나 — 득실점·WAR로 본 팀 승수, 명예의 전당 JAWS, MVP·사이영 투표 vs WAR 1위 |
 | 용어집 (`/glossary`) | 지표 정의·계산식·표기 범례 |
 
 ## 구조
@@ -25,6 +26,7 @@
    │     02_league        리그 평균 · 득점 환경 · wOBA 가중치 · FIP 상수
    │     03~06            OPS+ · wOBA · wRC+ · ERA+ · FIP · WAR 성분
    │     metrics/*.json+.sql  사용자 지표 (시대 보정 · 압도도 · WAR …)
+   │     analyses/*.json+.sql 분석 (팀 승수 · 명예의 전당 · 수상 투표) — 알려진 값 대조 검사 필수
    │     checks           공개 사이트 대조 · 매핑 검사 — 실패하면 출력하지 않음
    │     ▼
    │   data/derived/*.csv
@@ -82,7 +84,8 @@
 데이터는 저장소에 포함하지 않습니다.
 
 1. [SABR Lahman Baseball Database](https://sabr.org/lahman-database/)에서 2025년판 CSV를 받아 `data/lahman/`에 둡니다
-   (People · Batting · Pitching · Fielding · Teams · TeamsFranchises · Appearances · FieldingOFsplit)
+   (People · Batting · Pitching · Fielding · Teams · TeamsFranchises · Appearances · FieldingOFsplit ·
+   HallOfFame · AwardsSharePlayers · BattingPost · PitchingPost)
 2. 파이프라인과 앱:
 
 ```bash

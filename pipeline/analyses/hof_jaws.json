@@ -1,0 +1,157 @@
+{
+  "id": "hof_jaws",
+  "title": "명예의 전당: JAWS로 본 입성 자격",
+  "summary": "통산 WAR과 전성기 7시즌 WAR로 본 '입성해야 했던 선수'와 '의외의 입성자'",
+  "description": "JAWS는 통산 WAR(오래 잘했나)과 최고 7시즌 WAR(얼마나 높이 올라갔나)의 평균이다(Jay Jaffe가 만든 지표, bbref와 같은 정의). 같은 포지션 입성자의 평균 JAWS를 '입성 기준'으로 두고 비교한다. WAR은 이 사이트의 WAR(Lahman 기록 재현)이라 bbref 값과 수치가 다르다 — 특히 2016년 이전 수비는 Total Zone 근사라 명수비수가 낮게 나온다. 자격은 MLB 10시즌 이상 + 은퇴 후 5년. 약물·징계로 투표에서 밀려난 선수(본즈·로즈 등)도 그대로 계산에 넣는다. 니그로리그 위주 선수는 시즌 경기 수가 짧아 WAR 규모가 달라 기준과 요약 수치에서 뺐다(표에는 보인다).",
+  "grain": "player_career",
+  "sql": "hof_jaws.sql",
+  "params": {
+    "eligible_gap": 5
+  },
+  "columns": [
+    {
+      "key": "pos",
+      "label": "포지션",
+      "format": "text",
+      "description": "통산 최다 출전 포지션. 투수는 선발 비율로 SP/RP"
+    },
+    {
+      "key": "first_year",
+      "label": "데뷔",
+      "format": "year"
+    },
+    {
+      "key": "final_year",
+      "label": "마지막",
+      "format": "year"
+    },
+    {
+      "key": "career_war",
+      "label": "통산 WAR",
+      "format": "dec1"
+    },
+    {
+      "key": "war7",
+      "label": "WAR7",
+      "format": "dec1",
+      "description": "최고 7시즌 WAR 합"
+    },
+    {
+      "key": "jaws",
+      "label": "JAWS",
+      "format": "dec1",
+      "description": "(통산 WAR + WAR7) / 2"
+    },
+    {
+      "key": "std_jaws",
+      "label": "포지션 기준",
+      "format": "dec1",
+      "description": "같은 포지션 입성자 평균 JAWS"
+    },
+    {
+      "key": "jaws_vs_std",
+      "label": "기준 대비",
+      "format": "signed1"
+    },
+    {
+      "key": "hof",
+      "label": "입성",
+      "format": "flag"
+    },
+    {
+      "key": "hof_year",
+      "label": "입성 연도",
+      "format": "year"
+    },
+    {
+      "key": "hof_by",
+      "label": "선출",
+      "format": "text"
+    }
+  ],
+  "views": [
+    {
+      "id": "snubs",
+      "label": "입성하지 않은 최고 JAWS",
+      "where": "hof = 0 AND eligible = 1 AND env = 'MLB'",
+      "order_by": "jaws DESC",
+      "limit": 50,
+      "description": "자격(10시즌·은퇴 5년)을 갖췄지만 입성하지 못한 선수. 약물·징계로 빠진 선수와 순수하게 저평가된 선수가 섞여 있다"
+    },
+    {
+      "id": "low_inductees",
+      "label": "기준에 가장 못 미치는 입성자",
+      "where": "hof = 1 AND env = 'MLB'",
+      "order_by": "jaws_vs_std ASC",
+      "limit": 50,
+      "description": "포지션 기준 JAWS와의 차이가 가장 큰 입성자. 위원회 선출이 많다"
+    },
+    {
+      "id": "by_position",
+      "label": "포지션별 JAWS 상위 5",
+      "where": "pos_rank <= 5",
+      "order_by": "pos_order, pos_rank",
+      "limit": 60
+    },
+    {
+      "id": "upcoming",
+      "label": "아직 자격 전, 기준을 넘은 선수",
+      "where": "hof = 0 AND eligible = 0 AND env = 'MLB' AND jaws_vs_std >= 0",
+      "order_by": "jaws DESC",
+      "limit": 40,
+      "description": "현역이거나 은퇴 5년이 안 된 선수 중 포지션 기준 JAWS를 이미 넘은 선수"
+    }
+  ],
+  "stats": [
+    {
+      "key": "auc",
+      "label": "JAWS의 입성 판별력(AUC)",
+      "format": "avg",
+      "description": "투표 자격이 끝난(은퇴 15년+) MLB 10시즌 선수에서, 무작위 입성자의 JAWS가 무작위 비입성자보다 높을 확률. 0.5면 무관, 1이면 완벽",
+      "sql": "WITH p AS (SELECT hof, jaws, RANK() OVER (ORDER BY jaws) AS r FROM analysis_hof_jaws WHERE eligible = 1 AND env = 'MLB' AND final_year <= (SELECT MAX(yearID) FROM teams) - 15) SELECT (SUM(r) FILTER (WHERE hof = 1) - COUNT(*) FILTER (WHERE hof = 1) * (COUNT(*) FILTER (WHERE hof = 1) + 1) / 2.0) / (COUNT(*) FILTER (WHERE hof = 1) * COUNT(*) FILTER (WHERE hof = 0)) FROM p"
+    },
+    {
+      "key": "n_hof",
+      "label": "입성자(MLB 위주)",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_hof_jaws WHERE hof = 1 AND env = 'MLB'"
+    },
+    {
+      "key": "n_snub",
+      "label": "기준을 넘은 비입성자",
+      "format": "int",
+      "description": "자격을 갖추고 포지션 기준 JAWS 이상인데 입성하지 못한 선수",
+      "sql": "SELECT COUNT(*) FROM analysis_hof_jaws WHERE hof = 0 AND eligible = 1 AND env = 'MLB' AND jaws_vs_std >= 0"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "1936년 첫 입성 5인 — 루스·콥·와그너·매튜슨·존슨",
+      "sql": "SELECT * FROM (VALUES ('ruthba01'), ('cobbty01'), ('wagneho01'), ('mathech01'), ('johnswa01')) AS r(playerID) WHERE NOT EXISTS (SELECT 1 FROM analysis_hof_jaws a WHERE a.playerID = r.playerID AND a.hof = 1 AND a.hof_year = 1936 AND a.hof_by = '기자단')"
+    },
+    {
+      "reference": true,
+      "description": "2025년 기자단 입성 — 이치로·사바시아·빌리 와그너",
+      "sql": "SELECT * FROM (VALUES ('suzukic01'), ('sabatcc01'), ('wagnebi02')) AS r(playerID) WHERE NOT EXISTS (SELECT 1 FROM analysis_hof_jaws a WHERE a.playerID = r.playerID AND a.hof = 1 AND a.hof_year = 2025 AND a.hof_by = '기자단')"
+    },
+    {
+      "reference": true,
+      "description": "입성하지 않은 선수 — 본즈·로즈·조 잭슨 (hof = 0, 자격 조건 충족)",
+      "sql": "SELECT * FROM (VALUES ('bondsba01'), ('rosepe01'), ('jacksjo01')) AS r(playerID) WHERE NOT EXISTS (SELECT 1 FROM analysis_hof_jaws a WHERE a.playerID = r.playerID AND a.hof = 0 AND a.eligible = 1)"
+    },
+    {
+      "reference": true,
+      "description": "포지션 판정 — 루스 RF · 오지 스미스 SS · 리베라 RP · 매덕스 SP · 오타니 DH",
+      "sql": "SELECT * FROM (VALUES ('ruthba01', 'RF'), ('smithoz01', 'SS'), ('riverma01', 'RP'), ('maddugr01', 'SP'), ('ohtansh01', 'DH')) AS r(playerID, pos) WHERE NOT EXISTS (SELECT 1 FROM analysis_hof_jaws a WHERE a.playerID = r.playerID AND a.pos = r.pos)"
+    },
+    {
+      "description": "JAWS의 입성 판별력 AUC 0.85 이상 — 떨어지면 WAR 또는 입성 조인이 어긋난 것",
+      "sql": "WITH p AS (SELECT hof, jaws, RANK() OVER (ORDER BY jaws) AS r FROM analysis_hof_jaws WHERE eligible = 1 AND env = 'MLB' AND final_year <= (SELECT MAX(yearID) FROM teams) - 15), a AS (SELECT (SUM(r) FILTER (WHERE hof = 1) - COUNT(*) FILTER (WHERE hof = 1) * (COUNT(*) FILTER (WHERE hof = 1) + 1) / 2.0) / (COUNT(*) FILTER (WHERE hof = 1) * COUNT(*) FILTER (WHERE hof = 0)) AS auc FROM p) SELECT auc FROM a WHERE auc < 0.85"
+    },
+    {
+      "description": "WAR7 ≤ 통산 WAR + 수비 보정 여유 — 상위 7시즌 합이 통산보다 크면 음수 시즌이 많은 경우뿐 (5승 이상 차이는 조인 오류)",
+      "sql": "SELECT playerID, career_war, war7 FROM analysis_hof_jaws WHERE war7 > career_war + 15"
+    }
+  ]
+}

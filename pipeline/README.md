@@ -13,9 +13,10 @@
                                     │         ──▶ sql/05_war_context    WAR 승리 풀 · 승리당 득점
                                     │         ──▶ sql/06_total_zone     수비 득점 근사 (2016년 이전 WAR 수비)
                                     └────────▶ external.py            ID 매핑 · Savant 테이블 (없으면 빈 테이블)
-                                               ──▶ metrics/*.json+.sql   사용자 지표 (metrics.py 틀)
-                                               ──▶ checks · 매핑 검사 · 지표별 checks ── 실패 시 출력 중단
-                                               ──▶ data/derived/*.csv, data/derived/custom/*  ──▶ 앱
+                                               ──▶ metrics/*.json+.sql   사용자 지표 (metrics.py 틀) — 기록표 컬럼
+                                               ──▶ analyses/*.json+.sql  분석 (analyses.py 틀) — 질문 하나에 결과 표 하나
+                                               ──▶ checks · 매핑 검사 · 지표별 checks · 분석별 기준값 검사 ── 실패 시 출력 중단
+                                               ──▶ data/derived/*.csv, custom/*, analysis/*  ──▶ 앱
                                                    build/lahman.duckdb  (탐색 분석용, git 제외)
 ```
 
@@ -213,6 +214,43 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 반올림·키 중복 검사·CSV 출력·지표 목록(`data/derived/custom/metrics.json`) 갱신을 한다.
 정의 파일을 지우면 다음 실행 때 옛 출력도 지워진다.
 
+## 분석 추가하기
+
+사용자 지표가 '선수 기록표의 컬럼'이라면, 분석은 **질문 하나에 대한 결과 표**다(예: 득실점보다 많이 이긴 팀,
+명예의 전당 밖 최고 선수). `pipeline/analyses/`에 **JSON 정의 + SQL**을 두면 `/analysis/<id>` 페이지가 자동으로 생긴다.
+앱 코드는 고치지 않는다. 현재 분석: `team_wins`(팀 승수 · 피타고라스 · WAR) · `hof_jaws`(명예의 전당 JAWS) ·
+`award_mvp` · `award_cy`(수상 투표 vs WAR 1위).
+
+**행 단위(grain)** — 키 컬럼과 앱이 키를 그리는 방식이 정해진다. 틀이 키 NULL·중복, ID가 원본에 있는지를 자동 검사한다
+
+| grain | 키 컬럼 | 앱 표시 |
+|---|---|---|
+| `player_season` | playerID, yearID | 선수 링크 · 연도 |
+| `player_career` | playerID | 선수 링크 |
+| `team_season` | yearID, teamID, lgID | 연도 · 그해 팀 이름(현존 구단이면 로스터 링크) · 리그 |
+| `league_season` | yearID, lgID | 연도 · 리그 |
+
+**SQL** — `analysis_<id>` 테이블을 만든다(키 컬럼 + `columns[].key`, 그 밖의 컬럼은 정렬·필터용으로 둬도 된다).
+코어·사용자 지표 테이블과 staging의 분석용 테이블(`people · hall_of_fame · awards_share · batting_post · pitching_post`,
+`season_age()` 매크로)을 쓸 수 있다. 여러 분석이 공통 재료를 쓰면 `"sql": ["공통.sql", "<id>.sql"]`.
+
+**JSON** — 필드:
+
+| 필드 | 설명 |
+|---|---|
+| `id`, `title`, `summary`, `description` | 목록 카드·페이지 머리말·'방법' 절에 그대로 나온다 |
+| `grain`, `sql`, `params` | 위 설명. `params`는 SQL·views·stats·checks의 `{이름}`에 치환 |
+| `columns[]` | `key` · `label` · `format` · `description`(헤더 툴팁). 형식: `int` `year` `dec1` `rate2` `avg` `pct` `signed1`(+5.2) `player`(값이 playerID → 이름 링크) `flag`(1 → ✓) `text`(짧은 코드, 쉼표 금지) |
+| `views[]` | 탭 하나 = `id` · `label` · `where` · `order_by` · `limit`(≤200) · `description`. 파이프라인이 뷰마다 CSV로 내보낸다 |
+| `stats[]` | 요약 수치 카드: `key` · `label` · `format` · `sql`(값 하나) · `description` |
+| `checks[]` | 위반 행을 돌려주는 `sql`. **`reference: true`(알려진 값과 대조) 검사가 최소 1개 없으면 정의를 거부한다** |
+| `requires` | 필요한 외부 데이터 테이블(없으면 건너뜀) |
+
+기준값 검사를 필수로 둔 이유: 분석 결과는 그럴듯해 보이는 것만으로 맞는지 알 수 없다. 예를 들어 `team_wins`는
+2016 TEX(95승, 득실차 +8)의 피타고라스 승수가 bbref 82승과 맞는지, 최적 고정 지수가 알려진 1.83 근처인지를 본다.
+`hof_jaws`는 1936년 첫 입성 5인·2025년 입성자·포지션 판정을, 수상 분석은 실제 수상자를 대조한다.
+품질 하한(`reference: false`)도 같이 둔다 — WAR 기대 승수 상관 0.88, JAWS 입성 판별 AUC 0.85 등.
+
 ## 출력 파일
 
 | 파일 | 키 | 값 |
@@ -224,6 +262,8 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | `league_context.csv` | yearID, lgID | lgOBP, lgSLG, lgOPS, lgERA, lgwOBA, wOBAscale, lgRperPA, wBB, w1B, w2B, w3B, wHR, cFIP |
 | `custom/metrics.json` | — | 사용자 지표 목록(앱이 읽음) |
 | `custom/<id>.csv`, `<id>_career.csv` | 위와 같은 키 | 지표 출력 키들 |
+| `analysis/analyses.json` | — | 분석 목록 + 요약 수치 값 + 뷰 목록 + 검사 설명(앱이 읽음) |
+| `analysis/<id>__<view>.csv` | grain의 키 | 정의의 `columns` |
 
 - `stint = 0` + 실제 lgID: 같은 해·같은 리그 2팀 이상 합계(앱의 `2TM` 행)
 - `stint = 0` + `lgID = TOT`: 같은 해 2개 리그 이상 통합(리더보드 '전체' 보기)

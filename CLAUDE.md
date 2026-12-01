@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **baseball-stats-mockup**은 Lahman Baseball Database(1871–2025)의 실제 MLB·니그로리그 기록으로
 baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱이다.
 
-- **스택**: Next.js 16.4.3 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
+- **스택**: Next.js 16.4.6 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
 - **데이터**: `data/lahman/*.csv` — 서버에서 직접 파싱, DB·API 없음
 - **`AGENTS.md`도 함께 읽을 것**: 이 Next.js 16은 학습 데이터와 API가 다르다는 경고와
   `node_modules/next/dist/docs/` 참조 지침이 들어 있다.
@@ -69,6 +69,7 @@ data/lahman/*.csv
 | `lib/similarity.ts` | 유사 선수 추천 (타자 HR·BA·OPS / 투수 ERA·WHIP·SV·등판당이닝) |
 | `lib/glossary.ts` | 용어집·표기 범례. **표시 규칙을 바꾸면 여기도 같이 고칠 것** |
 | `lib/derived.ts` | 분석 파이프라인 출력(`data/derived/`) 조회. OPS+·wOBA·wRC+·ERA+·FIP + 사용자 지표. 행 묶음 → 집계 범위 키 판정(`*ForStints`) |
+| `lib/analysis.ts` · `app/analysis/*` | 분석 결과 표(`data/derived/analysis/`) 조회와 `/analysis` 페이지. 분석 정의만 추가하면 페이지가 생긴다 |
 | `lib/columnGroups.ts` · `components/ColumnGroupTabs.tsx` | 기록표 컬럼 묶음 탭(기본·세이버·Statcast·시대 보정·전체). 아래 '컬럼 묶음 탭' 참고 |
 
 ### 기록표 컬럼 묶음 탭
@@ -101,6 +102,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
   `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지
 - **사용자 지표**(현재: 시대 보정·압도도·Statcast·WAR, 타격·투구 각각)는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
   앱 코드를 고치지 말 것. 용어집은 정적 페이지라 지표 추가 후 **다시 빌드**해야 보인다
+- **분석**(`pipeline/analyses/<id>.json + .sql`)은 질문 하나에 결과 표 하나 → `/analysis/<id>`. 행 단위(grain: player_season·player_career·team_season·league_season)가
+  키 컬럼을 정하고, **알려진 값과 대조하는 `reference: true` 검사가 없으면 정의가 거부된다**. 앱 코드를 고치지 말 것
 - 파생값이 없으면 키마다 `null`을 돌려준다. `{}`(→ undefined)를 돌려주면 리더보드 정렬이 NaN 비교로 깨진다(실제 버그)
 - 파생 파일이 없으면 앱은 정상 동작하고 해당 칸만 `—`가 된다
 - 파생 CSV에는 ID·숫자만 넣는다(`csv.ts`가 따옴표를 해석하지 않음). 이름·설명은 `custom/metrics.json`에
@@ -191,6 +194,7 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 # 3) 쓰는 파일만 복사
 #    People / Batting / Pitching / Fielding / Teams / TeamsFranchises + readme
 #    + Appearances · FieldingOFsplit (파이프라인 WAR 포지션 보정·Total Zone 전용 — 앱은 읽지 않는다)
+#    + HallOfFame · AwardsSharePlayers · BattingPost · PitchingPost (파이프라인 분석 전용)
 
 # 4) pipeline/.venv/Scripts/python -I pipeline/run.py   ← 파생 지표 재생성 + bbref 대조
 #    (01_staging.sql이 쓰는 컬럼이 사라졌으면 여기서 실패한다)
@@ -240,10 +244,11 @@ head -1 <새경로>/Teams.csv | od -c | head -2
    1884년 도루 `—` 미강조, 리더보드 리그 1위와 기록표 강조 일치
 7. **파생 지표 스모크**: `npx next start -p 3457` 후 `pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py`.
    상태 코드·기록표 값과 1위 강조(헨더슨 1989 팀별 행 미강조 포함)·리더보드 1위와 상위 순서·용어집 사용자 지표를 본다.
-   새 지표를 붙이면 여기에 기대값을 추가할 것.
+   새 지표·분석을 붙이면 여기에 기대값을 추가할 것(분석은 `ANALYSIS_CELLS`: 뷰의 n번째 행 값).
    스모크는 HTML만 보므로 **컬럼 탭의 실제 숨김(CSS·클라이언트 동작)은 못 본다** — 탭을 손댔으면 브라우저에서
    탭마다 보이는 헤더 수와 행별 칸 수가 맞는지 확인할 것(2026-11-30: 타격 기본 21·세이버 10·Statcast 10·시대 보정 9·전체 38)
 8. **리더보드 스팟 체크**: 2000 AL 페드로 ERA 1.74·WHIP 0.74·피안타율 .167·피출루율 .213,
    2023 타율 디아스 .330 / 아라에스 .354, 통산 리베라 652세이브·월시 ERA 1.82·윌리엄스 출루율 .482
 9. 테스트용 임시 파일·백그라운드 서버 정리 (Windows에서는 백그라운드 작업을 멈춰도 `next start`의
-   node 자식 프로세스가 포트를 잡고 남는 경우가 있다 — 포트가 비었는지 확인할 것)
+   node 자식 프로세스가 포트를 잡고 남는 경우가 있다 — 포트가 비었는지 확인할 것.
+   Linux도 같다: `next start`를 죽여도 `next-server` 프로세스가 남아 새 서버가 EADDRINUSE로 죽고 **옛 빌드가 계속 응답한다**)

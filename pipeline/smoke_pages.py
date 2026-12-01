@@ -31,7 +31,24 @@ STATUS = {
     "/players/ruthba01": 200, "/players/gibsojo99": 200,
     "/players/__nope__": 404, "/teams/__nope__": 404, "/teams/BSN": 404,
     "/leaders?year=bogus": 200, "/leaders?lg=ZZZ": 200,
+    # 분석 (pipeline/analyses)
+    "/analysis": 200, "/analysis/team_wins": 200, "/analysis/hof_jaws": 200,
+    "/analysis/award_mvp?view=bogus": 200,   # 없는 뷰는 첫 뷰로 폴백
+    "/analysis/__nope__": 404,
 }
+
+# 분석 표 셀: (경로, 행 번호(0부터), 헤더, 기대 텍스트)
+# 값은 검증 당시 파이프라인 출력이고, 순위 자체는 알려진 사례와 맞는지 확인한 것이다
+ANALYSIS_CELLS = [
+    ("/analysis/team_wins?view=lucky", 0, "팀", "Seattle Mariners"),      # 2021 SEA: 득실차 −51로 90승
+    ("/analysis/team_wins?view=lucky", 0, "연도", "2021"),
+    ("/analysis/team_wins?view=lucky", 2, "팀", "Texas Rangers"),         # 2016 TEX: 득실차 +8로 95승
+    ("/analysis/hof_jaws?view=snubs", 0, "선수", "Barry Bonds"),
+    ("/analysis/hof_jaws?view=low_inductees", 0, "선수", "Lloyd Waner"),  # 위원회 선출의 대표 사례
+    ("/analysis/hof_jaws?view=snubs", 0, "데뷔", "1986"),                 # 연도는 쉼표 없이
+    ("/analysis/award_mvp?view=missed", 1, "MVP", "Marty Marion"),        # 1944 NL, WAR 리그 50위
+    ("/analysis/award_cy?view=all", 0, "연도", "2025"),
+]
 
 # (선수, 표 순서[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)
 TABLE_CELLS = [
@@ -118,6 +135,8 @@ PAGE_TEXT = [
     ("/players/judgeaa01", 'data-col-active="standard"'),
     ("/players/judgeaa01", ">세이버</button>"),
     ("/players/martipe02", ">시대 보정</button>"),
+    ("/analysis", "팀 승수"),
+    ("/analysis/hof_jaws", "기준값"),        # 검증 목록이 페이지에 보인다
 ]
 
 SAVANT_PAGE_TEXT = [
@@ -261,6 +280,19 @@ def main() -> int:
         if got != names:
             failures.append(f"순위 {path} {label}: {got} (기대 {names})")
     print(f"  리더보드 순서 {len(LEADER_ORDER)}건 확인")
+
+    for path, row_idx, column, value in ANALYSIS_CELLS:
+        tables = parse_tables(fetch(base, path)[1])
+        label = f"분석 {path} {row_idx + 1}행 {column}"
+        if not tables or column not in tables[0][0]:
+            failures.append(f"{label}: 표·컬럼 없음")
+            continue
+        head, rows = tables[0]
+        # 순번 칸(#)도 th·td로 그려지므로 헤더 위치와 칸 위치가 같다
+        got = rows[row_idx][head.index(column)][0] if row_idx < len(rows) else None
+        if got != value:
+            failures.append(f"{label}: {got} (기대 {value})")
+    print(f"  분석 표 {len(ANALYSIS_CELLS)}건 확인")
 
     for path, text in page_text:
         if text not in html.unescape(fetch(base, path)[1]):

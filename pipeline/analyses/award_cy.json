@@ -1,0 +1,35 @@
+{
+  "id": "award_cy",
+  "title": "사이영상은 투수 WAR 1위를 따라갔나",
+  "summary": "다승·평균자책 중심 투표에서 WAR 중심으로 — 투수 WAR 1위가 사이영을 받은 비율",
+  "description": "해마다 사이영상 수상자와 그 리그 투수 WAR 1위를 나란히 놓는다. 1956–66년은 양 리그 통합 1명이라 두 리그 투수를 합쳐 비교한다(리그 'ML'). 투수 WAR은 FIP 판(삼진·볼넷·피홈런)과 RA9 판(실점)의 평균이다. 2010년 펠릭스 에르난데스(13승) 수상처럼 승수보다 투구 내용을 보는 흐름이 숫자로 보인다.",
+  "grain": "league_season",
+  "sql": ["award_war.sql", "award_cy.sql"],
+  "columns": [
+    {"key": "winner", "label": "사이영", "format": "player"},
+    {"key": "winner_war", "label": "수상자 WAR", "format": "dec1"},
+    {"key": "winner_war_rank", "label": "수상자 WAR 순위", "format": "int"},
+    {"key": "leader", "label": "투수 WAR 1위", "format": "player"},
+    {"key": "leader_war", "label": "1위 WAR", "format": "dec1"},
+    {"key": "leader_vote_rank", "label": "1위의 투표 순위", "format": "int", "description": "빈 칸은 표를 하나도 못 받음"},
+    {"key": "war_gap", "label": "WAR 차", "format": "dec1"},
+    {"key": "leader_won", "label": "일치", "format": "flag"}
+  ],
+  "views": [
+    {"id": "missed", "label": "WAR 1위가 놓친 사이영", "where": "leader_won = 0", "order_by": "war_gap DESC", "limit": 50},
+    {"id": "all", "label": "연도순", "order_by": "yearID DESC, lgID", "limit": 200}
+  ],
+  "stats": [
+    {"key": "rate_all", "label": "WAR 1위 수상률 (전체)", "format": "pct", "sql": "SELECT AVG(leader_won) FROM analysis_award_cy"},
+    {"key": "rate_pre2000", "label": "2000년 이전", "format": "pct", "sql": "SELECT AVG(leader_won) FROM analysis_award_cy WHERE yearID < 2000"},
+    {"key": "rate_2010", "label": "2010년 이후", "format": "pct", "sql": "SELECT AVG(leader_won) FROM analysis_award_cy WHERE yearID >= 2010"}
+  ],
+  "checks": [
+    {"reference": true, "description": "사이영 수상자 — 1956 ML 돈 뉴컴 · 2010 AL 펠릭스 에르난데스 · 1999 AL 페드로 · 2011 NL 커쇼",
+     "sql": "SELECT * FROM (VALUES (1956, 'ML', 'newcodo01'), (2010, 'AL', 'hernafe02'), (1999, 'AL', 'martipe02'), (2011, 'NL', 'kershcl01')) AS r(yearID, lgID, winner) WHERE NOT EXISTS (SELECT 1 FROM analysis_award_cy a WHERE a.yearID = r.yearID AND a.lgID = r.lgID AND a.winner = r.winner)"},
+    {"reference": true, "description": "1999 AL 페드로는 수상과 WAR 1위가 일치 (bbref·FanGraphs 모두 1위)",
+     "sql": "SELECT yearID, lgID, leader FROM analysis_award_cy WHERE yearID = 1999 AND lgID = 'AL' AND (leader <> 'martipe02' OR leader_won <> 1)"},
+    {"description": "수상자는 모두 투수 WAR이 있다",
+     "sql": "SELECT yearID, lgID, winner FROM analysis_award_cy WHERE winner_war IS NULL"}
+  ]
+}

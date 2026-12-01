@@ -1,50 +1,174 @@
 {
   "id": "team_wins",
+  "order": 10,
   "title": "팀 승수: 득실점과 WAR로 맞혀 보기",
   "summary": "피타고라스 기대 승수보다 많이·적게 이긴 팀, 그리고 선수 WAR 합으로 팀 승수를 얼마나 맞히는지",
-  "description": "피타고라스 기대 승수는 득점과 실점만으로 기대 승률을 계산한다(Pythagenpat: 지수 = ((득점+실점)/경기)^0.287). 실제 승수와의 차이는 접전 승부·불펜 운용·운이 섞인 값이다. WAR 기대 승수는 대체 수준 팀(경기당 약 0.294승)에 팀 선수들의 WAR(야수 + 투수, 투수는 FIP 판과 RA9 판의 평균)을 더한 값으로, 선수 평가 틀(WAR)이 팀 성적과 맞물리는지 보는 검증이기도 하다. 1901년 이후 AL·NL(과 1914–15 FL)만 요약 수치에 넣는다. 투수 타격은 WAR에 없어 그만큼 어긋날 수 있다.",
+  "description": "피타고라스 기대 승수는 득점과 실점만으로 기대 승률을 계산한다(Pythagenpat: 지수 = ((득점+실점)/경기)^0.287). 실제 승수와의 차이는 접전 승부·불펜 운용·운이 섞인 값이다. WAR 기대 승수는 대체 수준 팀(경기당 약 0.294승)에 팀 선수들의 WAR(야수 + 투수 + 투수의 타격)을 더한 값으로, 선수 평가 틀(WAR)이 팀 성적과 맞물리는지 보는 검증이기도 하다. 1901년 이후 AL·NL(과 1914–15 FL)만 요약 수치에 넣는다.",
   "grain": "team_season",
   "sql": "team_wins.sql",
   "columns": [
-    {"key": "W", "label": "승", "format": "int"},
-    {"key": "L", "label": "패", "format": "int"},
-    {"key": "run_diff", "label": "득실차", "format": "int", "description": "득점 − 실점"},
-    {"key": "pyth_w", "label": "피타고라스 승", "format": "dec1", "description": "득실점으로 계산한 기대 승수 (Pythagenpat)"},
-    {"key": "pyth_luck", "label": "피타고라스 차", "format": "signed1", "description": "실제 승 − 피타고라스 기대 승"},
-    {"key": "war_bat", "label": "야수 WAR", "format": "dec1"},
-    {"key": "war_pit", "label": "투수 WAR", "format": "dec1"},
-    {"key": "war_w", "label": "WAR 기대 승", "format": "dec1", "description": "대체 수준 승수(≈0.294×경기) + 팀 WAR 합"},
-    {"key": "war_luck", "label": "WAR 차", "format": "signed1", "description": "실제 승 − WAR 기대 승"}
+    {
+      "key": "W",
+      "label": "승",
+      "format": "int"
+    },
+    {
+      "key": "L",
+      "label": "패",
+      "format": "int"
+    },
+    {
+      "key": "run_diff",
+      "label": "득실차",
+      "format": "int",
+      "description": "득점 − 실점"
+    },
+    {
+      "key": "pyth_w",
+      "label": "피타고라스 승",
+      "format": "dec1",
+      "description": "득실점으로 계산한 기대 승수 (Pythagenpat)"
+    },
+    {
+      "key": "pyth_luck",
+      "label": "피타고라스 차",
+      "format": "signed1",
+      "description": "실제 승 − 피타고라스 기대 승"
+    },
+    {
+      "key": "war_bat",
+      "label": "야수 WAR",
+      "format": "dec1"
+    },
+    {
+      "key": "war_pit",
+      "label": "투수 WAR",
+      "format": "dec1"
+    },
+    {
+      "key": "war_w",
+      "label": "WAR 기대 승",
+      "format": "dec1",
+      "description": "대체 수준 승수(≈0.294×경기) + 팀 WAR 합"
+    },
+    {
+      "key": "war_luck",
+      "label": "WAR 차",
+      "format": "signed1",
+      "description": "실제 승 − WAR 기대 승"
+    }
   ],
   "views": [
-    {"id": "lucky", "label": "득실점보다 많이 이긴 팀", "where": "yearID >= 1901 AND env = 'MLB'", "order_by": "pyth_luck DESC", "limit": 50,
-     "description": "득실차에 비해 승수가 가장 많았던 팀. 접전에 강했거나 운이 좋았다"},
-    {"id": "unlucky", "label": "득실점보다 적게 이긴 팀", "where": "yearID >= 1901 AND env = 'MLB'", "order_by": "pyth_luck ASC", "limit": 50},
-    {"id": "war_miss", "label": "WAR과 가장 어긋난 팀", "where": "yearID >= 1901 AND env = 'MLB'", "order_by": "ABS(war_luck) DESC", "limit": 50,
-     "description": "선수 WAR 합으로 설명이 안 되는 팀 — WAR 틀을 점검할 때 먼저 보는 목록"},
-    {"id": "latest", "label": "최근 시즌", "where": "yearID = (SELECT MAX(yearID) FROM teams)", "order_by": "W DESC", "limit": 40}
+    {
+      "id": "lucky",
+      "label": "득실점보다 많이 이긴 팀",
+      "where": "yearID >= 1901 AND env = 'MLB'",
+      "order_by": "pyth_luck DESC",
+      "limit": 50,
+      "description": "득실차에 비해 승수가 가장 많았던 팀. 접전에 강했거나 운이 좋았다"
+    },
+    {
+      "id": "unlucky",
+      "label": "득실점보다 적게 이긴 팀",
+      "where": "yearID >= 1901 AND env = 'MLB'",
+      "order_by": "pyth_luck ASC",
+      "limit": 50
+    },
+    {
+      "id": "war_miss",
+      "label": "WAR과 가장 어긋난 팀",
+      "where": "yearID >= 1901 AND env = 'MLB'",
+      "order_by": "ABS(war_luck) DESC",
+      "limit": 50,
+      "description": "선수 WAR 합으로 설명이 안 되는 팀 — WAR 틀을 점검할 때 먼저 보는 목록"
+    },
+    {
+      "id": "latest",
+      "label": "최근 시즌",
+      "where": "yearID = (SELECT MAX(yearID) FROM teams)",
+      "order_by": "W DESC",
+      "limit": 40
+    }
   ],
   "stats": [
-    {"key": "n", "label": "팀-시즌", "format": "int", "sql": "SELECT COUNT(*) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"},
-    {"key": "pyth_corr", "label": "피타고라스 상관", "format": "avg", "sql": "SELECT CORR(pyth_w, W) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"},
-    {"key": "pyth_mae", "label": "피타고라스 평균 오차(승)", "format": "dec1", "sql": "SELECT AVG(ABS(pyth_luck)) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"},
-    {"key": "war_corr", "label": "WAR 상관", "format": "avg", "sql": "SELECT CORR(war_w, W) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"},
-    {"key": "war_mae", "label": "WAR 평균 오차(승)", "format": "dec1", "sql": "SELECT AVG(ABS(war_luck)) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"},
-    {"key": "best_exp", "label": "최적 고정 지수", "format": "rate2", "description": "1901년 이후 팀 승률을 가장 잘 맞히는 고정 지수(0.01 간격 탐색). 알려진 값은 약 1.83",
-     "sql": "WITH g AS (SELECT range / 100.0 AS x FROM range(150, 231)), e AS (SELECT g.x, SUM(POWER(t.W - (t.W + t.L) * POWER(t.R, g.x) / (POWER(t.R, g.x) + POWER(t.RA, g.x)), 2)) AS sse FROM analysis_team_wins t, g WHERE t.yearID >= 1901 AND t.env = 'MLB' GROUP BY g.x) SELECT x FROM e ORDER BY sse LIMIT 1"}
+    {
+      "key": "n",
+      "label": "팀-시즌",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"
+    },
+    {
+      "key": "pyth_corr",
+      "label": "피타고라스 상관",
+      "format": "avg",
+      "sql": "SELECT CORR(pyth_w, W) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"
+    },
+    {
+      "key": "pyth_mae",
+      "label": "피타고라스 평균 오차(승)",
+      "format": "dec1",
+      "sql": "SELECT AVG(ABS(pyth_luck)) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"
+    },
+    {
+      "key": "war_corr",
+      "label": "WAR 상관",
+      "format": "avg",
+      "sql": "SELECT CORR(war_w, W) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"
+    },
+    {
+      "key": "war_mae",
+      "label": "WAR 평균 오차(승)",
+      "format": "dec1",
+      "sql": "SELECT AVG(ABS(war_luck)) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"
+    },
+    {
+      "key": "war_pyth_corr",
+      "label": "WAR ↔ 피타고라스 상관",
+      "format": "avg",
+      "description": "운(접전 승부)을 뺀 비교 — WAR은 득실점 기반이라 피타고라스 기대 승수가 공정한 목표다",
+      "sql": "SELECT CORR(war_w, pyth_w) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"
+    },
+    {
+      "key": "war_pyth_mae",
+      "label": "WAR ↔ 피타고라스 오차(승)",
+      "format": "dec1",
+      "sql": "SELECT AVG(ABS(war_w - pyth_w)) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'"
+    },
+    {
+      "key": "best_exp",
+      "label": "최적 고정 지수",
+      "format": "rate2",
+      "description": "1901년 이후 팀 승률을 가장 잘 맞히는 고정 지수(0.01 간격 탐색). 알려진 값은 약 1.83",
+      "sql": "WITH g AS (SELECT range / 100.0 AS x FROM range(150, 231)), e AS (SELECT g.x, SUM(POWER(t.W - (t.W + t.L) * POWER(t.R, g.x) / (POWER(t.R, g.x) + POWER(t.RA, g.x)), 2)) AS sse FROM analysis_team_wins t, g WHERE t.yearID >= 1901 AND t.env = 'MLB' GROUP BY g.x) SELECT x FROM e ORDER BY sse LIMIT 1"
+    }
   ],
   "checks": [
-    {"reference": true, "description": "팀 승패 적재 — 2001 SEA 116승, 1962 NYN 40승 120패",
-     "sql": "SELECT * FROM (VALUES ('SEA', 2001, 116, 46), ('NYN', 1962, 40, 120)) AS r(teamID, yearID, w, l) WHERE NOT EXISTS (SELECT 1 FROM analysis_team_wins a WHERE a.teamID = r.teamID AND a.yearID = r.yearID AND a.W = r.w AND a.L = r.l)"},
-    {"reference": true, "description": "2016 TEX: 95승인데 득실차 +8 — bbref 피타고라스 82승 80패 (±2)",
-     "sql": "SELECT yearID, teamID, W, pyth_w FROM analysis_team_wins WHERE yearID = 2016 AND teamID = 'TEX' AND (W <> 95 OR ABS(pyth_w - 82) > 2)"},
-    {"reference": true, "description": "최적 고정 지수가 알려진 값(약 1.83) 근처 — 1.75~1.95",
-     "sql": "WITH g AS (SELECT range / 100.0 AS x FROM range(150, 231)), e AS (SELECT g.x, SUM(POWER(t.W - (t.W + t.L) * POWER(t.R, g.x) / (POWER(t.R, g.x) + POWER(t.RA, g.x)), 2)) AS sse FROM analysis_team_wins t, g WHERE t.yearID >= 1901 AND t.env = 'MLB' GROUP BY g.x), b AS (SELECT x FROM e ORDER BY sse LIMIT 1) SELECT x FROM b WHERE x NOT BETWEEN 1.75 AND 1.95"},
-    {"description": "피타고라스 상관 0.93 이상 · 평균 오차 4승 이하 (1901년 이후 MLB)",
-     "sql": "SELECT CORR(pyth_w, W), AVG(ABS(pyth_luck)) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB' HAVING CORR(pyth_w, W) < 0.93 OR AVG(ABS(pyth_luck)) > 4"},
-    {"description": "WAR 기대 승수 상관 0.88 이상 (1901년 이후 MLB) — 떨어지면 WAR 틀이 어긋난 것",
-     "sql": "SELECT CORR(war_w, W) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB' HAVING CORR(war_w, W) < 0.88"},
-    {"description": "1901년 이후 MLB 팀은 모두 WAR이 붙는다 (조인 누락 방지)",
-     "sql": "SELECT yearID, teamID FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB' AND (war_bat IS NULL OR war_pit IS NULL)"}
+    {
+      "reference": true,
+      "description": "팀 승패 적재 — 2001 SEA 116승, 1962 NYN 40승 120패",
+      "sql": "SELECT * FROM (VALUES ('SEA', 2001, 116, 46), ('NYN', 1962, 40, 120)) AS r(teamID, yearID, w, l) WHERE NOT EXISTS (SELECT 1 FROM analysis_team_wins a WHERE a.teamID = r.teamID AND a.yearID = r.yearID AND a.W = r.w AND a.L = r.l)"
+    },
+    {
+      "reference": true,
+      "description": "2016 TEX: 95승인데 득실차 +8 — bbref 피타고라스 82승 80패 (±2)",
+      "sql": "SELECT yearID, teamID, W, pyth_w FROM analysis_team_wins WHERE yearID = 2016 AND teamID = 'TEX' AND (W <> 95 OR ABS(pyth_w - 82) > 2)"
+    },
+    {
+      "reference": true,
+      "description": "최적 고정 지수가 알려진 값(약 1.83) 근처 — 1.75~1.95",
+      "sql": "WITH g AS (SELECT range / 100.0 AS x FROM range(150, 231)), e AS (SELECT g.x, SUM(POWER(t.W - (t.W + t.L) * POWER(t.R, g.x) / (POWER(t.R, g.x) + POWER(t.RA, g.x)), 2)) AS sse FROM analysis_team_wins t, g WHERE t.yearID >= 1901 AND t.env = 'MLB' GROUP BY g.x), b AS (SELECT x FROM e ORDER BY sse LIMIT 1) SELECT x FROM b WHERE x NOT BETWEEN 1.75 AND 1.95"
+    },
+    {
+      "description": "피타고라스 상관 0.93 이상 · 평균 오차 4승 이하 (1901년 이후 MLB)",
+      "sql": "SELECT CORR(pyth_w, W), AVG(ABS(pyth_luck)) FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB' HAVING CORR(pyth_w, W) < 0.93 OR AVG(ABS(pyth_luck)) > 4"
+    },
+    {
+      "description": "WAR 기대 승수 ↔ 피타고라스 기대 승수 상관 0.97 이상, 연대별 기울기 0.9~1.1 (1901년 이후 MLB) — 떨어지면 WAR 틀이 팀 득실점을 선수에게 다 나눠 주지 못하는 것 (투수 WAR을 FIP·RA9 평균으로 하던 때 .960, 기울기 1.12~1.26)",
+      "sql": "WITH a AS (SELECT CORR(war_w, pyth_w) AS c FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB'), s AS (SELECT yearID // 20 * 20 AS era, REGR_SLOPE(pyth_w - repl_w, war_bat + war_pit) AS slope FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB' GROUP BY ALL) SELECT 'corr', c FROM a WHERE c < 0.97 UNION ALL SELECT era::VARCHAR, slope FROM s WHERE slope NOT BETWEEN 0.9 AND 1.1"
+    },
+    {
+      "description": "1901년 이후 MLB 팀은 모두 WAR이 붙는다 (조인 누락 방지)",
+      "sql": "SELECT yearID, teamID FROM analysis_team_wins WHERE yearID >= 1901 AND env = 'MLB' AND (war_bat IS NULL OR war_pit IS NULL)"
+    }
   ]
 }

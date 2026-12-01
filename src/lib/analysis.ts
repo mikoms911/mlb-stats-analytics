@@ -40,6 +40,8 @@ export interface AnalysisStat {
 
 export interface AnalysisDef {
   id: string;
+  /** 목록 순서 (작을수록 앞) */
+  order: number;
   title: string;
   summary: string;
   description: string;
@@ -97,8 +99,10 @@ export function getViewRows(analysis: AnalysisDef, view: AnalysisView): Analysis
 export function formatAnalysisValue(raw: string | number | null, format: AnalysisFormat): string {
   if (raw === null || raw === "") return "—";
   if (format === "text" || format === "player") return String(raw);
-  const v = Number(raw);
-  if (Number.isNaN(v)) return String(raw);
+  const parsed = Number(raw);
+  if (Number.isNaN(parsed)) return String(raw);
+  // 반올림하면 0이 되는 작은 음수가 "-0.0"으로 보이지 않게
+  const v = Math.abs(parsed) < 0.05 && format !== "avg" && format !== "pct" && format !== "rate2" ? 0 : parsed;
   switch (format) {
     case "flag":
       return v === 1 ? "✓" : "";

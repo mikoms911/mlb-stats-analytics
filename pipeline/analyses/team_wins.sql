@@ -6,18 +6,18 @@
 --   WAR 기대 승수
 --     대체 수준 팀 승수 + 팀 선수 WAR 합
 --     대체 수준 = 경기 수 × (0.5 − 500/2430) ≈ 0.294 × G   (05단계 승리 풀: 2,430경기당 1,000승 → 팀당 경기당 0.206승)
---     선수 WAR: 야수(war_batting_stint.war) + 투수((FIP 판 + RA9 판)/2, FIP 판이 없으면 RA9 판)
+--     선수 WAR: 타격(war_batting_stint.war — 투수의 타격 행 포함) + 투수(대표 WAR = war_pitching의 war, 기본은 RA9 판(수비 보정))
 --               팀별 stint 행 단위로 그 팀에 붙인다 — 기록표의 시즌 WAR과 같은 값(통산 수비 보정은 넣지 않는다)
 --   운 = 실제 승수 − 기대 승수
 --
--- 투수의 타격은 WAR에 없다(야수 WAR 틀이 투수 타석을 뺀다) → 투수 타격이 특히 좋거나 나쁜 팀은 WAR 기대가 어긋날 수 있다.
+-- 투수의 타격은 war_batting_stint의 bat_role = 'P' 행(투수 타격 평균 대비)으로 야수 WAR 합에 들어 있다.
 CREATE OR REPLACE TABLE analysis_team_wins AS
 WITH bat AS (
     SELECT b.yearID, b.teamID, SUM(w.war) AS war_bat
     FROM war_batting_stint w JOIN batting b USING (playerID, yearID, stint)
     GROUP BY ALL
 ), pit AS (
-    SELECT p.yearID, p.teamID, SUM(COALESCE((w.war_f + w.war_r) / 2, w.war_r)) AS war_pit
+    SELECT p.yearID, p.teamID, SUM(COALESCE(w.war, w.war_r)) AS war_pit
     FROM war_pitching_stint w JOIN pitching p USING (playerID, yearID, stint)
     GROUP BY ALL
 ), t AS (

@@ -9,6 +9,7 @@ SQL 계약
   - `analysis_<id>` 테이블을 만든다. 행 단위(grain)에 맞는 키 컬럼 + 정의의 columns[].key 컬럼.
   - 코어 단계(sql/01~06)·사용자 지표 테이블(<지표id>_stint, <지표id>_plus)을 쓸 수 있다.
   - 정의의 params는 SQL·views·stats·checks 안의 {이름} 자리에 치환된다.
+    {reference_dir}는 항상 pipeline/reference 경로로 치환된다(공개 사이트 기준값 파일).
 
 행 단위(grain) — 키 컬럼과 앱이 키를 그리는 방식이 정해진다
   player_season   playerID, yearID          선수 링크 + 연도
@@ -38,6 +39,8 @@ from pathlib import Path
 import duckdb
 
 ANALYSES_DIR = Path(__file__).resolve().parent / "analyses"
+# 공개 사이트 기준값 파일 (pipeline/reference/*.csv). SQL에서 '{reference_dir}/파일.csv'로 읽는다
+REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
 
 # 행 단위별 키 컬럼 (앱 src/lib/analysis.ts 의 GRAIN_KEYS 와 같아야 한다)
 GRAINS: dict[str, list[str]] = {
@@ -110,6 +113,7 @@ class AnalysisDef:
     checks: list[Check] = field(default_factory=list)
     params: dict[str, object] = field(default_factory=dict)
     requires: list[str] = field(default_factory=list)
+    order: int = 100            # 앱 목록 순서 (작을수록 앞)
 
     @property
     def table(self) -> str:
@@ -138,8 +142,9 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
             views=[View(**v) for v in raw["views"]],
             stats=[Stat(**s) for s in raw.get("stats", [])],
             checks=[Check(**c) for c in raw.get("checks", [])],
-            params=raw.get("params", {}),
+            params={**raw.get("params", {}), "reference_dir": REFERENCE_DIR.as_posix()},
             requires=list(raw.get("requires", [])),
+            order=int(raw.get("order", 100)),
         )
         problems = []
         if not re.fullmatch(r"[a-z][a-z0-9_]*", d.id):
@@ -179,7 +184,7 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
         if problems:
             raise ValueError(f"analyses/{path.name}: " + "; ".join(problems))
         defs.append(d)
-    return defs
+    return sorted(defs, key=lambda d: (d.order, d.id))
 
 
 def build(con: duckdb.DuckDBPyConnection, d: AnalysisDef) -> None:
@@ -275,7 +280,7 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[AnalysisDef], out_dir: Pat
             views.append({"id": v.id, "label": v.label, "description": v.description, "file": name})
         stats = compute_stats(con, d)
         manifest.append({
-            "id": d.id, "title": d.title, "summary": d.summary, "description": d.description,
+            "id": d.id, "order": d.order, "title": d.title, "summary": d.summary, "description": d.description,
             "grain": d.grain, "keys": d.keys,
             "columns": [{"key": c.key, "label": c.label, "format": c.format, "description": c.description}
                         for c in d.columns],

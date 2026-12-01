@@ -1,6 +1,6 @@
 -- 분석: 명예의 전당 — JAWS(통산 WAR과 최고 7시즌 WAR의 평균)로 본 입성 자격
 --
---   시즌 WAR  = 야수 WAR(팀별 행 합) + 투수 WAR((FIP 판 + RA9 판)/2, FIP 판 없으면 RA9 판)
+--   시즌 WAR  = 야수 WAR(팀별 행 합) + 투수 WAR(war_pitching의 대표 WAR)
 --   통산 WAR  = 시즌 WAR 합 + 야수 수비 통산 보정(war_fld_career_adj — 기록표 통산 WAR과 같은 값)
 --   WAR7     = 시즌 WAR 상위 7시즌 합 (연속일 필요 없음, bbref JAWS와 같은 정의)
 --   JAWS     = (통산 WAR + WAR7) / 2
@@ -15,7 +15,7 @@ bat_season AS (
     SELECT playerID, yearID, SUM(war) AS war, SUM(war_fld_career_adj) AS adj
     FROM war_batting_stint GROUP BY ALL
 ), pit_season AS (
-    SELECT playerID, yearID, SUM(COALESCE((war_f + war_r) / 2, war_r)) AS war
+    SELECT playerID, yearID, SUM(COALESCE(war, war_r)) AS war
     FROM war_pitching_stint GROUP BY ALL
 ), season AS (
     SELECT playerID, yearID,

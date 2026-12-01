@@ -2,25 +2,36 @@
   "id": "war_pitching",
   "group": "pitching",
   "title": "투수 WAR",
-  "description": "대체 선수 대비 승리 기여. FIP 판(FanGraphs식: 삼진·볼넷·피홈런만 투수 책임)과 RA9 판(Baseball-Reference식: 실점 전부)을 따로 계산해 산술 평균한 값을 WAR로 쓴다. 통합 대체 수준(2,430경기당 1,000승, 투수 43%)에 맞춘다. 구원 투수의 레버리지 보정이 없어 마무리 투수는 공식 값보다 낮게 나오고, RA9 판에는 bbref의 팀 수비 보정이 없다.",
+  "description": "대체 선수 대비 승리 기여. RA9 판(Baseball-Reference식: 실점에서 뒤에 선 야수들의 수비 득점 몫을 되돌린 값)을 대표 WAR로 쓰고, FIP 판(FanGraphs식: 삼진·볼넷·피홈런만 투수 책임)을 따로 보여 준다. 예전에는 둘의 평균이었는데, 팀 승수 검증에서 평균은 팀 실점의 인플레이 타구 몫 절반을 아무에게도 배분하지 못해 RA9 판(수비 보정)으로 바꿨다. 통합 대체 수준(2,430경기당 1,000승, 투수 43%)에 맞춘다. 구원 투수의 레버리지는 세이브로 근사한다. 투수 자신의 타격은 타격 기록표 WAR에 있다.",
   "sql": "war_pitching.sql",
   "column_group": "advanced",
-  "params": { "min_fip_coverage": 0.8, "closer_li": 1.8, "full_closer_save_rate": 0.6 },
+  "params": {
+    "min_fip_coverage": 0.8,
+    "closer_li": 1.8,
+    "full_closer_save_rate": 0.6,
+    "fip_weight": 0
+  },
   "outputs": [
     {
-      "key": "warPit", "label": "WAR", "format": "dec1",
-      "expr": "CASE WHEN COUNT(war_f) = COUNT(*) THEN (SUM(war_f) + SUM(war_r)) / 2 END",
-      "description": "투수 WAR = (FIP 판 + RA9 판) / 2"
+      "key": "warPit",
+      "label": "WAR",
+      "format": "dec1",
+      "expr": "CASE WHEN COUNT(war) = COUNT(*) THEN SUM(war) END",
+      "description": "투수 WAR (대표값) = RA9 판(수비 보정). 기록표의 WAR(FIP)·WAR(RA9)는 두 관점을 각각 보여 준다"
     },
     {
-      "key": "warPitF", "label": "WAR(FIP)", "format": "dec1",
+      "key": "warPitF",
+      "label": "WAR(FIP)",
+      "format": "dec1",
       "expr": "CASE WHEN COUNT(war_f) = COUNT(*) THEN SUM(war_f) END",
       "description": "FIP 기반 WAR (fWAR식). 피홈런 미기록 시즌(1925 일부)이 섞이면 비움"
     },
     {
-      "key": "warPitR", "label": "WAR(RA9)", "format": "dec1",
+      "key": "warPitR",
+      "label": "WAR(RA9)",
+      "format": "dec1",
       "expr": "SUM(war_r)",
-      "description": "실점 기반 WAR (bWAR식, 팀 수비 보정 없음)"
+      "description": "실점 기반 WAR (bWAR식). 뒤에 선 야수들의 수비 득점 몫을 실점에 되돌려 계산"
     }
   ],
   "checks": [
@@ -35,6 +46,10 @@
     {
       "description": "대체 수준 배율 k가 상식 범위(0.3~3)여야 한다 — 벗어나면 대체 수준 가정이 그 시대에 맞지 않는 것",
       "sql": "SELECT DISTINCT yearID, lgID, k_r, k_f FROM war_pitching_stint WHERE k_r NOT BETWEEN 0.3 AND 3 OR k_f NOT BETWEEN 0.3 AND 3"
+    },
+    {
+      "description": "팀 수비 득점이 투수들에게 남김없이 나뉜다 — 팀별 def_r 합 = 팀 야수 fld_r 합 (±0.01점)",
+      "sql": "WITH a AS (SELECT p.yearID, p.teamID, SUM(w.def_r) AS d FROM war_pitching_stint w JOIN pitching p USING (playerID, yearID, stint) GROUP BY ALL), b AS (SELECT bb.yearID, bb.teamID, SUM(w.fld_r) AS f FROM war_batting_stint w JOIN batting bb USING (playerID, yearID, stint) GROUP BY ALL) SELECT a.yearID, a.teamID, a.d, b.f FROM a JOIN b USING (yearID, teamID) JOIN (SELECT yearID, teamID FROM pitching GROUP BY ALL HAVING SUM(GREATEST(IPouts - SO + H - COALESCE(HR, 0), 0)) > 0) t USING (yearID, teamID) WHERE ABS(a.d - b.f) > 0.01"
     }
   ]
 }

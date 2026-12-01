@@ -187,7 +187,9 @@ primary_of AS (
     JOIN lgg gg ON gg.yearID = ap.yearID AND gg.lgID = tl.lgID
     GROUP BY ALL
 ), of_d AS (
-    SELECT o.playerID, o.yearID, o.teamID, o.lgID, 'OF' AS component, o.po - COALESCE(e.expected, 0) AS d
+    -- 기대 자살을 못 구한 행(포지션 몫·출전 비율이 없음)은 d를 NULL로 둔다 → 아래 WHERE d IS NOT NULL에서 빠진다.
+    -- 예전엔 COALESCE(expected, 0)이라 자살 전부가 수비 플러스로 들어갔다(1905–07 니그로리그 36행, 최대 +41플레이)
+    SELECT o.playerID, o.yearID, o.teamID, o.lgID, 'OF' AS component, o.po - e.expected AS d
     FROM of_po o LEFT JOIN of_exp e USING (playerID, yearID, teamID)
 ),
 -- ---------------------------------------------------------------- 포수 (도루저지·포일)

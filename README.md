@@ -87,6 +87,7 @@
 
 ```bash
 python -m venv pipeline/.venv
+# (Linux·macOS에서는 .venv/Scripts/python 대신 .venv/bin/python)
 pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt
 pipeline/.venv/Scripts/python -I pipeline/run.py      # data/derived 생성 (검증 실패 시 출력 안 함)
 

@@ -30,7 +30,8 @@ baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱�
 npm run dev     # 개발 서버
 npm run build   # 프로덕션 빌드  ← 변경 후 반드시 실행
 npm start       # 프로덕션 서버 (성능 측정은 여기서)
-npx tsc --noEmit  # 타입 체크
+npx next typegen && npx tsc --noEmit  # 타입 체크 (typegen 먼저: LayoutProps 등 라우트 타입은 생성물이라
+                                         # 새로 받은 저장소에서 tsc만 돌리면 'Cannot find name' 에러가 난다)
 ```
 
 린트·테스트 스크립트는 없다. 검증은 `tsc --noEmit` + `next build` + 실제 HTTP 요청으로 한다.
@@ -88,6 +89,7 @@ data/lahman/*.csv
 상세(계산식 근거, 시대 보정 정리, 사용자 지표 추가법, 데이터 함정)는 **`pipeline/README.md`**를 볼 것.
 
 ```bash
+# (Linux·macOS는 .venv/bin/python)
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py  # Savant 리더보드·Chadwick ID → data/raw (네트워크, 가끔만)
 pipeline/.venv/Scripts/python -I pipeline/run.py          # data/lahman(+raw) → data/derived (검증 실패 시 출력 안 함)
 pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 후 화면 스모크 검증
@@ -192,7 +194,7 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 
 # 4) pipeline/.venv/Scripts/python -I pipeline/run.py   ← 파생 지표 재생성 + bbref 대조
 #    (01_staging.sql이 쓰는 컬럼이 사라졌으면 여기서 실패한다)
-#    npx tsc --noEmit && npx next build
+#    npx next typegen && npx tsc --noEmit && npx next build
 # 5) 과거 기록이 그대로인지 확인 (루스 714홈런, 로즈 4256안타 등)
 # 6) src/app/page.tsx·lib/lahman.ts의 연도 표기 갱신
 ```
@@ -226,7 +228,7 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 
 변경 후에는 아래를 돌린다. 과거 QA에서 실제로 잡힌 항목들이다.
 
-1. `npx tsc --noEmit` → `npx next build`
+1. `npx next typegen` → `npx tsc --noEmit` → `npx next build`
 2. `npm start` 후 주요 경로: 홈·`/teams`·`/glossary`·`/leaders`(전체/AL/NL/옛 시즌)·
    선수 상세(타격+투구+수비 모두 있는 `ruthba01`, 트레이드 시즌 `henderi01`,
    3팀 시즌 `piazzmi01`, 리그 이동 `machama01`, 투수 `riverma01`, 니그로리그 `gibsojo99`)

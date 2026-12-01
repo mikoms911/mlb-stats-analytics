@@ -175,13 +175,18 @@ def check_weights(con: duckdb.DuckDBPyConnection) -> bool:
     rows = con.execute(
         f"SELECT lgID, {', '.join(WEIGHTS_REF_2023)} FROM league_context "
         "WHERE yearID = 2023 ORDER BY lgID").fetchall()
+    # 비교할 행이 없으면 통과가 아니라 실패 — 데이터셋 교체로 2023 행이 사라지면 대조 없이 지나가게 된다
+    if len(rows) < 2 or any(v is None for _, *values in rows for v in values):
+        return _fail(f"2023 AL·NL 리그 가중치를 찾지 못함 (행 {len(rows)}개) — 대조 불가")
     for lg, *values in rows:
         diffs = []
+        lg_ok = True
         for (name, ref), v in zip(WEIGHTS_REF_2023.items(), values):
             diffs.append(f"{name} {v:.3f}({v - ref:+.3f})")
             if abs(v - ref) > WEIGHTS_TOLERANCE:
-                ok = _fail(f"2023 {lg} {name}: {v:.3f} (FanGraphs {ref:.3f})")
-        print(f"  {'✓' if ok else '!'} 2023 {lg} 가중치 vs FanGraphs: " + " · ".join(diffs))
+                lg_ok = _fail(f"2023 {lg} {name}: {v:.3f} (FanGraphs {ref:.3f})")
+        ok &= lg_ok
+        print(f"  {'✓' if lg_ok else '!'} 2023 {lg} 가중치 vs FanGraphs: " + " · ".join(diffs))
     return ok
 
 
@@ -215,8 +220,11 @@ def check_metric(con: duckdb.DuckDBPyConnection, m: Metric) -> bool:
         if abs(err) > m.max_abs + 1e-9:
             ok = _fail(f"{m.column} {label}: {m.fmt.format(value)} (기준 {m.fmt.format(expected)})")
 
-    mae = statistics.mean(map(abs, errors)) if errors else float("inf")
-    bias = statistics.mean(errors) if errors else 0.0
+    if not errors:
+        # 기준값을 하나도 찾지 못함 — 아래 max()가 빈 목록에서 예외로 죽지 않도록 여기서 끝낸다
+        return _fail(f"{m.column} 대조 0건 — 기준 선수 값을 하나도 찾지 못함")
+    mae = statistics.mean(map(abs, errors))
+    bias = statistics.mean(errors)
     if mae > m.max_mae:
         ok = _fail(f"{m.column} 평균 절대오차 {mae:.3g} > {m.max_mae}")
     print(f"  {'✓' if ok else '!'} {m.column} 대조 {len(errors)}건: "

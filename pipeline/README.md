@@ -24,6 +24,7 @@
 ```bash
 # 최초 1회
 python -m venv pipeline/.venv
+# (Linux·macOS에서는 .venv/Scripts/python 대신 .venv/bin/python)
 pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt
 
 # 외부 데이터 수집 (처음 한 번 약 4분, 이후 시즌 갱신 때만). 없어도 파이프라인은 돈다(Savant 지표만 빠짐)
@@ -35,7 +36,7 @@ pipeline/.venv/Scripts/python -I pipeline/run.py
 pipeline/.venv/Scripts/python -I pipeline/run.py --no-export   # 검증만
 
 # 앱까지 확인
-npx tsc --noEmit && npx next build
+npx next typegen && npx tsc --noEmit && npx next build
 npx next start -p 3457                                   # 다른 터미널
 pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py # 화면 스모크 검증 (읽기 전용)
 ```

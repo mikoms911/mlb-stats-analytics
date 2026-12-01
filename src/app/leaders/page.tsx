@@ -108,7 +108,7 @@ export default async function LeadersPage({
   const note = QUALIFICATION_NOTE[group][view];
 
   return (
-    <main className="max-w-6xl mx-auto px-4 py-8">
+    <main className="w-full max-w-6xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-gray-900 mb-1">리더보드</h1>
       <p className="text-gray-600 mb-6">
         {view === "season"

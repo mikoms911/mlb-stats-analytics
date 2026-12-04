@@ -5,6 +5,9 @@
     pipeline/.venv/Scripts/python -I pipeline/run_local.py --refresh-savant   # 최신 시즌 Savant 다시 받기
     (Linux·macOS는 .venv/bin/python)
 
+가상환경을 activate 할 필요는 없다 — 가상환경의 python 실행 파일을 직접 부르면 그 환경으로 돈다(하위 단계도
+같은 python으로 실행). 저장소 위치는 이 파일 위치로 찾으므로 어느 폴더에서 절대경로로 불러도 된다.
+
 순서
   1. Lahman CSV 확인 — 빠진 파일은 SABR 배포처에서 받는다(fetch_lahman.py)
   2. Savant·Chadwick — data/raw 가 없을 때만 받는다(fetch_external.py)
@@ -147,7 +150,7 @@ def main() -> int:
     done(t)
 
     if args.no_start:
-        print("\n빌드까지 끝났습니다 (--no-start). 띄우려면: npm start")
+        print(f"\n빌드까지 끝났습니다 (--no-start). 띄우려면 {APP_DIR} 에서: npm start")
         return 0
 
     step(6, "서버 실행")

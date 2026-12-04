@@ -86,24 +86,25 @@
 
 ## 실행
 
-데이터는 저장소에 포함하지 않습니다.
-
-1. [SABR Lahman Baseball Database](https://sabr.org/lahman-database/)에서 2025년판 CSV를 받아 `data/lahman/`에 둡니다
-   (People · Batting · Pitching · Fielding · Teams · TeamsFranchises · Appearances · FieldingOFsplit ·
-   HallOfFame · AwardsSharePlayers · BattingPost · PitchingPost)
-2. 파이프라인과 앱:
+데이터는 저장소에 포함하지 않습니다. 로컬 열람 전용이며 공개 배포는 하지 않습니다(아래 데이터 출처의 이용 조건).
+필요한 것: Python 3.11+, Node.js LTS.
 
 ```bash
+# 최초 1회
 python -m venv pipeline/.venv
 # (Linux·macOS에서는 .venv/Scripts/python 대신 .venv/bin/python)
 pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt
-pipeline/.venv/Scripts/python -I pipeline/run.py      # data/derived 생성 (검증 실패 시 출력 안 함)
 
-npm install
-npm run build && npm start                             # http://localhost:3000
+# 한 번에 띄우기: 데이터 확인·수집 → 파이프라인 → npm install → 빌드 → 서버 (http://localhost:3000)
+pipeline/.venv/Scripts/python -I pipeline/run_local.py
 ```
 
-- Statcast 지표는 Baseball Savant 데이터를 따로 받아야 합니다(`pipeline/fetch_external.py`). MLB 소유 데이터라 저장소에 넣지 않으며, 없어도 나머지는 동작합니다.
+`run_local.py`가 하는 일과 옵션:
+- 빠진 Lahman CSV(12개)는 [SABR 배포처](https://sabr.org/lahman-database/)에서 받습니다(`pipeline/fetch_lahman.py`). 이미 있는 파일은 건드리지 않습니다
+- Baseball Savant·Chadwick 데이터는 `data/raw`가 없을 때만 받습니다(처음 약 4분). 최신 시즌을 다시 받으려면 `--refresh-savant`, 건너뛰려면 `--no-savant`
+- 파이프라인 검증이 실패하면 거기서 멈춥니다. 매번 다시 빌드하므로 파이프라인 결과가 화면에 그대로 반영됩니다
+- 포트가 이미 쓰이고 있으면(예전 서버가 남아 있으면 옛 빌드가 응답합니다) 띄우지 않고 확인 방법을 알려 줍니다. 다른 포트는 `--port 3001`
+- 빌드까지만: `--no-start` · 파이프라인 생략: `--skip-pipeline`
 
 ## 스택
 
@@ -111,5 +112,8 @@ Python · DuckDB · SQL · Next.js 16 (App Router) · React 19 · TypeScript · 
 
 ## 데이터 출처
 
-- 기록: SABR Lahman Baseball Database (1871–2025) — 이용 조건은 원 배포처를 따릅니다
+- 기록: SABR Lahman Baseball Database (1871–2025) — CC BY-SA 3.0 (출처 표시·동일조건 변경허락)
+- 선수 ID 연결: Chadwick Baseball Bureau Register — ODC-By 1.0
+- Statcast: Baseball Savant (MLB Advanced Media) — MLB.com 이용약관상 개인적·비상업적 이용만 허용되고 자동 수집도 금지돼 있어,
+  이 저장소는 Savant 데이터와 그 파생 파일을 커밋하지 않고 로컬 열람에만 씁니다
 - 대조 기준: Baseball-Reference, FanGraphs 공개 수치

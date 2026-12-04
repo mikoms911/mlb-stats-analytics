@@ -27,6 +27,7 @@ baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱�
 ## 개발 명령어
 
 ```bash
+pipeline/.venv/Scripts/python -I pipeline/run_local.py  # 로컬에서 한 번에: 데이터 확인·수집 → 파이프라인 → 빌드 → 서버(:3000)
 npm run dev     # 개발 서버
 npm run build   # 프로덕션 빌드  ← 변경 후 반드시 실행
 npm start       # 프로덕션 서버 (성능 측정은 여기서)
@@ -91,6 +92,7 @@ data/lahman/*.csv
 
 ```bash
 # (Linux·macOS는 .venv/bin/python)
+pipeline/.venv/Scripts/python -I pipeline/fetch_lahman.py   # 빠진 Lahman CSV만 SABR 배포처에서 받기 (덮어쓰지 않음)
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py  # Savant 리더보드·Chadwick ID → data/raw (네트워크, 가끔만)
 pipeline/.venv/Scripts/python -I pipeline/run.py          # data/lahman(+raw) → data/derived (검증 실패 시 출력 안 함)
 pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 후 화면 스모크 검증
@@ -99,7 +101,9 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
 - 2TM·리그 통합·통산 행의 파생값은 **개별 행 값을 평균 내지 말고** 파이프라인 값(stint 0 / lgID TOT / career)을 쓴다
 - 리더보드 집계는 `get*DerivedForStints`로 같은 값을 찾는다 → 기록표 강조와 리더보드가 같은 값으로 판정된다
 - **외부 데이터**(Baseball Savant·Chadwick)는 수집(`fetch_external.py` → `data/raw`, git 제외)과 계산(`run.py`)이 분리돼 있다.
-  `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지
+  `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지.
+  MLB.com 이용약관은 개인적·비상업적 이용만 허용하고 자동 수집도 금지한다 → **사이트는 로컬 열람 전용, 공개 배포하지 않는다**(2026-12 결정).
+  공개하려면 Savant를 뺀 빌드가 필요하다(Lahman CC BY-SA 3.0·Chadwick ODC-By는 출처 표시하면 가능)
 - **사용자 지표**(현재: 시대 보정·압도도·Statcast·WAR, 타격·투구 각각)는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
   앱 코드를 고치지 말 것. 용어집은 정적 페이지라 지표 추가 후 **다시 빌드**해야 보인다
 - **분석**(`pipeline/analyses/<id>.json + .sql`)은 질문 하나에 결과 표 하나 → `/analysis/<id>`. 행 단위(grain: player_season·player_career·team_season·league_season)가

@@ -28,6 +28,13 @@ python -m venv pipeline/.venv
 # (Linux·macOS에서는 .venv/Scripts/python 대신 .venv/bin/python)
 pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt
 
+# 로컬에서 사이트까지 한 번에 (아래 단계를 순서대로 — 데이터 확인·수집, 파이프라인, npm install, 빌드, 서버)
+pipeline/.venv/Scripts/python -I pipeline/run_local.py          # --port · --refresh-savant · --no-savant · --skip-pipeline · --no-start
+
+# 단계별로 돌릴 때
+# Lahman CSV: 빠진 파일만 SABR 배포처에서 받는다 (--check 는 받지 않고 알려만 준다)
+pipeline/.venv/Scripts/python -I pipeline/fetch_lahman.py
+
 # 외부 데이터 수집 (처음 한 번 약 4분, 이후 시즌 갱신 때만). 없어도 파이프라인은 돈다(Savant 지표만 빠짐)
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py --refresh   # 최신 시즌만 다시 받기

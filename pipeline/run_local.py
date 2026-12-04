@@ -39,6 +39,7 @@ sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
 PIPELINE_DIR = Path(__file__).resolve().parent
 APP_DIR = PIPELINE_DIR.parent
 RAW_SAVANT = APP_DIR / "data" / "raw" / "savant"
+VENV_DIR = PIPELINE_DIR / ".venv"
 IS_WINDOWS = os.name == "nt"
 
 
@@ -78,6 +79,33 @@ def port_hint(port: int) -> None:
     print(f"    또는 다른 포트로: --port {port + 1}")
 
 
+def venv_python() -> Path:
+    return VENV_DIR / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
+
+
+def duckdb_hint() -> None:
+    """duckdb 를 못 찾았을 때 — 원인과 이 저장소의 절대경로 명령을 그대로 보여 준다."""
+    in_venv = sys.prefix != sys.base_prefix
+    py, req, me = venv_python(), PIPELINE_DIR / "requirements.txt", Path(__file__).resolve()
+    print(f"  ✗ duckdb 를 찾지 못했습니다. 지금 실행한 python: {sys.executable}")
+    if in_venv:
+        print("    이 가상환경에 duckdb가 설치돼 있지 않습니다. 설치:")
+        print(f"      {sys.executable} -m pip install -r {req}")
+        return
+    print("    가상환경이 아니라 시스템 python으로 실행했습니다. -I(격리) 모드는 사용자 설치 패키지")
+    print("    (pip가 'Defaulting to user installation'으로 깐 것, AppData\\Roaming\\Python 등)를 보지 않아서")
+    print("    duckdb가 깔려 있어도 안 보입니다. 파이프라인 단계도 -I로 돌기 때문에 가상환경으로 실행해야 합니다.")
+    if not py.is_file():
+        print("    1) 가상환경 만들기(처음 한 번):")
+        print(f"      {sys.executable} -m venv {VENV_DIR}")
+        print("    2) 패키지 설치(처음 한 번):")
+        print(f"      {py} -m pip install -r {req}")
+        print("    3) 실행:")
+    else:
+        print("    가상환경은 이미 있습니다. 이렇게 실행하세요:")
+    print(f"      {py} -I {me}")
+
+
 def npm_install_needed() -> bool:
     marker = APP_DIR / "node_modules" / ".package-lock.json"   # npm이 설치 때 쓰는 파일
     lock = APP_DIR / "package-lock.json"
@@ -96,8 +124,7 @@ def main() -> int:
     try:
         import duckdb  # noqa: F401
     except ImportError:
-        print("duckdb 가 없습니다. 가상환경에서 실행했는지 확인하고 설치하세요:")
-        print("  pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt")
+        duckdb_hint()
         return 1
     if not shutil.which("npm"):
         print("npm 을 찾을 수 없습니다. Node.js(LTS)를 설치하세요: https://nodejs.org/")

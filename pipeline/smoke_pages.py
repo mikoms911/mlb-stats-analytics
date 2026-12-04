@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import re
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -29,7 +31,27 @@ STATUS = {
     "/players/ruthba01": 200, "/players/gibsojo99": 200,
     "/players/__nope__": 404, "/teams/__nope__": 404, "/teams/BSN": 404,
     "/leaders?year=bogus": 200, "/leaders?lg=ZZZ": 200,
+    # 분석 (pipeline/analyses)
+    "/analysis": 200, "/analysis/team_wins": 200, "/analysis/hof_jaws": 200,
+    "/analysis/award_mvp?view=bogus": 200,   # 없는 뷰는 첫 뷰로 폴백
+    "/analysis/__nope__": 404,
 }
+
+# 분석 표 셀: (경로, 행 번호(0부터), 헤더, 기대 텍스트)
+# 값은 검증 당시 파이프라인 출력이고, 순위 자체는 알려진 사례와 맞는지 확인한 것이다
+ANALYSIS_CELLS = [
+    ("/analysis/team_wins?view=lucky", 0, "팀", "Seattle Mariners"),      # 2021 SEA: 득실차 −51로 90승
+    ("/analysis/team_wins?view=lucky", 0, "연도", "2021"),
+    ("/analysis/team_wins?view=lucky", 2, "팀", "Texas Rangers"),         # 2016 TEX: 득실차 +8로 95승
+    ("/analysis/hof_jaws?view=snubs", 0, "선수", "Barry Bonds"),
+    ("/analysis/hof_jaws?view=low_inductees", 0, "선수", "Lloyd Waner"),  # 위원회 선출의 대표 사례
+    ("/analysis/hof_jaws?view=snubs", 0, "데뷔", "1986"),                 # 연도는 쉼표 없이
+    ("/analysis/award_mvp?view=missed", 0, "MVP", "George Burns"),        # 1926 AL — 이전 수상자 루스는 자격 없음
+    ("/analysis/award_mvp?view=missed", 1, "WAR 1위", "Dwight Gooden"),   # 1985 NL 구든 vs MVP 맥기
+    ("/analysis/award_mvp?view=missed", 3, "MVP", "Marty Marion"),        # 1944 NL, WAR 리그 49위
+    ("/analysis/war_check?view=top", 0, "선수", "Babe Ruth"),             # bbref 통산 1위 (기준값 파일 적재)
+    ("/analysis/award_cy?view=all", 0, "연도", "2025"),
+]
 
 # (선수, 표 순서[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)
 TABLE_CELLS = [
@@ -64,24 +86,30 @@ TABLE_CELLS = [
     ("martipe02", 1, "2000", "BOS", "보정 K%", "41.2%", None),
     ("ryanno01", 1, "1973", "CAL", "보정 SO", "505", None),
     ("skenepa01", 1, "2025", "PIT", "보정 SO", "218", None),     # 기준 연도 투수는 거의 그대로(216)
+    # WAR (2016년 이전 수비 = Total Zone이라 Savant 없이도 같은 값)
+    ("martipe02", 1, "2000", "BOS", "WAR", "12.9", None),        # 대표 WAR = RA9 판(수비 보정). 평균 시절 11.4, bbref 11.7
+    ("martipe02", 1, "2000", "BOS", "WAR(FIP)", "10.2", None),
+    ("martipe02", 1, "2000", "BOS", "WAR(RA9)", "12.9", None),   # 수비 보정 전 12.5 — 2000 BOS 수비가 평균 아래라 되돌릴 몫이 음수
+    ("riverma01", 1, "2004", "NYA", "WAR", "4.1", None),       # 레버리지 근사 + RA9 판 (평균 시절 3.2, 레버리지 전 2.3)
+    ("riverma01", 1, "통산", "", "WAR", "55.2", None),         # bbref 56.3 (평균 시절 46.4)
+    ("mayswi01", 0, "통산", "", "WAR", "150.6", None),         # 중견수 보정 + Total Zone + 통산 축소 + 시즌 배율(리그 보정 경유) (125.4 → 138.0 → 144.1 → 151.0 → 150.6)
+    ("smithoz01", 0, "1985", "SLN", "수비 WAR", "0.6", None),  # 2016년 이전 수비 = Total Zone 근사 (시즌은 시즌 축소 그대로)
+    ("smithoz01", 0, "통산", "", "수비 WAR", "15.4", None),    # 통산 축소 배율 약 2.07 (시즌 축소 합이면 7.5)
+    ("jeterde01", 0, "통산", "", "수비 WAR", "-21.5", None),   # 음수 쪽도 같은 배율로 벌어진다
+]
+
+# Savant 데이터(fetch_external.py)가 있어야 하는 항목 — Statcast 지표, 2016년 이후 수비(FRV)가 섞인 WAR.
+# data/derived/custom/metrics.json에 Savant 지표가 없으면 건너뛴다(없어도 앱·파이프라인은 정상 동작하는 설계)
+SAVANT_TABLE_CELLS = [
     # Statcast (Savant 리더보드 원본 값이 그대로 와야 한다)
     ("judgeaa01", 0, "2022", "NYA", "xwOBA", ".466", None),
     ("judgeaa01", 0, "2022", "NYA", "Barrel%", "26.5%", None),
     ("judgeaa01", 0, "2022", "NYA", "EV", "95.9", None),
     ("ruthba01", 0, "1920", "NYA", "xwOBA", "—", None),          # 2015년 이전은 없음
     ("skenepa01", 1, "2025", "PIT", "xERA", "2.65", None),
-    # WAR
+    # WAR — 2016년 이후 수비는 Savant FRV
     ("judgeaa01", 0, "2022", "NYA", "WAR", "11.3", None),
     ("judgeaa01", 0, "2022", "NYA", "수비 WAR", "0.5", None),
-    ("martipe02", 1, "2000", "BOS", "WAR", "11.4", None),
-    ("martipe02", 1, "2000", "BOS", "WAR(FIP)", "10.2", None),
-    ("martipe02", 1, "2000", "BOS", "WAR(RA9)", "12.5", None),
-    ("riverma01", 1, "2004", "NYA", "WAR", "3.2", None),       # 레버리지 근사 적용 (적용 전 2.3)
-    ("riverma01", 1, "통산", "", "WAR", "46.4", None),
-    ("mayswi01", 0, "통산", "", "WAR", "150.6", None),         # 중견수 보정 + Total Zone + 통산 축소 + 시즌 배율(리그 보정 경유) (125.4 → 138.0 → 144.1 → 151.0 → 150.6)
-    ("smithoz01", 0, "1985", "SLN", "수비 WAR", "0.6", None),  # 2016년 이전 수비 = Total Zone 근사 (시즌은 시즌 축소 그대로)
-    ("smithoz01", 0, "통산", "", "수비 WAR", "15.4", None),    # 통산 축소 배율 약 2.07 (시즌 축소 합이면 7.5)
-    ("jeterde01", 0, "통산", "", "수비 WAR", "-21.5", None),   # 음수 쪽도 같은 배율로 벌어진다
 ]
 
 # (URL, 부문 라벨, 상위 선수 순서) — 1위만 보면 정렬이 중간에서 깨진 것을 놓친다
@@ -108,10 +136,15 @@ PAGE_TEXT = [
     ("/leaders?view=career", "사용자"),
     # 기록표 컬럼 묶음 탭: 서버가 기본 탭(기본)으로 그리고, 셀마다 묶음 속성이 붙어 있어야 한다
     ("/players/judgeaa01", 'data-col-active="standard"'),
-    ("/players/judgeaa01", 'data-col-group="statcast"'),
     ("/players/judgeaa01", ">세이버</button>"),
-    ("/players/judgeaa01", ">Statcast</button>"),
     ("/players/martipe02", ">시대 보정</button>"),
+    ("/analysis", "팀 승수"),
+    ("/analysis/hof_jaws", "기준값"),        # 검증 목록이 페이지에 보인다
+]
+
+SAVANT_PAGE_TEXT = [
+    ("/players/judgeaa01", 'data-col-group="statcast"'),
+    ("/players/judgeaa01", ">Statcast</button>"),
 ]
 
 # (URL, 부문 라벨, 1위 선수, 1위 값)
@@ -127,11 +160,26 @@ LEADERS = [
     ("/leaders?view=career", "압도도", "Aaron Judge", "3.15"),
     ("/leaders?view=career&group=pitching", "압도도", "Pedro Martinez", "2.47"),
     ("/leaders?view=career&group=pitching", "보정 SO", "Nolan Ryan", "7,594"),
-    ("/leaders?view=career", "WAR", "Babe Ruth", "178.1"),  # 통산 축소 전: 콥 173.5
-    ("/leaders?view=career&group=pitching", "WAR", "Cy Young", "162.8"),
-    ("/leaders?view=career", "xwOBA", "Aaron Judge", ".439"),
-    ("/leaders?year=2025", "WAR", "Aaron Judge", "10.4"),
+    ("/leaders?view=career", "WAR", "Babe Ruth", "184.4"),  # 투수 시절(1914–17) 타격 포함. 투수 타격 반영 전 178.1, 통산 축소 전: 콥 173.5
+    ("/leaders?view=career&group=pitching", "WAR", "Cy Young", "182.1"),  # RA9 판(수비 보정). 평균 시절 162.8, bbref 163.6 (19세기 투수 과대 — README 'WAR 검증')
 ]
+
+SAVANT_LEADERS = [
+    ("/leaders?view=career", "xwOBA", "Aaron Judge", ".439"),
+    ("/leaders?year=2025", "WAR", "Aaron Judge", "10.4"),      # 2025 수비 = FRV
+]
+
+MANIFEST = Path(__file__).resolve().parent.parent / "data" / "derived" / "custom" / "metrics.json"
+SAVANT_METRICS = {"savant_batting", "savant_pitching"}
+
+
+def savant_available() -> bool:
+    """파이프라인이 Savant 지표를 만들었는지 (만들었으면 앱도 그 컬럼을 그린다)."""
+    try:
+        ids = {d["id"] for d in json.loads(MANIFEST.read_text(encoding="utf-8"))}
+    except (OSError, ValueError):
+        return False
+    return SAVANT_METRICS <= ids
 
 
 def fetch(base: str, path: str) -> tuple[int, str]:
@@ -181,6 +229,15 @@ def main() -> int:
     base = parser.parse_args().base.rstrip("/")
     failures: list[str] = []
 
+    table_cells, leaders, page_text = TABLE_CELLS, LEADERS, PAGE_TEXT
+    if savant_available():
+        table_cells = TABLE_CELLS + SAVANT_TABLE_CELLS
+        leaders = LEADERS + SAVANT_LEADERS
+        page_text = PAGE_TEXT + SAVANT_PAGE_TEXT
+    else:
+        skipped = len(SAVANT_TABLE_CELLS) + len(SAVANT_LEADERS) + len(SAVANT_PAGE_TEXT)
+        print(f"  · Savant 지표 없음 (fetch_external.py 미실행) — Savant 의존 검사 {skipped}건 건너뜀")
+
     try:
         fetch(base, "/")
     except urllib.error.URLError:
@@ -194,13 +251,17 @@ def main() -> int:
     print(f"  상태 코드 {len(STATUS)}건 확인")
 
     pages: dict[str, list] = {}
-    for pid, table_idx, year, team, column, value, highlight in TABLE_CELLS:
+    for pid, table_idx, year, team, column, value, highlight in table_cells:
         if pid not in pages:
             pages[pid] = parse_tables(fetch(base, f"/players/{pid}")[1])
         head, rows = pages[pid][table_idx]
+        label = f"{pid} {year} {team or '통산'} {column}"
+        if column not in head:
+            # 컬럼이 없으면 예외로 멈추지 말고 실패로 기록한다 (나머지 검사는 계속)
+            failures.append(f"{label}: 컬럼 없음")
+            continue
         col, year_col, team_col = head.index(column), head.index("연도"), head.index("Tm")
         row = next((r for r in rows if r[year_col][0] == year and r[team_col][0] == team), None)
-        label = f"{pid} {year} {team or '통산'} {column}"
         if row is None:
             failures.append(f"{label}: 행 없음")
             continue
@@ -209,13 +270,13 @@ def main() -> int:
             failures.append(f"{label}: {text} (기대 {value})")
         if highlight is not None and marked != highlight:
             failures.append(f"{label}: 강조 {marked} (기대 {highlight})")
-    print(f"  기록표 셀 {len(TABLE_CELLS)}건 확인")
+    print(f"  기록표 셀 {len(table_cells)}건 확인")
 
-    for path, label, name, value in LEADERS:
+    for path, label, name, value in leaders:
         top = leader_top(fetch(base, path)[1], label)
         if top != (name, value):
             failures.append(f"리더 {path} {label}: {top} (기대 {(name, value)})")
-    print(f"  리더보드 {len(LEADERS)}건 확인")
+    print(f"  리더보드 {len(leaders)}건 확인")
 
     for path, label, names in LEADER_ORDER:
         got = [name for name, _ in leader_rows(fetch(base, path)[1], label)[: len(names)]]
@@ -223,10 +284,23 @@ def main() -> int:
             failures.append(f"순위 {path} {label}: {got} (기대 {names})")
     print(f"  리더보드 순서 {len(LEADER_ORDER)}건 확인")
 
-    for path, text in PAGE_TEXT:
+    for path, row_idx, column, value in ANALYSIS_CELLS:
+        tables = parse_tables(fetch(base, path)[1])
+        label = f"분석 {path} {row_idx + 1}행 {column}"
+        if not tables or column not in tables[0][0]:
+            failures.append(f"{label}: 표·컬럼 없음")
+            continue
+        head, rows = tables[0]
+        # 순번 칸(#)도 th·td로 그려지므로 헤더 위치와 칸 위치가 같다
+        got = rows[row_idx][head.index(column)][0] if row_idx < len(rows) else None
+        if got != value:
+            failures.append(f"{label}: {got} (기대 {value})")
+    print(f"  분석 표 {len(ANALYSIS_CELLS)}건 확인")
+
+    for path, text in page_text:
         if text not in html.unescape(fetch(base, path)[1]):
             failures.append(f"문구 {path}: '{text}' 없음")
-    print(f"  페이지 문구 {len(PAGE_TEXT)}건 확인")
+    print(f"  페이지 문구 {len(page_text)}건 확인")
 
     for f in failures:
         print(f"  ✗ {f}")

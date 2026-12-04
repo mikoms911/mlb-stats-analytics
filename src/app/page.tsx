@@ -4,7 +4,7 @@ import { HomeDiscovery } from "@/components/HomeDiscovery";
 
 export default function Home() {
   return (
-    <main className="max-w-3xl mx-auto px-4 py-12">
+    <main className="w-full max-w-3xl mx-auto px-4 py-12">
       <h1 className="text-2xl font-bold text-gray-900 mb-2">⚾ 야구 기록 목업</h1>
       <p className="text-gray-600 mb-6">
         Lahman Baseball Database (1871–2025) 기반 — 실제 MLB·니그로리그 선수·팀 기록으로 만든

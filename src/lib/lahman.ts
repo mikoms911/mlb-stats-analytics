@@ -191,6 +191,15 @@ const franchIDByTeamYear = lazy(
   () => new Map(teamSeasons().map((s) => [teamYearKey(s.teamID, s.year), s.franchID]))
 );
 
+const teamNameByTeamYear = lazy(
+  () => new Map(teamSeasons().map((s) => [teamYearKey(s.teamID, s.year), s.name]))
+);
+
+/** 그 시즌의 팀 이름 (예: 2016 TEX → "Texas Rangers"). 없으면 teamID. */
+export function getTeamSeasonName(teamID: string, year: number): string {
+  return teamNameByTeamYear().get(teamYearKey(teamID, year)) ?? teamID;
+}
+
 /**
  * 선수 기록의 팀 칸 → 그 시즌 구단 페이지(해당 연도 로스터) 링크.
  * 구단 페이지는 현존 프랜차이즈만 있으므로(해체 구단은 404) 그 외에는 null.

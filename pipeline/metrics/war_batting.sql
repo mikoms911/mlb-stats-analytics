@@ -12,6 +12,7 @@
 --            Appearances는 선수 × 연도 × 팀 단위 → 같은 팀 여러 stint면 타격 경기 비율로 나눈다
 --            외야 분할 미상(1889년 3행)만 LF·CF·RF 평균
 --   리그 보정 = 같은 연도·리그에서 위 넷의 합이 0이 되도록 타석 비례로 맞춤
+--   투수 타격 = 투수의 타격 행은 같은 연도·리그 투수 타격 평균 대비 득점만 (투수끼리 합 0, bat_role = 'P')
 --   대체 수준 = 그 해 타자 승리 풀(05단계) × RPW 를 타석 비례로 나눔
 --   → 연도·득점 환경별 타자 WAR 합 = 승리 풀 (검사로 확인)
 --
@@ -105,13 +106,39 @@ WITH team_pos AS (
         -- 대체 수준: 득점 환경·연도의 타자 승리 풀을 타석 비례로
         pool_bat_wins * rpw * pa / SUM(pa) OVER (PARTITION BY yearID, env)       AS rep_r
     FROM parts
+), pit_bat AS (
+    -- 투수의 타격 (war_hitter_stints에 들지 않는 타격 행): 같은 연도·리그 '투수 타격 평균' 대비 득점.
+    -- 투수끼리 합이 0이 되게 맞추므로 승리 풀·야수 리그 보정은 그대로다. 대체 수준·포지션·수비·주루는 없다.
+    -- 예전에는 이 행들을 WAR에서 통째로 뺐다 → 팀 득점에 섞인 투수 타격 차이를 아무도 설명하지 못했고,
+    -- 월터 존슨·웨스 페럴처럼 잘 친 투수, 투수 시절 루스(1915–17)의 타격이 0으로 처리됐다
+    SELECT c.playerID, c.yearID, c.stint, c.lgID, e.rpw, c.pa,
+           c.wraa + c.pa * c.lg_r_pa * (2 - c.bpf) - c.pa * lw.lg_wrc_pa AS bat_r
+    FROM batting_stint_ctx c
+    ANTI JOIN war_hitter_stints h USING (playerID, yearID, stint)
+    JOIN league_group g USING (yearID, lgID)
+    JOIN league_wrc lw USING (yearID, lgID)
+    JOIN env e ON e.yearID = c.yearID AND e.env = g.env
+    WHERE c.wraa IS NOT NULL
+), pit_adj AS (
+    SELECT *,
+        -SUM(bat_r) OVER (PARTITION BY yearID, lgID) / NULLIF(SUM(pa) OVER (PARTITION BY yearID, lgID), 0) * pa AS lg_r
+    FROM pit_bat
 )
 SELECT
-    playerID, yearID, stint, lgID,
+    playerID, yearID, stint, lgID, 'H' AS bat_role,
     bat_r, bsr_r, fld_r, pos_r, lg_r, rep_r, rpw, fld_measured, fld_src,
     (bat_r + bsr_r + fld_r + pos_r + lg_r + rep_r) / rpw    AS war,
     (fld_r) / rpw                                           AS war_fld,
     -- 통산 범위에서만 더하는 수비 보정(통산 축소 − 시즌 축소). 리그 보정·대체 수준은 시즌 값 그대로 둔다
     --   — 시즌마다 리그 합 0·승리 풀 검사를 지키고, 통산 보정은 선수 간 상대 순서만 바꾸는 몫이라서
     (fld_career_r - fld_r) / rpw                            AS war_fld_career_adj
-FROM adj;
+FROM adj
+UNION ALL
+SELECT
+    playerID, yearID, stint, lgID, 'P' AS bat_role,
+    bat_r, 0.0 AS bsr_r, 0.0 AS fld_r, 0.0 AS pos_r, COALESCE(lg_r, 0) AS lg_r, 0.0 AS rep_r, rpw,
+    FALSE AS fld_measured, NULL AS fld_src,
+    (bat_r + COALESCE(lg_r, 0)) / rpw                       AS war,
+    0.0                                                     AS war_fld,
+    0.0                                                     AS war_fld_career_adj
+FROM pit_adj;

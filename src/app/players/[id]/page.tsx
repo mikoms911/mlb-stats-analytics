@@ -41,7 +41,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     : Math.max(...[...battingSeasons, ...pitchingSeasons, ...fieldingSeasons].map((s) => s.year));
 
   return (
-    <main className="max-w-5xl mx-auto px-4 py-8">
+    <main className="w-full max-w-5xl mx-auto px-4 py-8">
       <RecordPlayerView playerID={id} />
       <PlayerHeader
         bio={bio}

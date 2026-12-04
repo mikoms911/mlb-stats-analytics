@@ -2,7 +2,7 @@
   "id": "war_batting",
   "group": "batting",
   "title": "야수 WAR",
-  "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록과 Savant 수비 지표로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비 + 포지션 보정(좌·중·우익수 구분) + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 수비는 2016년부터 Savant Fielding Run Value(실측), 그 전은 Lahman 수비 집계로 만든 Total Zone 근사(FRV에 맞춰 보정, 잡음이 커서 0 쪽으로 줄어 있고 출전이 적은 시즌일수록 더 줄인다)다. 통산은 여러 시즌이 합쳐져 잡음이 상쇄되므로 이 축소를 덜 한다(10시즌이면 약 2배) — 그래서 통산 WAR은 시즌 WAR의 합과 다를 수 있다. 투수의 타격은 포함하지 않는다.",
+  "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록과 Savant 수비 지표로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비 + 포지션 보정(좌·중·우익수 구분) + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 수비는 2016년부터 Savant Fielding Run Value(실측), 그 전은 Lahman 수비 집계로 만든 Total Zone 근사(FRV에 맞춰 보정, 잡음이 커서 0 쪽으로 줄어 있고 출전이 적은 시즌일수록 더 줄인다)다. 통산은 여러 시즌이 합쳐져 잡음이 상쇄되므로 이 축소를 덜 한다(10시즌이면 약 2배) — 그래서 통산 WAR은 시즌 WAR의 합과 다를 수 있다. 투수의 타격 행은 같은 해·같은 리그 투수 타격 평균 대비 득점만 센다(평균적으로 친 투수 = 0, 대체 수준·포지션 보정 없음) — 잘 친 투수(월터 존슨·웨스 페럴)는 플러스가 된다.",
   "sql": "war_batting.sql",
   "column_group": "advanced",
   "outputs": [
@@ -47,6 +47,14 @@
     {
       "description": "Total Zone 시즌 배율이 0과 1 + k 사이 (k = 0인 성분은 정확히 1, 수비 아웃 0이면 0)",
       "sql": "SELECT t.* FROM total_zone_season t JOIN tz_slope s USING (component) WHERE t.season_mult IS NULL OR t.season_mult < 0 OR (t.season_mult = 0 AND t.season_outs_player > 0) OR t.season_mult > 1 + s.season_k + 1e-9 OR (s.season_k = 0 AND t.season_mult <> 1)"
+    },
+    {
+      "description": "투수 타격 행은 연도·리그마다 합이 0 (승리 풀을 바꾸지 않는다)",
+      "sql": "SELECT yearID, lgID, SUM(bat_r + lg_r) FROM war_batting_stint WHERE bat_role = 'P' GROUP BY ALL HAVING ABS(SUM(bat_r + lg_r)) > 0.01"
+    },
+    {
+      "description": "투수 타격 행은 대체 수준·포지션·수비·주루가 0",
+      "sql": "SELECT playerID, yearID, stint FROM war_batting_stint WHERE bat_role = 'P' AND (rep_r <> 0 OR pos_r <> 0 OR fld_r <> 0 OR bsr_r <> 0)"
     }
   ]
 }

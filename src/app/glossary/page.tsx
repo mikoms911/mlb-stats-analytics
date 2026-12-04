@@ -2,7 +2,7 @@ import { getGlossarySections } from "@/lib/glossary";
 
 export default function GlossaryPage() {
   return (
-    <main className="max-w-3xl mx-auto px-4 py-8">
+    <main className="w-full max-w-3xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-gray-900 mb-1">용어집</h1>
       <p className="text-gray-600 mb-6">선수·팀 기록 페이지에서 쓰이는 약어와 스탯 설명</p>
 

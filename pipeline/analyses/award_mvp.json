@@ -1,0 +1,128 @@
+{
+  "id": "award_mvp",
+  "order": 40,
+  "title": "MVP 투표는 WAR 1위를 따라갔나",
+  "summary": "리그 WAR 1위가 MVP를 받은 비율의 변화, 그리고 WAR 1위가 놓친 MVP",
+  "description": "해마다 리그 MVP 수상자와 그 리그 WAR 1위(야수 + 투수 WAR 합)를 나란히 놓는다. 타점·홈런·팀 성적을 중시하던 투표가 세이버메트릭스 이후 WAR 쪽으로 옮겨 왔는지 볼 수 있다. WAR은 이 사이트의 재현값이라 bbref·FanGraphs의 1위와 다른 해가 있다(특히 2016년 이전 명수비수). 공동 수상(1979 NL)은 1위표가 많은 쪽을 수상자로 본다. 옛 투표 규칙에 주의: 1911–14년은 차머스상, 1922–28년 AL은 이전 수상자가 다시 받을 수 없었다(그래서 1926·1928년 루스는 표가 없다). 투수가 WAR 1위인 해가 많아 1위 수상률이 낮게 나온다 — 투표인단은 투수에게 MVP를 잘 주지 않는다.",
+  "grain": "league_season",
+  "sql": [
+    "award_war.sql",
+    "award_mvp.sql"
+  ],
+  "columns": [
+    {
+      "key": "mvp",
+      "label": "MVP",
+      "format": "player"
+    },
+    {
+      "key": "mvp_war",
+      "label": "MVP WAR",
+      "format": "dec1"
+    },
+    {
+      "key": "mvp_war_rank",
+      "label": "MVP의 WAR 순위",
+      "format": "int"
+    },
+    {
+      "key": "leader",
+      "label": "WAR 1위",
+      "format": "player"
+    },
+    {
+      "key": "leader_war",
+      "label": "1위 WAR",
+      "format": "dec1"
+    },
+    {
+      "key": "leader_vote_rank",
+      "label": "1위의 투표 순위",
+      "format": "int",
+      "description": "빈 칸은 표를 하나도 못 받음"
+    },
+    {
+      "key": "war_gap",
+      "label": "WAR 차",
+      "format": "dec1",
+      "description": "WAR 1위 − MVP"
+    },
+    {
+      "key": "leader_won",
+      "label": "일치",
+      "format": "flag"
+    }
+  ],
+  "views": [
+    {
+      "id": "missed",
+      "label": "WAR 1위가 놓친 MVP",
+      "where": "leader_won = 0",
+      "order_by": "war_gap DESC",
+      "limit": 50,
+      "description": "MVP와 WAR 1위의 WAR 차이가 가장 큰 해"
+    },
+    {
+      "id": "recent",
+      "label": "1990년 이후",
+      "where": "yearID >= 1990",
+      "order_by": "yearID DESC, lgID",
+      "limit": 80
+    },
+    {
+      "id": "classic",
+      "label": "1989년까지",
+      "where": "yearID < 1990",
+      "order_by": "yearID DESC, lgID",
+      "limit": 200
+    }
+  ],
+  "stats": [
+    {
+      "key": "rate_all",
+      "label": "WAR 1위 수상률 (전체)",
+      "format": "pct",
+      "sql": "SELECT AVG(leader_won) FROM analysis_award_mvp"
+    },
+    {
+      "key": "rate_pre1980",
+      "label": "1980년 이전",
+      "format": "pct",
+      "sql": "SELECT AVG(leader_won) FROM analysis_award_mvp WHERE yearID < 1980"
+    },
+    {
+      "key": "rate_2000",
+      "label": "2000년 이후",
+      "format": "pct",
+      "sql": "SELECT AVG(leader_won) FROM analysis_award_mvp WHERE yearID >= 2000"
+    },
+    {
+      "key": "rate_2015",
+      "label": "2015년 이후",
+      "format": "pct",
+      "sql": "SELECT AVG(leader_won) FROM analysis_award_mvp WHERE yearID >= 2015"
+    },
+    {
+      "key": "median_rank",
+      "label": "MVP의 WAR 순위 중앙값",
+      "format": "dec1",
+      "sql": "SELECT MEDIAN(mvp_war_rank) FROM analysis_award_mvp"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "MVP 수상자 — 1941 AL 디마지오 · 2001 NL 본즈 · 2014 NL 커쇼(투수) · 2023 AL 오타니 · 1931 AL 그로브",
+      "sql": "SELECT * FROM (VALUES (1941, 'AL', 'dimagjo01'), (2001, 'NL', 'bondsba01'), (2014, 'NL', 'kershcl01'), (2023, 'AL', 'ohtansh01'), (1931, 'AL', 'grovele01')) AS r(yearID, lgID, mvp) WHERE NOT EXISTS (SELECT 1 FROM analysis_award_mvp a WHERE a.yearID = r.yearID AND a.lgID = r.lgID AND a.mvp = r.mvp)"
+    },
+    {
+      "reference": true,
+      "description": "bbref WAR 1위가 MVP를 놓친 대표 사례 — 1941 AL 윌리엄스 · 2012 AL 트라웃 (우리 WAR도 1위여야 한다)",
+      "sql": "SELECT * FROM (VALUES (1941, 'AL', 'willite01'), (2012, 'AL', 'troutmi01')) AS r(yearID, lgID, leader) WHERE NOT EXISTS (SELECT 1 FROM analysis_award_mvp a WHERE a.yearID = r.yearID AND a.lgID = r.lgID AND a.leader = r.leader AND a.leader_won = 0)"
+    },
+    {
+      "description": "수상자는 모두 WAR이 있다 (조인 누락 방지)",
+      "sql": "SELECT yearID, lgID, mvp FROM analysis_award_mvp WHERE mvp_war IS NULL"
+    }
+  ]
+}

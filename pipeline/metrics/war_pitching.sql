@@ -1,9 +1,17 @@
--- 사용자 지표: 투수 WAR — FIP 판(fWAR식)과 RA9 판(bWAR식), 그리고 둘의 산술 평균
+-- 사용자 지표: 투수 WAR — RA9 판(bWAR식, 팀 수비 보정)과 FIP 판(fWAR식)
 --
 -- bWAR와 fWAR의 투수 차이는 대부분 '무엇을 투수 책임으로 보나'다.
 --   FIP 판: 삼진·볼넷·피홈런만 (수비 영향 제거)          ← FanGraphs
---   RA9 판: 실제 실점 전부 (수비·운까지 투수 몫)          ← Baseball-Reference (bbref는 팀 수비 보정을 더 하지만 여기선 없음)
--- 둘을 산술 평균해 'WAR'로 쓴다. 조화 평균은 WAR가 0·음수일 수 있어 쓰지 않는다(0.1과 3.0 → 0.19, −1과 2 → −4).
+--   RA9 판: 실점 − 뒤에 선 야수들의 수비 득점 몫           ← Baseball-Reference
+--           팀 야수 수비 득점(war_batting_stint.fld_r 합 — TZ 근사·Savant FRV)을 투수마다 인플레이 타구 비율로 나눠
+--           실점에 더한다(수비가 막아 준 실점은 투수 몫이 아니므로 되돌린다)
+-- 대표 WAR = {fip_weight} × FIP 판 + (1 − {fip_weight}) × RA9 판. 기본 0 = RA9 판(수비 보정).
+--   예전에는 둘의 산술 평균이었다. 팀 승수 검증(analyses/team_wins)에서 평균은 팀 실점 중 인플레이 타구 몫의
+--   절반을 아무에게도 배분하지 않았다 — FIP 판은 그 몫을 투수에게서 빼는데, 야수 수비(Total Zone)는 잡음 때문에
+--   크게 축소돼 있어 받아 주지 못한다. RA9 판(수비 보정)이면 팀 실점 = 투수 몫 + 야수 수비 몫으로 남김없이 나뉜다.
+--   피타고라스 승수 대비 팀 WAR 상관 .960 → .978, 평균 오차 3.18 → 2.28승. bWAR 통산 상관도 .942 → .957
+--   (pipeline/README.md 'WAR 검증'). 조화 평균은 WAR가 0·음수일 수 있어 쓰지 않는다.
+-- 이 지표는 야수 WAR(war_batting) 결과를 쓴다 — 지표는 파일 이름 순서로 만들어지므로 war_batting이 먼저다.
 --
 -- 계산 (FanGraphs 투수 WAR 틀)
 --   R9      FIP 판: FIP + (리그 RA9 − 리그 ERA)  — ERA 눈금을 실점 눈금으로 / RA9 판: 27 × 실점 / 아웃
@@ -22,7 +30,21 @@
 -- 한계: 레버리지는 근사다 — 세이브가 적은 셋업맨은 여전히 낮게, 패전 처리조는 약간 높게 나온다.
 
 CREATE OR REPLACE TABLE war_pitching_stint AS
-WITH lg AS (
+WITH team_fld AS (
+    -- 팀 야수 수비 득점 (+ = 실점을 막아 줌)
+    SELECT b.yearID, b.teamID, SUM(w.fld_r) AS fld_r
+    FROM war_batting_stint w JOIN batting b USING (playerID, yearID, stint)
+    GROUP BY ALL
+), bip AS (
+    -- 투수별 인플레이 타구 비율 (아웃 − 삼진 + 안타 − 홈런, Total Zone 기회와 같은 정의)
+    SELECT playerID, yearID, stint, teamID,
+           GREATEST(IPouts - SO + H - COALESCE(HR, 0), 0)::DOUBLE
+             / NULLIF(SUM(GREATEST(IPouts - SO + H - COALESCE(HR, 0), 0)) OVER (PARTITION BY yearID, teamID), 0) AS bip_share
+    FROM pitching
+), def AS (
+    SELECT bip.playerID, bip.yearID, bip.stint, COALESCE(tf.fld_r, 0) * COALESCE(bip.bip_share, 0) AS def_r
+    FROM bip LEFT JOIN team_fld tf USING (yearID, teamID)
+), lg AS (
     SELECT yearID, lgID, 27.0 * SUM(R) / SUM(IPouts) AS lg_ra9
     FROM pitching SEMI JOIN league_seasons USING (yearID, lgID)
     GROUP BY ALL
@@ -32,7 +54,9 @@ WITH lg AS (
         p.IPouts / 3.0                                    AS ip,
         p.G, COALESCE(p.GS, 0)                            AS gs, COALESCE(p.SV, 0) AS sv,
         pk.ppf, lg.lg_ra9, e.ra9 AS env_ra9, e.era AS env_era, e.pool_pit_wins,
-        CASE WHEN p.IPouts > 0 THEN 27.0 * p.R / p.IPouts END                         AS ra9,
+        d.def_r,
+        -- 수비 보정 RA9: 야수가 막아 준 실점(def_r > 0)을 투수 실점에 되돌린다
+        CASE WHEN p.IPouts > 0 THEN 27.0 * (p.R + d.def_r) / p.IPouts END             AS ra9,
         CASE WHEN p.IPouts > 0 AND c.fip_core IS NOT NULL AND c.cfip IS NOT NULL
              THEN c.fip_core / (p.IPouts / 3.0) + c.cfip END                          AS fip
     FROM pitching p
@@ -41,6 +65,7 @@ WITH lg AS (
     JOIN war_env e ON e.yearID = p.yearID AND e.env = g.env
     JOIN park pk USING (yearID, teamID)
     JOIN pitching_stint_ctx c USING (playerID, yearID, stint)
+    JOIN def d USING (playerID, yearID, stint)
 ), r9 AS (
     SELECT *,
         (fip + (env_ra9 - env_era)) / ppf  AS pr9_f,
@@ -82,7 +107,11 @@ WITH lg AS (
 )
 SELECT
     playerID, yearID, stint, lgID,
-    ip, gmli, lev_mult, waa_f, waa_r, repl_raw, k_f, k_r,
-    waa_f + k_f * repl_raw   AS war_f,
-    waa_r + k_r * repl_raw   AS war_r
-FROM cal;
+    ip, gmli, lev_mult, def_r, waa_f, waa_r, repl_raw, k_f, k_r,
+    war_f, war_r,
+    -- 대표 WAR. fip_weight > 0인데 FIP 판이 없으면(피홈런 미기록) 비운다
+    CASE WHEN {fip_weight} = 0 THEN war_r
+         ELSE {fip_weight} * war_f + (1 - {fip_weight}) * war_r END AS war
+FROM (
+    SELECT *, waa_f + k_f * repl_raw AS war_f, waa_r + k_r * repl_raw AS war_r FROM cal
+);

@@ -3,7 +3,8 @@
     pipeline/.venv/Scripts/python -I pipeline/run.py          # 전체 실행
     pipeline/.venv/Scripts/python -I pipeline/run.py --no-export   # 검증만
 
-단계: sql/*.sql 을 번호 순서로 실행 → checks.py 검증 → data/derived/*.csv 출력.
+단계: sql/*.sql 을 번호 순서로 실행 → 사용자 지표(metrics/) → 분석(analyses/)
+      → checks.py · 지표 · 분석 검증 → data/derived/*.csv 출력.
 검증이 실패하면 출력 파일을 건드리지 않는다(앱이 틀린 값을 읽지 않도록).
 """
 
@@ -20,6 +21,7 @@ import duckdb
 PIPELINE_DIR = Path(__file__).resolve().parent
 # -I(격리) 모드는 스크립트 폴더를 import 경로에서 뺀다. 우리 코드 폴더만 명시적으로 넣는다.
 sys.path.insert(0, str(PIPELINE_DIR))
+import analyses  # noqa: E402
 import checks  # noqa: E402
 import external  # noqa: E402
 import metrics  # noqa: E402
@@ -31,6 +33,7 @@ APP_DIR = PIPELINE_DIR.parent
 LAHMAN_DIR = APP_DIR / "data" / "lahman"
 DERIVED_DIR = APP_DIR / "data" / "derived"
 CUSTOM_DIR = DERIVED_DIR / "custom"
+ANALYSIS_DIR = DERIVED_DIR / "analysis"
 DB_PATH = PIPELINE_DIR / "build" / "lahman.duckdb"
 
 # 앱의 csv.ts는 따옴표를 해석하지 않고 쉼표로만 자른다.
@@ -74,7 +77,8 @@ def copy_csv(con: duckdb.DuckDBPyConnection, query: str, target: Path) -> None:
     print(f"  → {target.relative_to(APP_DIR).as_posix()}  ({rows:,}행)")
 
 
-def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef]) -> None:
+def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
+           analysis_defs: list[analyses.AnalysisDef]) -> None:
     DERIVED_DIR.mkdir(parents=True, exist_ok=True)
     for name, query in EXPORTS.items():
         copy_csv(con, query, DERIVED_DIR / name)
@@ -97,6 +101,9 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef]) -> Non
         if stale.name not in written:
             stale.unlink()
             print(f"  ✕ {stale.relative_to(APP_DIR).as_posix()} (정의 없음 — 삭제)")
+
+    # 분석: 뷰별 CSV + 목록(analysis/analyses.json)
+    analyses.export(con, analysis_defs, ANALYSIS_DIR, copy_csv)
 
 
 def main() -> int:
@@ -129,6 +136,17 @@ def main() -> int:
         defs.append(d)
         print(f"  ✓ metrics/{d.id}  ({time.perf_counter() - started:.2f}s)")
 
+    analysis_defs = []
+    for a in analyses.load_defs():
+        missing = [t for t in a.requires if t not in available]
+        if missing:
+            print(f"  · analyses/{a.id} 건너뜀 — 외부 데이터 없음: {', '.join(missing)}")
+            continue
+        started = time.perf_counter()
+        analyses.build(con, a)
+        analysis_defs.append(a)
+        print(f"  ✓ analyses/{a.id}  ({time.perf_counter() - started:.2f}s)")
+
     print("[2/3] 검증")
     t0 = time.perf_counter()
     results = [checks.run_all(con)]
@@ -137,7 +155,9 @@ def main() -> int:
     t2 = time.perf_counter()
     results += [metrics.check(con, d) for d in defs]
     t3 = time.perf_counter()
-    print(f"  (검증 시간: 코어 {t1 - t0:.1f}s · 외부 매핑 {t2 - t1:.1f}s · 지표 {t3 - t2:.1f}s)")
+    results += [analyses.check(con, a) for a in analysis_defs]
+    t4 = time.perf_counter()
+    print(f"  (검증 시간: 코어 {t1 - t0:.1f}s · 외부 매핑 {t2 - t1:.1f}s · 지표 {t3 - t2:.1f}s · 분석 {t4 - t3:.1f}s)")
     if not all(results):
         print("\n검증 실패 — data/derived 는 갱신하지 않았습니다.")
         return 1
@@ -146,7 +166,7 @@ def main() -> int:
         print("[3/3] 출력 생략 (--no-export)")
     else:
         print("[3/3] 출력")
-        export(con, defs)
+        export(con, defs, analysis_defs)
 
     con.close()
     print(f"\n완료. 탐색용 DB: {DB_PATH.relative_to(APP_DIR).as_posix()}")

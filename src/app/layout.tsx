@@ -36,6 +36,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/teams" className="text-gray-700 hover:text-blue-600">
               팀
             </Link>
+            <Link href="/analysis" className="text-gray-700 hover:text-blue-600">
+              분석
+            </Link>
             <Link href="/glossary" className="text-gray-700 hover:text-blue-600">
               용어집
             </Link>

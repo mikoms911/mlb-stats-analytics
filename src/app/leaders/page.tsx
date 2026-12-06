@@ -193,7 +193,7 @@ export default async function LeadersPage({
                   집계할 기록이 없습니다 (해당 부문 미기록 또는 규정 미달).
                 </p>
               )}
-              <ol className="divide-y divide-gray-200">
+              <ol className="divide-y divide-gray-200 tabular-nums">
                 {entries.map((entry) => (
                   <li
                     key={entry.playerId}

@@ -85,6 +85,17 @@ data/lahman/*.csv
 - `"use client"` 파일에서 내보낸 일반 함수는 서버 컴포넌트에서 호출할 수 없다(클라이언트 참조가 됨) → 탭 목록 계산은 `lib/columnGroups.ts`에
 - 새 코어 컬럼을 추가하면 `COLUMNS`에 `group`을 반드시 지정할 것 (없으면 탭 전환 때 항상 보이거나 어긋난다)
 
+### 화면 공통 규칙
+
+디자인 개선 진행 상황·결정 이유는 `docs/design.md`(개선안 원본 `docs/design-proposal.html`).
+
+- **라이트 고정**(`globals.css`의 `color-scheme: light`): 화면이 `bg-white`·`text-gray-*` 유틸리티로 짜여 있어
+  배경 변수만 어둡게 하면 글자가 묻힌다(실제 결함). 다크 모드는 색을 토큰으로 바꾼 뒤에 켤 것
+- 글꼴: 본문 Noto Sans KR, 기록표 숫자 칸(`text-right`)은 Barlow Condensed + `tabular-nums` (`next/font`, `layout.tsx`)
+- 기록표 `<table>`에 `stat-table`을 달면 숫자 글꼴과 **첫 열 고정**(sticky)이 붙는다. 규칙은 `@layer components`라
+  행의 `bg-*` 유틸리티가 이기고, 고정 칸은 행 배경을 물려받는다 — 첫 열 셀에 따로 배경을 주지 말 것
+- 상단 내비는 `components/MainNav.tsx`(현재 위치 `aria-current="page"`)
+
 ### 분석 파이프라인 (`pipeline/`)
 
 리그 평균·구장 보정·득점 가중치가 필요한 지표는 앱에서 계산하지 않고 Python + DuckDB 파이프라인이 미리 만든다.

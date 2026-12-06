@@ -156,7 +156,7 @@ export function TeamStatsTable({ seasons }: { seasons: TeamSeason[] }) {
 
   return (
     <div className="overflow-x-auto border border-gray-300 rounded">
-      <table className="min-w-full text-sm">
+      <table className="stat-table min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
           <tr>
             {COLUMNS.map((col) => (

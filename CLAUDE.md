@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **baseball-stats-mockup**은 Lahman Baseball Database(1871–2025)의 실제 MLB·니그로리그 기록으로
 baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱이다.
 
-- **스택**: Next.js 16.4.6 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
+- **스택**: Next.js 16.5.0 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
 - **데이터**: `data/lahman/*.csv` — 서버에서 직접 파싱, DB·API 없음
 - **`AGENTS.md`도 함께 읽을 것**: 이 Next.js 16은 학습 데이터와 API가 다르다는 경고와
   `node_modules/next/dist/docs/` 참조 지침이 들어 있다.

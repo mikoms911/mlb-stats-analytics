@@ -19,7 +19,7 @@
 -- 한계: 2016년 이전 수비(Total Zone 근사)는 시즌 집계 기반이라 잡음이 커서 FRV 대비 상관 약 0.4이고,
 --       회귀 기울기로 보정해 0 쪽으로 줄어 있다(출전이 적은 시즌일수록 더, 06단계 시즌 배율) — 명수비수는 여전히 공개 값보다 낮게 나온다.
 --       통산 범위는 여러 시즌이 합쳐져 신뢰도가 오르므로 축소를 덜 한다(war_fld_career_adj, 06단계 통산 배율)
---       → 통산 WAR은 시즌 WAR의 합과 다르다(2016년 이전 수비 몫만큼).
+--       → 통산 WAR은 시즌 WAR의 합과 다르다(2016년 이전 수비 몫과 그 리그 보정만큼). 리그 시즌별 합은 그대로 0
 --       주루는 도루만 본다(추가 진루·병살 회피 없음).
 
 CREATE OR REPLACE TABLE war_batting_stint AS
@@ -129,9 +129,14 @@ SELECT
     bat_r, bsr_r, fld_r, pos_r, lg_r, rep_r, rpw, fld_measured, fld_src,
     (bat_r + bsr_r + fld_r + pos_r + lg_r + rep_r) / rpw    AS war,
     (fld_r) / rpw                                           AS war_fld,
-    -- 통산 범위에서만 더하는 수비 보정(통산 축소 − 시즌 축소). 리그 보정·대체 수준은 시즌 값 그대로 둔다
-    --   — 시즌마다 리그 합 0·승리 풀 검사를 지키고, 통산 보정은 선수 간 상대 순서만 바꾸는 몫이라서
-    (fld_career_r - fld_r) / rpw                            AS war_fld_career_adj
+    -- 통산 범위에서만 더하는 몫 (career_expr). 시즌 값은 그대로다
+    --   war_fld_career_adj  수비: 통산 축소 − 시즌 축소. 배율이 선수마다 달라(긴 통산일수록 크다) 리그 합이 0이 아니다
+    --                       — 오래 뛴 선수일수록 수비가 좋은 생존 편향 때문에 역사 전체로 +500승가량 쏠린다
+    --   war_lg_career_adj   리그 보정: 위 몫을 같은 연도·리그 야수에게 타석 비례로 되돌려 합을 0으로 (시즌 lg_r과 같은 방식)
+    --                       수비 득점은 리그 평균 대비 값이라 리그 시즌 합이 0이어야 하고, 그래야 통산 WAR 합도 승리 풀에 묶인다
+    (fld_career_r - fld_r) / rpw                            AS war_fld_career_adj,
+    -SUM(fld_career_r - fld_r) OVER (PARTITION BY yearID, lgID)
+       / SUM(pa) OVER (PARTITION BY yearID, lgID) * pa / rpw AS war_lg_career_adj
 FROM adj
 UNION ALL
 SELECT
@@ -140,5 +145,7 @@ SELECT
     FALSE AS fld_measured, NULL AS fld_src,
     (bat_r + COALESCE(lg_r, 0)) / rpw                       AS war,
     0.0                                                     AS war_fld,
-    0.0                                                     AS war_fld_career_adj
+    -- 투수 타격 행은 수비 성분이 없어 통산 보정도 0
+    0.0                                                     AS war_fld_career_adj,
+    0.0                                                     AS war_lg_career_adj
 FROM pit_adj;

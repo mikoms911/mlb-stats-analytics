@@ -12,7 +12,7 @@
       "format": "dec1",
       "expr": "SUM(war)",
       "description": "야수 WAR (대체 선수 대비 승리). 2 이상 주전, 5 이상 올스타, 8 이상 MVP급",
-      "career_expr": "SUM(war + war_fld_career_adj)"
+      "career_expr": "SUM(war + war_fld_career_adj + war_lg_career_adj)"
     },
     {
       "key": "warFld",
@@ -55,6 +55,18 @@
     {
       "description": "투수 타격 행은 대체 수준·포지션·수비·주루가 0",
       "sql": "SELECT playerID, yearID, stint FROM war_batting_stint WHERE bat_role = 'P' AND (rep_r <> 0 OR pos_r <> 0 OR fld_r <> 0 OR bsr_r <> 0)"
+    },
+    {
+      "description": "통산 보정(수비 + 리그 보정)의 연도·리그 합이 0 — 통산 WAR 합이 시즌 WAR 합(= 승리 풀)과 같게",
+      "sql": "SELECT yearID, lgID, SUM((war_fld_career_adj + war_lg_career_adj) * rpw) AS runs FROM war_batting_stint GROUP BY ALL HAVING ABS(SUM((war_fld_career_adj + war_lg_career_adj) * rpw)) > 0.01"
+    },
+    {
+      "description": "TZ 플레이 차가 있는 선수-시즌-성분마다 시즌 배율 행이 있다 (빠지면 tz_runs에서 조용히 빠진다 — 데이터셋 교체로 POS 표기가 바뀌는 경우 등)",
+      "sql": "SELECT DISTINCT p.playerID, p.yearID, p.component FROM total_zone_parts p ANTI JOIN total_zone_season t USING (playerID, yearID, component) WHERE p.d IS NOT NULL"
+    },
+    {
+      "description": "2016년 이전 TZ 성분마다 통산 배율 행이 있다",
+      "sql": "SELECT DISTINCT p.playerID, p.component FROM total_zone_parts p ANTI JOIN total_zone_career c USING (playerID, component) WHERE p.d IS NOT NULL AND p.yearID < 2016"
     }
   ]
 }

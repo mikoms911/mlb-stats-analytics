@@ -222,8 +222,11 @@ WITH yrs AS (
         CASE WHEN component LIKE 'C_%' THEN 'C' ELSE component END AS pos
     FROM total_zone_parts WHERE d IS NOT NULL
 ), outs AS (
+    -- 플레이 차(total_zone_parts)와 같은 행 범위로 센다: league_seasons에 든 리그만(team_lg와 같은 필터).
+    -- 빼면 같은 해 1~3팀 규모 리그에서도 뛴 선수는 TZ 표본에 없는 아웃까지 X에 들어가 배율이 부푼다
     SELECT playerID, yearID, POS AS pos, SUM(COALESCE(InnOuts, G * 27))::DOUBLE AS x
-    FROM fielding WHERE POS IN ('1B', '2B', '3B', 'SS', 'OF', 'C') GROUP BY ALL
+    FROM fielding SEMI JOIN league_seasons USING (yearID, lgID)
+    WHERE POS IN ('1B', '2B', '3B', 'SS', 'OF', 'C') GROUP BY ALL
 )
 SELECT y.playerID, y.yearID, y.component, o.x AS season_outs_player,
     CASE WHEN s.season_k = 0 THEN 1.0
@@ -247,10 +250,12 @@ GROUP BY ALL;
 --   tz_runs        시즌 축소 × 시즌 배율 (기록표·시즌 리더보드)
 --   tz_runs_career 통산 축소 — 그 시즌 몫(플레이 차 × 계수)에 선수의 통산 배율을 곱한 값. 통산 범위에서 합칠 때만 쓴다
 --                  (시즌 배율 대신 통산 배율 — 둘을 곱하면 출전량 보정이 두 번 들어간다)
+-- 배율 행이 없을 때 1배로 메우지 않는다(COALESCE 금지) — 스키마가 바뀌어 조인이 깨지면 축소 없는 값이 조용히 들어간다.
+-- 누락은 war_batting.json 검사가 잡는다. 통산 배율은 2016년 이전 행에만 있으므로 그 뒤는 NULL(WAR은 FRV를 쓴다)
 CREATE OR REPLACE TABLE total_zone AS
 SELECT p.playerID, p.yearID,
-    SUM(p.d * s.runs_per_play * COALESCE(ts.season_mult, 1)) AS tz_runs,
-    SUM(p.d * s.runs_per_play * COALESCE(c.career_mult, 1))  AS tz_runs_career
+    SUM(p.d * s.runs_per_play * ts.season_mult) AS tz_runs,
+    SUM(p.d * s.runs_per_play * c.career_mult)  AS tz_runs_career
 FROM total_zone_parts p
 JOIN tz_slope s USING (component)
 LEFT JOIN total_zone_season ts USING (playerID, yearID, component)

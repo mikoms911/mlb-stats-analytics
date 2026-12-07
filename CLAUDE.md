@@ -97,6 +97,8 @@ data/lahman/*.csv
 - 상단 내비는 `components/MainNav.tsx`(점수판 초록, 현재 위치 `aria-current="page"`, 홈 밖에서는 선수 검색). 사이트 이름은 `lib/site.ts`
 - 선수 통산 요약 띠(`components/CareerSummary.tsx`)는 기록표 통산 행과 **같은 함수**로 값을 만든다 — 따로 계산하지 말 것
 - 홈(`/`)은 분석 결과를 읽어 `force-dynamic`이다(정적 페이지 아님)
+- 선수 페이지 기록표 순서는 주 포지션으로 정한다(투수면 투구표 먼저). 각 표의 `<table>`에 `data-stat-table`(batting·pitching·fielding)이 있고
+  `smoke_pages.py`는 순서가 아니라 이 속성으로 표를 찾는다 — 표를 새로 만들면 속성을 달 것
 
 ### 분석 파이프라인 (`pipeline/`)
 

@@ -184,7 +184,7 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
       aside={<LeaderLegend />}
     >
     <div className="overflow-x-auto border border-gray-300 rounded">
-      <table className="stat-table min-w-full text-sm">
+      <table data-stat-table="batting" className="stat-table min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
           <tr>
             {COLUMNS.map((col) => (

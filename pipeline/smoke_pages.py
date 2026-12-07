@@ -53,7 +53,12 @@ ANALYSIS_CELLS = [
     ("/analysis/award_cy?view=all", 0, "연도", "2025"),
 ]
 
-# (선수, 표 순서[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)
+# (선수, 표 종류[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)
+# 표 종류는 순서가 아니라 data-stat-table 속성으로 찾는다 — 투수는 투구표가 먼저 나온다
+TABLE_KIND = {0: "batting", 1: "pitching"}
+
+# (선수, 첫 기록표 종류) — 주 포지션이 투수면 투구표가 먼저
+FIRST_TABLE = [("riverma01", "pitching"), ("ryanno01", "pitching"), ("ruthba01", "batting")]
 TABLE_CELLS = [
     ("troutmi01", 0, "2018", "LAA", "OPS+", "199", True),     # 2018 AL OPS+ 1위
     ("henderi01", 0, "1989", "NYA", "OPS+", "112", False),    # 이적 시즌 팀별 행은 강조 금지
@@ -194,10 +199,13 @@ def strip(fragment: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
 
 
-def parse_tables(page: str) -> list[tuple[list[str], list[list[tuple[str, bool]]]]]:
-    """표마다 (헤더, [행 → [(셀 텍스트, 강조 여부)]])."""
+def parse_tables(page: str, kind: str | None = None) -> list[tuple[list[str], list[list[tuple[str, bool]]]]]:
+    """표마다 (헤더, [행 → [(셀 텍스트, 강조 여부)]]).
+    kind를 주면 data-stat-table="kind"인 표만 (선수 페이지는 주 포지션에 따라 표 순서가 바뀐다)."""
     tables = []
     for t in re.findall(r"<table.*?</table>", page, re.S):
+        if kind is not None and f'data-stat-table="{kind}"' not in t[: t.index(">")]:
+            continue
         head = [strip(h) for h in re.findall(r"<th.*?</th>", t, re.S)]
         rows = []
         for r in re.findall(r"<tr.*?</tr>", t, re.S):
@@ -250,11 +258,15 @@ def main() -> int:
             failures.append(f"상태 {path}: {code} (기대 {expected})")
     print(f"  상태 코드 {len(STATUS)}건 확인")
 
-    pages: dict[str, list] = {}
+    pages: dict[str, str] = {}
     for pid, table_idx, year, team, column, value, highlight in table_cells:
         if pid not in pages:
-            pages[pid] = parse_tables(fetch(base, f"/players/{pid}")[1])
-        head, rows = pages[pid][table_idx]
+            pages[pid] = fetch(base, f"/players/{pid}")[1]
+        found = parse_tables(pages[pid], TABLE_KIND[table_idx])
+        if not found:
+            failures.append(f"{pid} {TABLE_KIND[table_idx]} 기록표 없음")
+            continue
+        head, rows = found[0]
         label = f"{pid} {year} {team or '통산'} {column}"
         if column not in head:
             # 컬럼이 없으면 예외로 멈추지 말고 실패로 기록한다 (나머지 검사는 계속)
@@ -271,6 +283,13 @@ def main() -> int:
         if highlight is not None and marked != highlight:
             failures.append(f"{label}: 강조 {marked} (기대 {highlight})")
     print(f"  기록표 셀 {len(table_cells)}건 확인")
+
+    for pid, kind in FIRST_TABLE:
+        page = pages.get(pid) or fetch(base, f"/players/{pid}")[1]
+        first = re.search(r'<table data-stat-table="(\w+)"', page)
+        if not first or first.group(1) != kind:
+            failures.append(f"{pid} 첫 기록표: {first and first.group(1)} (기대 {kind})")
+    print(f"  기록표 순서 {len(FIRST_TABLE)}건 확인")
 
     for path, label, name, value in leaders:
         top = leader_top(fetch(base, path)[1], label)

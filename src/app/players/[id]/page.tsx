@@ -49,6 +49,19 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
     ? null
     : Math.max(...[...battingSeasons, ...pitchingSeasons, ...fieldingSeasons].map((s) => s.year));
 
+  const battingSection = battingSeasons.length > 0 && (
+    <section className="mb-10">
+      <SectionHeading title="시즌별 타격 기록 (Standard Batting)" glossaryHash="batting-composite" />
+      <BattingStatsTable seasons={battingSeasons} />
+    </section>
+  );
+  const pitchingSection = pitchingSeasons.length > 0 && (
+    <section className="mb-10">
+      <SectionHeading title="시즌별 투구 기록 (Standard Pitching)" glossaryHash="pitching" />
+      <PitchingStatsTable seasons={pitchingSeasons} />
+    </section>
+  );
+
   return (
     <main className="w-full max-w-5xl mx-auto px-4 py-8">
       <RecordPlayerView playerID={id} />
@@ -65,21 +78,17 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         pitching={pitchingSeasons}
       />
 
-      {battingSeasons.length > 0 && (
-        <section className="mb-10">
-          <SectionHeading
-            title="시즌별 타격 기록 (Standard Batting)"
-            glossaryHash="batting-composite"
-          />
-          <BattingStatsTable seasons={battingSeasons} />
-        </section>
-      )}
-
-      {pitchingSeasons.length > 0 && (
-        <section className="mb-10">
-          <SectionHeading title="시즌별 투구 기록 (Standard Pitching)" glossaryHash="pitching" />
-          <PitchingStatsTable seasons={pitchingSeasons} />
-        </section>
+      {/* 주 포지션이 투수면 투구 기록표를 먼저 (요약 띠와 같은 순서) */}
+      {primaryPosition === "P" ? (
+        <>
+          {pitchingSection}
+          {battingSection}
+        </>
+      ) : (
+        <>
+          {battingSection}
+          {pitchingSection}
+        </>
       )}
 
       {fieldingSeasons.length > 0 && (

@@ -32,22 +32,14 @@ export default function Home() {
         <PlayerSearch />
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
-        {SECTIONS.map((s) => (
-          <Link
-            key={s.href}
-            href={s.href}
-            className="block px-3 py-3 border border-gray-200 rounded hover:border-board hover:bg-gray-50"
-          >
-            <div className="font-semibold text-gray-900">{s.title}</div>
-            <div className="text-xs text-gray-500 mt-0.5">{s.desc}</div>
-          </Link>
-        ))}
-      </div>
-
       {analyses.length > 0 && (
         <section className="mb-10">
-          <h2 className="text-sm font-semibold text-gray-500 mb-2">분석에서</h2>
+          <div className="flex items-baseline justify-between mb-2">
+            <h2 className="text-lg font-bold text-gray-900">분석: 기록으로 답한 질문</h2>
+            <Link href="/analysis" className="text-sm text-blue-600 hover:underline">
+              전체 보기
+            </Link>
+          </div>
           <ul className="divide-y divide-gray-200 border-y border-gray-200">
             {analyses.map(({ stat, ...a }) => {
               return (
@@ -70,6 +62,19 @@ export default function Home() {
           </ul>
         </section>
       )}
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10">
+        {SECTIONS.map((s) => (
+          <Link
+            key={s.href}
+            href={s.href}
+            className="block px-3 py-3 border border-gray-200 rounded hover:border-board hover:bg-gray-50"
+          >
+            <div className="font-semibold text-gray-900">{s.title}</div>
+            <div className="text-xs text-gray-500 mt-0.5">{s.desc}</div>
+          </Link>
+        ))}
+      </div>
 
       <HomeDiscovery />
     </main>

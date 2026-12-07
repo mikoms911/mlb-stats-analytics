@@ -92,7 +92,7 @@ function renderCellContent(col: ColumnKey, row: TeamRow, isCareer: boolean) {
 
 function RowView({ row, isCareer }: { row: TeamRow; isCareer: boolean }) {
   const rowClass = isCareer
-    ? "bg-blue-50 font-bold border-t-2 border-gray-400"
+    ? "font-bold border-t-2 border-gray-800"
     : getPostseasonRowClass(row) || undefined;
 
   return (

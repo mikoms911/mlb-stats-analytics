@@ -74,6 +74,17 @@ function toLeagueTotal(group: BattingSeason[]): BattingSeason {
 
 const LEADER_CLASS = "font-bold bg-amber-100 text-amber-900 rounded";
 
+/** 표기 범례: 호박색 칸의 뜻을 용어집까지 가지 않고 알 수 있게 */
+function LeaderLegend() {
+  return (
+    <p className="text-xs text-gray-600 flex items-center gap-1.5">
+      <span aria-hidden className="inline-block w-4 h-3.5 rounded-sm bg-amber-100 ring-1 ring-amber-300" />
+      그해 리그 1위
+      <span className="text-gray-400">· — 미기록</span>
+    </p>
+  );
+}
+
 function Row({
   season,
   variant,
@@ -88,7 +99,7 @@ function Row({
   const isCareer = variant === "career";
   const rowClass =
     variant === "career"
-      ? "bg-blue-50 font-bold border-t-2 border-gray-400"
+      ? "font-bold border-t-2 border-gray-800"
       : variant === "total"
         ? "bg-gray-100 font-semibold"
         : undefined;
@@ -166,7 +177,12 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
   };
 
   return (
-    <ColumnGroupTabs tabs={buildTabs(customColumns)} defaultTab="standard" label="타격 기록 컬럼 묶음">
+    <ColumnGroupTabs
+      tabs={buildTabs(customColumns)}
+      defaultTab="standard"
+      label="타격 기록 컬럼 묶음"
+      aside={<LeaderLegend />}
+    >
     <div className="overflow-x-auto border border-gray-300 rounded">
       <table className="stat-table min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">

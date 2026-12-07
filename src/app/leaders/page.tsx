@@ -21,6 +21,9 @@ interface LeadersSearchParams {
 
 const GROUP_LABEL: Record<LeaderGroup, string> = { batting: "타격", pitching: "투구" };
 
+/** 맨 앞에 둘 부문 (사용자 지표 WAR의 대표 출력 키) */
+const LEAD_KEYS = new Set<string>(["warBat", "warPit"]);
+
 function formatValue(value: number, format: ValueFormat) {
   switch (format) {
     case "avg":
@@ -104,7 +107,10 @@ export default async function LeadersPage({
   };
 
   // 코어 부문 + 사용자 지표 부문(pipeline/metrics)
-  const categories = getCategories(group);
+  // 대표 WAR(타격 warBat·투구 warPit)을 맨 앞 카드로 — 순서만 바꾸고 집계는 그대로
+  const categories = [...getCategories(group)].sort(
+    (a, b) => Number(LEAD_KEYS.has(b.key)) - Number(LEAD_KEYS.has(a.key)),
+  );
   const note = QUALIFICATION_NOTE[group][view];
 
   return (
@@ -161,6 +167,22 @@ export default async function LeadersPage({
         비율 부문 자격 — {note}. <span className="whitespace-nowrap">↓ 표시는 낮을수록 좋은 부문</span>
       </p>
 
+      {/* 부문 칩: 누르면 그 카드로 건너간다. 모바일에서 카드가 길게 이어지므로 위에 고정 */}
+      <nav
+        aria-label="부문 바로가기"
+        className="sticky top-0 z-20 -mx-4 px-4 py-2 mb-4 bg-white/95 backdrop-blur border-b border-gray-200 flex gap-1.5 overflow-x-auto"
+      >
+        {categories.map((c) => (
+          <a
+            key={c.key}
+            href={`#cat-${c.key}`}
+            className="shrink-0 px-2.5 py-1 rounded-full text-xs border border-gray-300 text-gray-700 hover:border-board hover:text-board whitespace-nowrap"
+          >
+            {c.label}
+          </a>
+        ))}
+      </nav>
+
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {categories.map((category) => {
           const entries =
@@ -169,7 +191,11 @@ export default async function LeadersPage({
               : getCareerLeaders(group, category);
 
           return (
-            <section key={category.key} className="border border-gray-300 rounded">
+            <section
+              key={category.key}
+              id={`cat-${category.key}`}
+              className="border border-gray-300 rounded scroll-mt-16"
+            >
               <h2 className="bg-gray-100 px-3 py-2 font-semibold text-gray-800 border-b border-gray-300 flex justify-between">
                 <span>{category.label}</span>
                 <span className="flex gap-2 items-center">

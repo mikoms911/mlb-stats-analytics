@@ -94,7 +94,9 @@ data/lahman/*.csv
 - 글꼴: 본문 Noto Sans KR, 기록표 숫자 칸(`text-right`)은 Barlow Condensed + `tabular-nums` (`next/font`, `layout.tsx`)
 - 기록표 `<table>`에 `stat-table`을 달면 숫자 글꼴과 **첫 열 고정**(sticky)이 붙는다. 규칙은 `@layer components`라
   행의 `bg-*` 유틸리티가 이기고, 고정 칸은 행 배경을 물려받는다 — 첫 열 셀에 따로 배경을 주지 말 것
-- 상단 내비는 `components/MainNav.tsx`(현재 위치 `aria-current="page"`)
+- 상단 내비는 `components/MainNav.tsx`(점수판 초록, 현재 위치 `aria-current="page"`, 홈 밖에서는 선수 검색). 사이트 이름은 `lib/site.ts`
+- 선수 통산 요약 띠(`components/CareerSummary.tsx`)는 기록표 통산 행과 **같은 함수**로 값을 만든다 — 따로 계산하지 말 것
+- 홈(`/`)은 분석 결과를 읽어 `force-dynamic`이다(정적 페이지 아님)
 
 ### 분석 파이프라인 (`pipeline/`)
 

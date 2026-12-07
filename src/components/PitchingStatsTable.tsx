@@ -81,7 +81,7 @@ function Row({
   const isCareer = variant === "career";
   const rowClass =
     variant === "career"
-      ? "bg-blue-50 font-bold border-t-2 border-gray-400"
+      ? "font-bold border-t-2 border-gray-800"
       : variant === "total"
         ? "bg-gray-100 font-semibold"
         : undefined;

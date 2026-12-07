@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, Noto_Sans_KR } from "next/font/google";
 import MainNav from "@/components/MainNav";
+import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import "./globals.css";
 
 // 본문·제목: 한글 글꼴. Google CSS가 한글을 unicode-range 조각으로 나눠 주므로
@@ -18,8 +19,8 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: "야구 기록 목업",
-  description: "baseball-reference.com 스타일의 선수 기록 목업",
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+  description: SITE_TAGLINE,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

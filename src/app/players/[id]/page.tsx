@@ -13,6 +13,8 @@ import { BattingStatsTable } from "@/components/BattingStatsTable";
 import { PitchingStatsTable } from "@/components/PitchingStatsTable";
 import { FieldingStatsTable } from "@/components/FieldingStatsTable";
 import { RecordPlayerView } from "@/components/RecordPlayerView";
+import { CareerSummary } from "@/components/CareerSummary";
+import type { Metadata } from "next";
 
 function SectionHeading({ title, glossaryHash }: { title: string; glossaryHash: string }) {
   return (
@@ -25,6 +27,12 @@ function SectionHeading({ title, glossaryHash }: { title: string; glossaryHash: 
   );
 }
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const bio = getPlayerBio(id);
+  return bio ? { title: bio.fullName } : {};
+}
+
 export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const bio = getPlayerBio(id);
@@ -34,6 +42,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
   const battingSeasons = getPlayerBattingSeasons(id);
   const pitchingSeasons = getPlayerPitchingSeasons(id);
   const fieldingSeasons = getPlayerFieldingSeasons(id);
+  const primaryPosition = getPlayerPrimaryPosition(id);
   const hasNoRecords =
     battingSeasons.length === 0 && pitchingSeasons.length === 0 && fieldingSeasons.length === 0;
   const lastSeason = hasNoRecords
@@ -45,9 +54,15 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
       <RecordPlayerView playerID={id} />
       <PlayerHeader
         bio={bio}
-        primaryPosition={getPlayerPrimaryPosition(id)}
+        primaryPosition={primaryPosition}
         lastSeason={lastSeason}
         latestSeason={getLatestSeasonYear()}
+      />
+      <CareerSummary
+        playerID={id}
+        primaryPosition={primaryPosition ?? null}
+        batting={battingSeasons}
+        pitching={pitchingSeasons}
       />
 
       {battingSeasons.length > 0 && (

@@ -14,6 +14,12 @@
   color-scheme: light;
 }
 
+/* 색 기준 (docs/design.md): 구장 외야 점수판 초록 + 리그 1위 호박색 */
+@theme {
+  --color-board: #0f3d2e;
+  --color-amber-board: #f5b301;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

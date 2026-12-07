@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { PlayerSearch } from "./PlayerSearch";
+import { SITE_NAME } from "@/lib/site";
 
-// 상단 내비. 현재 위치를 색·밑줄과 aria-current로 함께 알린다.
+// 상단 점수판 내비: 사이트 이름 + 어디서든 쓰는 선수 검색 + 메뉴.
+// 현재 위치는 호박색 밑줄과 aria-current로 함께 알린다.
 const ITEMS = [
-  { href: "/", label: "홈" },
   { href: "/leaders", label: "리더보드" },
   { href: "/teams", label: "팀" },
   { href: "/analysis", label: "분석" },
@@ -13,33 +15,48 @@ const ITEMS = [
 ] as const;
 
 function isCurrent(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export default function MainNav() {
   const pathname = usePathname() ?? "/";
   return (
-    <nav aria-label="주 메뉴" className="border-b border-gray-200 bg-white">
-      <div className="max-w-5xl mx-auto px-4 flex gap-4 text-sm font-medium">
-        {ITEMS.map(({ href, label }) => {
-          const current = isCurrent(pathname, href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={current ? "page" : undefined}
-              className={`py-3 border-b-2 -mb-px ${
-                current
-                  ? "border-blue-600 text-blue-700 font-semibold"
-                  : "border-transparent text-gray-700 hover:text-blue-600"
-              }`}
-            >
-              {label}
-            </Link>
-          );
-        })}
+    <header className="bg-board text-white">
+      <div className="max-w-6xl mx-auto px-4 flex flex-wrap items-center gap-x-6">
+        <Link
+          href="/"
+          aria-current={pathname === "/" ? "page" : undefined}
+          className="py-2.5 text-lg font-extrabold tracking-tight flex items-center gap-1.5"
+        >
+          <span aria-hidden className="inline-block w-2.5 h-2.5 rounded-full bg-amber-board" />
+          {SITE_NAME}
+        </Link>
+        <nav aria-label="주 메뉴" className="order-3 sm:order-2 w-full sm:w-auto -mx-1 flex gap-1 text-sm font-medium overflow-x-auto">
+          {ITEMS.map(({ href, label }) => {
+            const current = isCurrent(pathname, href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-current={current ? "page" : undefined}
+                className={`px-1 sm:px-2 py-2.5 border-b-[3px] whitespace-nowrap ${
+                  current
+                    ? "border-amber-board text-white font-semibold"
+                    : "border-transparent text-white/75 hover:text-white"
+                }`}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </nav>
+        {/* 홈에는 큰 검색칸이 있으니 내비 검색은 다른 화면에서만 */}
+        {pathname !== "/" && (
+          <div className="order-2 sm:order-3 flex-1 min-w-36 max-w-64 ml-auto">
+            <PlayerSearch variant="nav" />
+          </div>
+        )}
       </div>
-    </nav>
+    </header>
   );
 }

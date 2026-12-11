@@ -23,7 +23,8 @@ export function SiteFooter() {
         </p>
         {info.retrosheet && (
           <p>
-            스플릿(1969년~):{" "}
+            스플릿·상황 기록(RE24·WPA·gmLI):{" "}
+            <a className="underline" href="https://www.retrosheet.org">Retrosheet</a> 타석 단위 기록,{" "}
             <a className="underline" href="https://github.com/chadwickbureau/retrosplits">Chadwick retrosplits</a> (
             <a className="underline" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>).{" "}
             <span lang="en" className="font-medium text-gray-700">

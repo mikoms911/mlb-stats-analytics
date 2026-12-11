@@ -517,6 +517,30 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosplits.py   # data/raw/retr
 - 라이선스: ODbL 1.0 + Retrosheet 고지문 → **공개판에도 쓴다**(`run.py --public`도 적재). 고지문은 표 아래·화면 하단에
 - 파일이 없으면 적재·출력을 건너뛰고 옛 `splits_*.csv`를 지운다. `edition.json`의 `retrosheet`가 출처 표시를 켠다
 
+## 상황 기록 — Retrosheet 타석 단위 (2026-12-11)
+
+```bash
+pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py   # data/raw/retrosheet/plays/<연도>.parquet (123시즌, 136MB, 약 25분)
+```
+
+- 원본: Retrosheet가 이벤트 파일을 풀어 둔 시즌별 `plays.csv`(한 행 = 한 플레이, 177컬럼, 시즌당 약 100MB).
+  이벤트 파일 파서는 필요 없다. 37컬럼만 Parquet으로 남기고 zip·CSV는 지운다. 1969년 전은 경기 일부만 있다
+- `pbp.py`(코어 SQL 뒤·사용자 지표 앞)가 만드는 것
+  - `pbp_re` 연도별 득점 기대값 24상태 (타석 시점, 3아웃까지 간 이닝만)
+  - `pbp_we` 홈팀 승리 확률 — 1969년~ 실제 승률, 이닝(9+→9)·초말·아웃·주자·점수 차(±7). 표본 적은 칸은 (이닝·초말·점수 차) 칸 쪽으로 50경기 가중
+  - `pbp_li` 레버리지 = 상태별 한 타석 |WE 변화| 기대값 ÷ 평균. **당긴 뒤 타석 가중 평균으로 나눈다**(먼저 나누면 평균이 0.92가 된다 — 실제로 겪음)
+  - `pbp_pa` 타석별 RE24·WPA → `pbp_batting`·`pbp_pitching`(선수 × 연도 × Lahman 팀, `Teams.teamIDretro`)
+  - `pbp_pitcher_gmli` 구원 등판(팀의 첫 투수가 아닌 등판)마다 처음 상대한 타석의 LI 평균 + 찾은 비율(÷ Lahman G − GS)
+- 사용자 지표 `pbp_batting`·`pbp_pitching`(RE24·WPA·gmLI, 세이버 탭): 그 팀-시즌 타석(BFP)의 90% 이상 있는 행만, 통산은 전 시즌이 그럴 때만
+- **WAR**: `war_pitching.sql`이 `pbp_pitcher_gmli`(찾은 비율 ≥ `pbp_min_coverage` 0.9)를 세이브 근사 대신 쓴다. 테이블이 비면 예전 근사
+- 검사(`pbp.check`): RE 순서·범위, 타석 RE24 합 ≈ 0, 타석당 RE24 ↔ wOBA 상관 ≥ 0.9(실측 .905), WPA 평균 ≈ 0, LI 평균 1,
+  구원 gmLI 평균 0.8–1.3(1.12)·30세이브+ 중앙값 > 1.4(1.55), 1969년~ 구원 등판 찾은 비율 ≥ 95%(99.9%),
+  **기준값: 팀-시즌 WPA ≈ (승 − 패)/2** — 상관 .995·기울기 .966(타석 밖 플레이 몫 약 3%)·평균 오차 0.93승
+- LI 표 대조(Tango 기준): 9회말 1점 뒤 무사 무주자 3.14 · 동점 2.03 · 9회초 1점 앞 2.34 · 3점 앞 0.49 · 9회말 2사 만루 1점 뒤 9.78 · 1회 시작 0.98
+- WAR 영향: 리베라 55.2 → 51.4(실측 1.54 < 근사 1.8, bbref 56.3) · 에커슬리 68.5 → 67.0(bbref 62.1) · 고시지 35.1 → 39.9.
+  bbref 대조 목록(50 WAR+)에 구원 투수가 셋뿐이라 정확도가 나아졌는지는 판단 못 한다. 팀 WAR 정합성·bbref 상관은 거의 그대로
+- 라이선스: Retrosheet 고지문(상업 이용까지 허용) → 공개판에도 쓴다
+
 ## 외부 데이터 조사 (2026-11-30 확인)
 
 | 출처 | 자동 수집 | 내용 |

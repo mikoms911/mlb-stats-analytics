@@ -92,11 +92,15 @@ TABLE_CELLS = [
     ("ryanno01", 1, "1973", "CAL", "보정 SO", "505", None),
     ("skenepa01", 1, "2025", "PIT", "보정 SO", "218", None),     # 기준 연도 투수는 거의 그대로(216)
     # WAR (2016년 이전 수비 = Total Zone이라 Savant 없이도 같은 값)
-    ("martipe02", 1, "2000", "BOS", "WAR", "12.9", None),        # 대표 WAR = RA9 판(수비 보정). 평균 시절 11.4, bbref 11.7
+    ("martipe02", 1, "2000", "BOS", "WAR", "12.8", None),        # 대표 WAR = RA9 판(수비 보정). 평균 시절 11.4, bbref 11.7. 실측 gmLI 전 12.9(대체 수준 배율 재보정)
     ("martipe02", 1, "2000", "BOS", "WAR(FIP)", "10.2", None),
-    ("martipe02", 1, "2000", "BOS", "WAR(RA9)", "12.9", None),   # 수비 보정 전 12.5 — 2000 BOS 수비가 평균 아래라 되돌릴 몫이 음수
-    ("riverma01", 1, "2004", "NYA", "WAR", "4.1", None),       # 레버리지 근사 + RA9 판 (평균 시절 3.2, 레버리지 전 2.3)
-    ("riverma01", 1, "통산", "", "WAR", "55.2", None),         # bbref 56.3 (평균 시절 46.4)
+    ("martipe02", 1, "2000", "BOS", "WAR(RA9)", "12.8", None),   # 수비 보정 전 12.5 — 2000 BOS 수비가 평균 아래라 되돌릴 몫이 음수
+    ("riverma01", 1, "2004", "NYA", "WAR", "3.6", None),       # 실측 gmLI 1.47 + RA9 판 (세이브 근사 1.8 시절 4.1, 평균 시절 3.2, 레버리지 전 2.3)
+    ("riverma01", 1, "통산", "", "WAR", "51.4", None),         # bbref 56.3. 실측 gmLI(통산 1.54) — 세이브 근사(마무리 1.8) 시절 55.2, 평균 시절 46.4
+    # 상황 기록 (Retrosheet 타석 단위) — pbp.py
+    ("bondsba01", 0, "2004", "SFN", "RE24", "123.9", None),
+    ("bondsba01", 0, "2004", "SFN", "WPA", "12.47", None),
+    ("riverma01", 1, "2004", "NYA", "gmLI", "1.47", None),
     ("mayswi01", 0, "통산", "", "WAR", "150.4", None),         # 중견수 보정 + Total Zone + 통산 축소 + 시즌 배율 + 통산 리그 보정 (125.4 → 138.0 → 144.1 → 151.0 → 150.6 → 150.4)
     ("smithoz01", 0, "1985", "SLN", "수비 WAR", "0.6", None),  # 2016년 이전 수비 = Total Zone 근사 (시즌은 시즌 축소 그대로)
     ("smithoz01", 0, "통산", "", "수비 WAR", "15.4", None),    # 통산 축소 배율 약 2.07 (시즌 축소 합이면 7.5)
@@ -180,7 +184,7 @@ LEADERS = [
     ("/leaders?view=career&group=pitching", "압도도", "Pedro Martinez", "2.47"),
     ("/leaders?view=career&group=pitching", "보정 SO", "Nolan Ryan", "7,594"),
     ("/leaders?view=career", "WAR", "Babe Ruth", "183.9"),  # 투수 시절(1914–17) 타격 포함 + 통산 리그 보정(184.4 → 183.9). 투수 타격 반영 전 178.1, 통산 축소 전: 콥 173.5
-    ("/leaders?view=career&group=pitching", "WAR", "Cy Young", "182.1"),  # RA9 판(수비 보정). 평균 시절 162.8, bbref 163.6 (19세기 투수 과대 — README 'WAR 검증')
+    ("/leaders?view=career&group=pitching", "WAR", "Cy Young", "181.6"),  # 실측 gmLI 전 182.1 (옛 시즌 대체 수준 배율 재보정)  # RA9 판(수비 보정). 평균 시절 162.8, bbref 163.6 (19세기 투수 과대 — README 'WAR 검증')
 ]
 
 SAVANT_LEADERS = [

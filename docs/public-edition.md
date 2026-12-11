@@ -26,6 +26,7 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
 | Chadwick ID 매핑 | 씀(Savant 연결용) | 안 씀 |
 | 스플릿(1969~, Chadwick retrosplits·Retrosheet) | 있음 | 있음 (ODbL + Retrosheet 고지문 — 공개 가능) |
 | 수상·올스타·명예의 전당 (Lahman) | 있음 | 있음 |
+| 상황 기록 RE24·WPA·gmLI, WAR 구원 레버리지 실측 (Retrosheet 타석 단위) | 있음 | 있음 (Retrosheet 고지문) |
 
 수비 출처는 `fld_source.frv_from` 한 값으로 정한다(`run.py`가 만든다): Savant FRV가 있으면 2016, 없으면 9999(전 기간 TZ).
 06단계 TZ 통산 배율 범위와 `war_batting.sql`의 FRV/TZ 선택이 이 값을 함께 쓴다.

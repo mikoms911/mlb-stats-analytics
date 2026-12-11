@@ -26,6 +26,7 @@ import analyses  # noqa: E402
 import checks  # noqa: E402
 import external  # noqa: E402
 import metrics  # noqa: E402
+import pbp  # noqa: E402
 import retrosplits  # noqa: E402
 
 # -I 모드에서는 PYTHONIOENCODING이 무시되므로 콘솔 한글 깨짐을 여기서 막는다.
@@ -109,7 +110,7 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
 
     # 스플릿 (retrosplits). 없으면 옛 출력을 지운다 — 앱이 지난 실행의 스플릿을 읽지 않게
     for name, query in retrosplits.export_queries().items():
-        if edition["retrosheet"]:
+        if edition["splits"]:
             copy_csv(con, query, DERIVED_DIR / name)
         elif (DERIVED_DIR / name).exists():
             (DERIVED_DIR / name).unlink()
@@ -160,6 +161,14 @@ def main() -> int:
     has_splits = retrosplits.load(con)
     print(f"  {'✓ retrosplits: 1969~ 스플릿 적재' if has_splits else '· retrosplits 없음 (fetch_retrosplits.py 미실행)'}")
 
+    # Retrosheet 타석 단위 기록 → RE24·WPA·레버리지 (공개판에도 쓴다). 사용자 지표(WAR 레버리지)보다 먼저
+    started = time.perf_counter()
+    has_pbp = pbp.load(con)
+    if has_pbp:
+        available = available | {"pbp"}
+    print(f"  {'✓ Retrosheet plays: RE24·WPA·LI' if has_pbp else '· Retrosheet plays 없음 (fetch_retrosheet.py 미실행)'}"
+          + (f"  ({time.perf_counter() - started:.1f}s)" if has_pbp else ""))
+
     defs = []
     for d in metrics.load_defs():
         missing = [t for t in d.requires if t not in available]
@@ -186,9 +195,11 @@ def main() -> int:
     t0 = time.perf_counter()
     results = [checks.run_all(con)]
     t1 = time.perf_counter()
-    results.append(external.check(con, available))
+    results.append(external.check(con, available - {"pbp"}))   # pbp는 외부(Savant·Chadwick) 검사 대상이 아니다
     if has_splits:
         results.append(retrosplits.check(con))
+    if has_pbp:
+        results.append(pbp.check(con))
     t2 = time.perf_counter()
     results += [metrics.check(con, d) for d in defs]
     t3 = time.perf_counter()
@@ -207,7 +218,8 @@ def main() -> int:
             "edition": "public" if args.public else "full",
             "savant": bool(available & {"savant_bat", "savant_pit", "savant_fld"}),
             "fielding": "frv_2016" if frv_from == 2016 else "total_zone",
-            "retrosheet": has_splits,
+            "splits": has_splits,
+            "retrosheet": has_splits or has_pbp,   # 출처 표시(고지문)를 켠다
         }
         export(con, defs, analysis_defs, edition)
 

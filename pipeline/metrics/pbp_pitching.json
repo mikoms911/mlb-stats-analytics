@@ -1,0 +1,39 @@
+{
+  "id": "pbp_pitching",
+  "group": "pitching",
+  "title": "상황 기록 (투구)",
+  "description": "Retrosheet 타석 단위 기록으로 잰 투수의 상황 가치. RE24는 상대한 타석의 득점 기대값 변화 합의 반대 부호(실점을 막은 만큼 +), WPA는 상대 타석에서 지킨 승리 확률의 합이다. gmLI는 구원 등판 때 처음 상대한 타석의 레버리지(평균 1) 평균으로, 마무리처럼 접전 끝판에 나오는 투수가 높다 — WAR 구원 몫의 레버리지에 이 실측값을 쓴다. 타석 기록이 그 팀-시즌 상대 타자의 90% 이상인 시즌만. 자료: Retrosheet.",
+  "sql": "pbp_pitching.sql",
+  "column_group": "advanced",
+  "requires": ["pbp"],
+  "params": { "min_coverage": 0.9 },
+  "outputs": [
+    {
+      "key": "re24P", "label": "RE24", "format": "dec1",
+      "expr": "SUM(re24)",
+      "career_expr": "CASE WHEN SUM(uncovered) = 0 THEN SUM(re24) END",
+      "description": "상황별 득점 기대값 기준 실점 억제 (평균 투수 = 0)"
+    },
+    {
+      "key": "wpaP", "label": "WPA", "format": "rate2",
+      "expr": "SUM(wpa)",
+      "career_expr": "CASE WHEN SUM(uncovered) = 0 THEN SUM(wpa) END",
+      "description": "상대 타석에서 지킨 승리 확률 (승 단위)"
+    },
+    {
+      "key": "gmLI", "label": "gmLI", "format": "rate2", "rate": true,
+      "expr": "SUM(li_sum) / NULLIF(SUM(apps), 0)",
+      "description": "구원 등판 시점 평균 레버리지 (1 = 평균, 마무리는 1.5–2)"
+    }
+  ],
+  "checks": [
+    {
+      "description": "값이 있는 팀별 행은 상대 타자 기록이 Lahman 상대 타자(BFP)의 90% 이상",
+      "sql": "SELECT * FROM pbp_pitching_stint WHERE re24 IS NOT NULL AND cov < {min_coverage}"
+    },
+    {
+      "description": "리베라 통산 구원 gmLI가 마무리 수준(1.4 이상, 실측 1.54) — 30세이브 이상 투수-시즌 중앙값이 1.55. 처음 둔 1.6은 기억에 의존한 값이라 LI 표를 Tango 기준 상태값(9회말 1점 뒤 무사 무주자 ≈ 3, 9회초 1점 앞 ≈ 2.4)과 대조해 확인한 뒤 낮췄다",
+      "sql": "SELECT * FROM (SELECT SUM(li_sum) / NULLIF(SUM(apps), 0) AS g FROM pbp_pitching_stint WHERE playerID = 'riverma01') WHERE g IS NULL OR g < 1.4"
+    }
+  ]
+}

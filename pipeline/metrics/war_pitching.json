@@ -2,13 +2,14 @@
   "id": "war_pitching",
   "group": "pitching",
   "title": "투수 WAR",
-  "description": "대체 선수 대비 승리 기여. RA9 판(Baseball-Reference식: 실점에서 뒤에 선 야수들의 수비 득점 몫을 되돌린 값)을 대표 WAR로 쓰고, FIP 판(FanGraphs식: 삼진·볼넷·피홈런만 투수 책임)을 따로 보여 준다. 예전에는 둘의 평균이었는데, 팀 승수 검증에서 평균은 팀 실점의 인플레이 타구 몫 절반을 아무에게도 배분하지 못해 RA9 판(수비 보정)으로 바꿨다. 통합 대체 수준(2,430경기당 1,000승, 투수 43%)에 맞춘다. 구원 투수의 레버리지는 세이브로 근사한다. 투수 자신의 타격은 타격 기록표 WAR에 있다.",
+  "description": "대체 선수 대비 승리 기여. RA9 판(Baseball-Reference식: 실점에서 뒤에 선 야수들의 수비 득점 몫을 되돌린 값)을 대표 WAR로 쓰고, FIP 판(FanGraphs식: 삼진·볼넷·피홈런만 투수 책임)을 따로 보여 준다. 예전에는 둘의 평균이었는데, 팀 승수 검증에서 평균은 팀 실점의 인플레이 타구 몫 절반을 아무에게도 배분하지 못해 RA9 판(수비 보정)으로 바꿨다. 통합 대체 수준(2,430경기당 1,000승, 투수 43%)에 맞춘다. 구원 투수의 레버리지(gmLI)는 Retrosheet 타석 기록에서 잰 실측값을 쓰고(구원 등판의 90% 이상을 찾은 시즌), 그 밖은 세이브로 근사한다. 투수 자신의 타격은 타격 기록표 WAR에 있다.",
   "sql": "war_pitching.sql",
   "column_group": "advanced",
   "params": {
     "min_fip_coverage": 0.8,
     "closer_li": 1.8,
     "full_closer_save_rate": 0.6,
+    "pbp_min_coverage": 0.9,
     "fip_weight": 0
   },
   "outputs": [

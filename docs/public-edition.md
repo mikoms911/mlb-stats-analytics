@@ -24,6 +24,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
 | WAR 수비 2016년~ | Savant FRV(실측) | Total Zone 근사(Lahman 수비 기록) |
 | WAR 수비 ~2015년 | Total Zone 근사 | 같음 (값 동일) |
 | Chadwick ID 매핑 | 씀(Savant 연결용) | 안 씀 |
+| 스플릿(1969~, Chadwick retrosplits·Retrosheet) | 있음 | 있음 (ODbL + Retrosheet 고지문 — 공개 가능) |
+| 수상·올스타·명예의 전당 (Lahman) | 있음 | 있음 |
 
 수비 출처는 `fld_source.frv_from` 한 값으로 정한다(`run.py`가 만든다): Savant FRV가 있으면 2016, 없으면 9999(전 기간 TZ).
 06단계 TZ 통산 배율 범위와 `war_batting.sql`의 FRV/TZ 선택이 이 값을 함께 쓴다.
@@ -44,6 +46,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
 - **bbref 통산 WAR 대조 목록**(`pipeline/reference/bwar_career.csv`) — Wikipedia 목록(CC BY-SA)에서 대조용으로만
 - **Total Zone 계수 7개**(`06_total_zone.sql`의 `tz_slope`)는 2016–25 Savant FRV에 맞춰 정한 상수다.
   Savant 자료 자체는 싣지 않지만, 정한 근거로 문서에 출처를 남겨 둔다
+- **Chadwick retrosplits**(스플릿) — ODbL 1.0. 원 자료 Retrosheet의 고지문("obtained free of charge from and is copyrighted by Retrosheet")을
+  눈에 띄게 다는 것이 조건 → 스플릿 표 아래와 화면 하단 두 곳에 원문 그대로
 - 공개판에는 "Savant 자료를 쓰지 않는다", 로컬판에는 "개인·비상업 열람 전용, 공개 배포 금지" 문구가 붙는다
 
 ## 검증

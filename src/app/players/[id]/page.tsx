@@ -14,6 +14,8 @@ import { PitchingStatsTable } from "@/components/PitchingStatsTable";
 import { FieldingStatsTable } from "@/components/FieldingStatsTable";
 import { RecordPlayerView } from "@/components/RecordPlayerView";
 import { CareerSummary } from "@/components/CareerSummary";
+import { PlayerHonors } from "@/components/PlayerHonors";
+import { SplitsTable } from "@/components/SplitsTable";
 import type { Metadata } from "next";
 
 function SectionHeading({ title, glossaryHash }: { title: string; glossaryHash: string }) {
@@ -33,8 +35,17 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return bio ? { title: bio.fullName } : {};
 }
 
-export default async function PlayerPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function PlayerPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ splitYear?: string }>;
+}) {
   const { id } = await params;
+  // 스플릿 연도 (없거나 잘못되면 통산 — SplitsTable이 기록 있는 해인지 다시 본다)
+  const splitYearParam = Number((await searchParams).splitYear);
+  const splitYear = Number.isInteger(splitYearParam) ? splitYearParam : null;
   const bio = getPlayerBio(id);
 
   if (!bio) notFound();
@@ -55,11 +66,17 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
       <BattingStatsTable seasons={battingSeasons} />
     </section>
   );
+  const battingSplits = battingSeasons.length > 0 && (
+    <SplitsTable group="batting" playerID={id} year={splitYear} />
+  );
   const pitchingSection = pitchingSeasons.length > 0 && (
     <section className="mb-10">
       <SectionHeading title="시즌별 투구 기록 (Standard Pitching)" glossaryHash="pitching" />
       <PitchingStatsTable seasons={pitchingSeasons} />
     </section>
+  );
+  const pitchingSplits = pitchingSeasons.length > 0 && (
+    <SplitsTable group="pitching" playerID={id} year={splitYear} />
   );
 
   return (
@@ -71,6 +88,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         lastSeason={lastSeason}
         latestSeason={getLatestSeasonYear()}
       />
+      <PlayerHonors playerID={id} />
       <CareerSummary
         playerID={id}
         primaryPosition={primaryPosition ?? null}
@@ -82,12 +100,15 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
       {primaryPosition === "P" ? (
         <>
           {pitchingSection}
+          {pitchingSplits}
           {battingSection}
         </>
       ) : (
         <>
           {battingSection}
+          {battingSplits}
           {pitchingSection}
+          {pitchingSplits}
         </>
       )}
 

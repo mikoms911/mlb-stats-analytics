@@ -102,6 +102,10 @@ data/lahman/*.csv
 - 상단 내비는 `components/MainNav.tsx`(점수판 초록, 현재 위치 `aria-current="page"`, 홈 밖에서는 선수 검색). 사이트 이름은 `lib/site.ts`
 - 선수 통산 요약 띠(`components/CareerSummary.tsx`)는 기록표 통산 행과 **같은 함수**로 값을 만든다 — 따로 계산하지 말 것
 - 홈(`/`)은 분석 결과를 읽어 `force-dynamic`이다(정적 페이지 아님)
+- 선수 페이지 수상·영예 줄(`components/PlayerHonors.tsx`)은 앱이 Lahman `AwardsPlayers`·`AllstarFull`·`HallOfFame`을 직접 읽는다(`lahman.ts`의 `getPlayerHonors`).
+  표시할 상은 `MAJOR_AWARDS`. 올스타는 경기 단위로 센다(1959–62년 두 경기 → 애런 25회, 공식 집계와 같다). 파일이 없으면 줄만 안 보인다
+- 스플릿 표(`components/SplitsTable.tsx`, `lib/splits.ts`)는 1969년~ Chadwick retrosplits(Retrosheet 기반) → 파이프라인 `splits_*.csv`.
+  **Retrosheet 고지문을 화면에 눈에 띄게 달아야 한다**(이용 조건) — 표 아래와 `SiteFooter`. 1969년 전에도 뛴 선수가 있어 기본 범위는 '통산'이 아니라 '합계' 
 - 선수 페이지 기록표 순서는 주 포지션으로 정한다(투수면 투구표 먼저). 각 표의 `<table>`에 `data-stat-table`(batting·pitching·fielding)이 있고
   `smoke_pages.py`는 순서가 아니라 이 속성으로 표를 찾는다 — 표를 새로 만들면 속성을 달 것
 
@@ -223,6 +227,7 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 #    People / Batting / Pitching / Fielding / Teams / TeamsFranchises + readme
 #    + Appearances · FieldingOFsplit (파이프라인 WAR 포지션 보정·Total Zone 전용 — 앱은 읽지 않는다)
 #    + HallOfFame · AwardsSharePlayers · BattingPost · PitchingPost (파이프라인 분석 전용)
+#    + AwardsPlayers · AllstarFull (선수 페이지 수상·올스타 — 배포 파일 이름이 readme의 AllStarFull과 대소문자가 다르다)
 
 # 4) pipeline/.venv/Scripts/python -I pipeline/run.py   ← 파생 지표 재생성 + bbref 대조
 #    (01_staging.sql이 쓰는 컬럼이 사라졌으면 여기서 실패한다)

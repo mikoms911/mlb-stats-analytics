@@ -501,6 +501,22 @@ FIP·RA9 평균은 인플레이 타구 몫의 절반을 투수에게서 빼는�
   'BFP < 아웃이면 미기록'으로 바꾼다. 영향은 통산 1,000이닝+ 8명(리더보드 10위 밖)의 통산 값이었다
 - ~~타격 기록표 컬럼이 40개를 넘었다~~ → **해결**: 기록표에 컬럼 묶음 탭(기본 · 세이버 · Statcast · 시대 보정 · 전체)
 
+## 스플릿 — Chadwick retrosplits (2026-12-11)
+
+```bash
+pipeline/.venv/Scripts/python -I pipeline/fetch_retrosplits.py   # data/raw/retrosplits (1969–2025, 4종 × 57시즌, 30MB)
+```
+
+- 받는 것: `splits/` 의 `batting-platoon`·`pitching-platoon`(상대 손)·`batting-byrunners`·`pitching-byrunners`(주자 상황).
+  `headtohead`(타자×투수, 시즌당 5MB)와 `daybyday`(경기별, 시즌당 25MB)는 받지 않는다 — 다음 단계(Retrosheet)에서
+- `retrosplits.py`가 정규 시즌(`PHASE = 'R'`)만 적재해 `rs_batting`·`rs_pitching` → `splits_batting.csv`·`splits_pitching.csv`
+- **ID 연결**: Retrosheet ID → Lahman `People.retroID`. People에 retroID 하나가 두 선수에 붙은 경우가 21건 있다
+  (예: `mille001` → `millebu02`·`milleed04`) → 그해 Lahman 기록이 있는 후보가 하나일 때만 붙인다(미연결 0%)
+- **검사**: 미연결 타석 ≤ 0.1% · 좌우 합 = 주자 없음+있음 합(선수-시즌마다 정확히) · Lahman 대조 타석 합 차 ≤ 0.2% ·
+  ±2타석 넘게 다른 시즌 ≤ 1%. 실측: 타자 0.017%·120/46,905시즌·홈런 차 0 / 투수(상대 타자 수 BFP) 0.000%·23/31,624
+- 라이선스: ODbL 1.0 + Retrosheet 고지문 → **공개판에도 쓴다**(`run.py --public`도 적재). 고지문은 표 아래·화면 하단에
+- 파일이 없으면 적재·출력을 건너뛰고 옛 `splits_*.csv`를 지운다. `edition.json`의 `retrosheet`가 출처 표시를 켠다
+
 ## 외부 데이터 조사 (2026-11-30 확인)
 
 | 출처 | 자동 수집 | 내용 |
@@ -514,6 +530,18 @@ FIP·RA9 평균은 인플레이 타구 몫의 절반을 투수에게서 빼는�
 - ID 연결: Lahman `People.bbrefID` → Chadwick `key_bbref` → `key_mlbam`(Savant)
 - Savant 투구 CSV의 `player_name`은 **타자** 이름이다. 투수는 `pitcher` ID로 찾을 것
 - 리더보드 CSV 헤더에 따옴표 안 쉼표(`"last_name, first_name"`)가 있다 → 파이프라인(DuckDB)에서만 읽고 앱에는 ID·숫자만
+
+### 선수 단위 추가 자료 후보 (2026-12-11 조사, 공개판에 쓸 수 있는지 기준)
+
+| 출처 | 내용 | 이용 조건 | 공개판 |
+|---|---|---|---|
+| Lahman 미사용 표 | AllStarFull·AwardsPlayers·FieldingPost·Salaries(~2016)·CollegePlaying(~2014)·Managers·Parks·HomeGames | CC BY-SA 3.0 (지금과 같음) | ✅ |
+| Retrosheet | 경기별 로그·타석 단위 기록(1910년대~, 니그로리그 일부) → 스플릿·연속 기록·RE24·WPA·실제 레버리지 | 상업 이용까지 허용, 조건은 고지문 "obtained free of charge from and is copyrighted by Retrosheet"를 눈에 띄게 | ✅ (고지문) |
+| Chadwick retrosplits | Retrosheet에서 만든 선수별 스플릿 | Retrosheet 고지문 따름 | ✅ |
+| Wikidata | 출생지·국적·학교·ID 교차표(P1825 bbref 등) | CC0 (공식 약관 확인 필요) | ✅ |
+| Seamheads 니그로리그 DB | 니그로리그 원 자료 | 재배포는 허가 필요(Lahman도 라이선스 받아 포함) | ❌ 직접은 불가, Lahman 경유는 가능 |
+| MLB Stats API(마이너리그 포함) | 현재 기록·마이너리그 | MLBAM 저작권 고지 — 개인·비상업 | ❌ |
+| Baseball-Reference·FanGraphs | bWAR·fWAR 등 | 데이터 이용 정책상 재배포 금지, 자동 요청 차단 | ❌ |
 
 ## 다음 단계 후보
 

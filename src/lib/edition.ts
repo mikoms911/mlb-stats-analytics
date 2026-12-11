@@ -20,6 +20,8 @@ export interface EditionInfo {
   savant: boolean;
   /** WAR 수비 출처: 2016~ FRV / 전 기간 Total Zone */
   fielding: "frv_2016" | "total_zone";
+  /** 스플릿(Chadwick retrosplits, Retrosheet 기반)이 들어 있나 */
+  retrosheet?: boolean;
 }
 
 let cached: EditionInfo | null = null;

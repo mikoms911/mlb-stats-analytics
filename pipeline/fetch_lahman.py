@@ -43,6 +43,8 @@ APP_FILES = {           # 앱(src/lib/lahman.ts)이 직접 읽는다
     "Fielding.csv": "InnOuts",
     "Teams.csv": "franchID",
     "TeamsFranchises.csv": "franchName",
+    "AwardsPlayers.csv": "awardID",      # 선수 페이지 수상 표시
+    "AllstarFull.csv": "gameNum",        # 선수 페이지 올스타 표시 (배포 파일 이름이 readme 표기 AllStarFull과 대소문자가 다르다)
 }
 PIPELINE_FILES = {      # 파이프라인만 읽는다 (WAR 포지션·Total Zone, 분석)
     "Appearances.csv": "G_dh",

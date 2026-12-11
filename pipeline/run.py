@@ -26,6 +26,7 @@ import analyses  # noqa: E402
 import checks  # noqa: E402
 import external  # noqa: E402
 import metrics  # noqa: E402
+import retrosplits  # noqa: E402
 
 # -I 모드에서는 PYTHONIOENCODING이 무시되므로 콘솔 한글 깨짐을 여기서 막는다.
 sys.stdout.reconfigure(encoding="utf-8")
@@ -106,6 +107,13 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
     # 분석: 뷰별 CSV + 목록(analysis/analyses.json)
     analyses.export(con, analysis_defs, ANALYSIS_DIR, copy_csv)
 
+    # 스플릿 (retrosplits). 없으면 옛 출력을 지운다 — 앱이 지난 실행의 스플릿을 읽지 않게
+    for name, query in retrosplits.export_queries().items():
+        if edition["retrosheet"]:
+            copy_csv(con, query, DERIVED_DIR / name)
+        elif (DERIVED_DIR / name).exists():
+            (DERIVED_DIR / name).unlink()
+
     # 판 정보: 앱이 출처 표시·공개판 표시에 쓴다
     info = DERIVED_DIR / "edition.json"
     info.write_text(json.dumps(edition, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -148,6 +156,10 @@ def main() -> int:
     print(f"  ✓ 수비 출처: {'2016~ Savant FRV, 그 전 Total Zone' if frv_from == 2016 else '전 기간 Total Zone (Lahman)'}")
     run_sql_stages(con)
 
+    # Chadwick retrosplits (Retrosheet 기반, ODbL) — 공개판에도 쓴다. 파일이 없으면 건너뜀
+    has_splits = retrosplits.load(con)
+    print(f"  {'✓ retrosplits: 1969~ 스플릿 적재' if has_splits else '· retrosplits 없음 (fetch_retrosplits.py 미실행)'}")
+
     defs = []
     for d in metrics.load_defs():
         missing = [t for t in d.requires if t not in available]
@@ -175,6 +187,8 @@ def main() -> int:
     results = [checks.run_all(con)]
     t1 = time.perf_counter()
     results.append(external.check(con, available))
+    if has_splits:
+        results.append(retrosplits.check(con))
     t2 = time.perf_counter()
     results += [metrics.check(con, d) for d in defs]
     t3 = time.perf_counter()
@@ -193,6 +207,7 @@ def main() -> int:
             "edition": "public" if args.public else "full",
             "savant": bool(available & {"savant_bat", "savant_pit", "savant_fld"}),
             "fielding": "frv_2016" if frv_from == 2016 else "total_zone",
+            "retrosheet": has_splits,
         }
         export(con, defs, analysis_defs, edition)
 

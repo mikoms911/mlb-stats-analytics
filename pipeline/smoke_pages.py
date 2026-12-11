@@ -145,6 +145,20 @@ PAGE_TEXT = [
     ("/players/martipe02", ">시대 보정</button>"),
     ("/analysis", "팀 승수"),
     ("/analysis/hof_jaws", "기준값"),        # 검증 목록이 페이지에 보인다
+    # 수상·영예 (Lahman AwardsPlayers·AllstarFull·HallOfFame) — 연속 연도는 범위로 묶는다
+    ("/players/mayswi01", "1957–68"),         # 골드글러브 12회
+    ("/players/bondsba01", "1992–93, 2001–04"),  # MVP 7회
+    ("/players/riverma01", "명예의 전당"),
+    # 스플릿 (Chadwick retrosplits, 1969~) — 값은 표 셀로 따로 본다(SPLIT_CELLS). 고지문은 필수
+    ("/players/judgeaa01", "obtained free of charge from and is copyrighted by Retrosheet"),
+]
+
+# (경로, 표 종류 data-stat-table, 구분 칸, 컬럼, 기대값) — 저지 2022: 타석 696 = 좌투 167 + 우투 529 (retrosplits 원본)
+SPLIT_CELLS = [
+    ("/players/judgeaa01?splitYear=2022", "splits-batting", "상대 좌투수", "PA", "167"),
+    ("/players/judgeaa01?splitYear=2022", "splits-batting", "상대 우투수", "HR", "48"),
+    ("/players/judgeaa01?splitYear=2022", "splits-batting", "상대 좌투수", "BA", ".274"),   # 37/135
+    ("/players/riverma01", "splits-pitching", "상대 좌타자", "PA", None),                    # 표가 있는지만
 ]
 
 SAVANT_PAGE_TEXT = [
@@ -343,6 +357,18 @@ def main() -> int:
         if got != value:
             failures.append(f"{label}: {got} (기대 {value})")
     print(f"  분석 표 {len(ANALYSIS_CELLS)}건 확인")
+
+    for path, kind, label, column, value in SPLIT_CELLS:
+        found = parse_tables(fetch(base, path)[1], kind)
+        if not found or column not in found[0][0]:
+            failures.append(f"스플릿 {path} {kind}: 표·컬럼 없음")
+            continue
+        head, rows = found[0]
+        row = next((r for r in rows if r[0][0] == label), None)
+        got = row[head.index(column)][0] if row else None
+        if row is None or (value is not None and got != value):
+            failures.append(f"스플릿 {path} {label} {column}: {got} (기대 {value})")
+    print(f"  스플릿 {len(SPLIT_CELLS)}건 확인")
 
     for path, text in page_text:
         if text not in html.unescape(fetch(base, path)[1]):

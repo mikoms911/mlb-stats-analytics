@@ -21,6 +21,18 @@ export function SiteFooter() {
           </a>
           (CC BY-SA)에서 대조용으로만 가져왔다.
         </p>
+        {info.retrosheet && (
+          <p>
+            스플릿(1969년~):{" "}
+            <a className="underline" href="https://github.com/chadwickbureau/retrosplits">Chadwick retrosplits</a> (
+            <a className="underline" href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>).{" "}
+            <span lang="en" className="font-medium text-gray-700">
+              The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested
+              parties may contact Retrosheet at{" "}
+              <a className="underline" href="https://www.retrosheet.org">www.retrosheet.org</a>.
+            </span>
+          </p>
+        )}
         {info.savant ? (
           <p className="text-amber-800">
             로컬 열람판: Statcast 지표와 2016년 이후 WAR 수비는 Baseball Savant(MLB Advanced Media) 자료다 — 개인·비상업

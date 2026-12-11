@@ -6,7 +6,7 @@
 ```
  [수집 — 네트워크, 가끔]                     [계산 — 오프라인, 매번 약 8초]
  fetch_external.py                           data/lahman/*.csv
-   Savant 리더보드 7종 × 2015–2025  ─┐         ──▶ sql/01_staging        타입 지정 적재 (쓰는 컬럼이 사라지면 여기서 실패)
+   Savant 리더보드 9종 × 2015–2025  ─┐         ──▶ sql/01_staging        타입 지정 적재 (쓰는 컬럼이 사라지면 여기서 실패)
    Chadwick ID register            ─┼▶ data/raw ──▶ sql/02_league         리그 평균 · 득점 환경 묶음 · wOBA 가중치 · FIP 상수
                                     │         ──▶ sql/03_batting_plus   OPS+ · wOBA · wRC+
                                     │         ──▶ sql/04_pitching_plus  ERA+ · FIP
@@ -229,7 +229,9 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 `award_mvp` · `award_cy`(수상 투표 vs WAR 1위) · `war_check`(WAR 검증: bbref 통산 대조) ·
 `three_outcomes`(삼진·볼넷·홈런 시계열) · `starter_workload`(완투·경기당 투수·선발 이닝 시계열) ·
 `home_advantage`(홈 승률) · `rule_changes`(2023 규칙 변경: 도루·좌우 BABIP) · `competitive_balance`(Noll–Scully 전력 평준화) ·
-`contact_rebound`(30세 이상 고컨택 타자의 컨택 부진 뒤 wRC+ — 유형별).
+`contact_rebound`(30세 이상 고컨택 타자의 컨택 부진 뒤 wRC+ — 유형별) ·
+`arm_slot_trend`·`arm_slot_compare`·`arm_slot_pitchers`(사이드암·언더핸드, Savant 팔 각도 — 로컬판) · `submarine_history`(언더핸드 투수 100년, 위키백과 명단).
+여러 분석이 같은 재료를 쓰면 공통 SQL을 앞에 둔다(`arm_slot_base.sql` → `arm_slot_ps`).
 공개 사이트 기준값 파일은 `pipeline/reference/`에 두고 SQL에서 `'{reference_dir}/파일.csv'`로 읽는다(출처는 그 폴더 README).
 
 **행 단위(grain)** — 키 컬럼과 앱이 키를 그리는 방식이 정해진다. 틀이 키 NULL·중복, ID가 원본에 있는지를 자동 검사한다
@@ -240,6 +242,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | `player_career` | playerID | 선수 링크 |
 | `team_season` | yearID, teamID, lgID | 연도 · 그해 팀 이름(현존 구단이면 로스터 링크) · 리그 |
 | `league_season` | yearID, lgID | 연도 · 리그 |
+| `category` | category | 구분(짧은 글자, 쉼표 금지) — 유형별 비교표처럼 묶음 단위 |
 
 **SQL** — `analysis_<id>` 테이블을 만든다(키 컬럼 + `columns[].key`, 그 밖의 컬럼은 정렬·필터용으로 둬도 된다).
 코어·사용자 지표 테이블과 staging의 분석용 테이블(`people · hall_of_fame · awards_share · batting_post · pitching_post`,
@@ -307,6 +310,17 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 - 결과(2026-12-12): 성적 유지 단타형 69% · 출루형 52% · 장타형 44% · 장타·출루형 39%, 성적이 떨어진 경우 반등률 27–35%(유형 간 차이 작음, 출루형은 26건 중 8건)
 - Lahman ID 주의: 조 수얼 = `seweljo01`(1932년 503타수 3삼진), `sewellu01`은 동생 루크 수얼
 
+**사이드암·언더핸드 투수** (`arm_slot_*`·`submarine_history`, 2026-12-12 사용자 요청: "왜 줄어드는지")
+- 팔 각도 기록은 2020년 Savant부터만 있다(Lahman·Retrosheet에는 없음). 2020년 전은 위키백과 'Submarine (baseball)' 명단(27명, `reference/submarine_pitchers.csv`)뿐이라
+  **전체 대비 비율은 2020년부터만** 내고, 그 전은 명단 투수의 쓰임새(선발/구원·시즌당 이닝)만 본다
+- 슬롯 경계(우리가 정함): 언더핸드 < 0° ≤ 사이드암 < 20° ≤ 로우 스리쿼터 < 35° ≤ 스리쿼터·오버핸드, 그 시즌 100구 이상.
+  0°는 위키백과가 언더핸드로 꼽은 2020년 이후 투수 6명이 모든 시즌 음수인 것으로 확인(기준값 검사)
+- 결과(2026-12-12): **전제와 달리 줄지 않았다.** 사이드암 투수 21명(2021) → 54명(2025), 이닝 비중 3.3% → 6.7%, 리그 평균 팔 각도 41.3° → 37.6°.
+  언더핸드는 7–13명으로 일정. 대신 '드문 이유'는 분명하다: 반대 손 타자 약점(OPS 격차 .089 vs 오버핸드 .033) → 선발 6.7% vs 26.8%, 시즌당 이닝 37–46 vs 57,
+  직구 구속 −5.1mph(언더핸드). 이닝당 성적은 오히려 좋다(ERA+ 122 vs 114) — 살아남은 투수만 남은 생존 편향 몫이 있다
+- 명단의 시대 변화: 1950년 전 데뷔 언더핸드 4명은 등판의 70%가 선발(시즌당 148이닝), 1950년 이후 데뷔 23명은 1.5–1.7%(시즌당 49이닝)
+- 스모크: Savant 분석 기대값은 로컬판 전용 `SAVANT_ANALYSIS_CELLS`, 공개판은 목록에 이 분석 제목이 없어야 한다(`PUBLIC_FORBIDDEN`)
+
 기준값 검사를 필수로 둔 이유: 분석 결과는 그럴듯해 보이는 것만으로 맞는지 알 수 없다. 예를 들어 `team_wins`는
 2016 TEX(95승, 득실차 +8)의 피타고라스 승수가 bbref 82승과 맞는지, 최적 고정 지수가 알려진 1.83 근처인지를 본다.
 `hof_jaws`는 1936년 첫 입성 5인·2025년 입성자·포지션 판정을, 수상 분석은 실제 수상자를 대조한다.
@@ -367,6 +381,8 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | sprint_speed | 2015– | 스프린트 속도 · 경쟁 주루 횟수 |
 | outs_above_average | 2016– | OAA |
 | fielding-run-value | 2016– | Fielding Run Value(득점 단위, 포수 프레이밍 포함) → **WAR 수비 성분** |
+| pitcher-arm-angles | 2020– | 시즌 평균 팔 각도(0° = 사이드암, 90° = 정 오버핸드, 음수 = 언더핸드) → 분석 `arm_slot_*` (`savant_arm`) |
+| pitch-arsenals (avg_speed) | 2020– | 구종별 평균 구속 — 포심·싱커 중 빠른 쪽을 직구 구속으로 `savant_arm`에 붙인다 |
 
 - **매핑 검증**: Savant가 계산한 wOBA와 우리가 Lahman으로 계산한 wOBA를 2,769시즌(300타석+)에 대조 —
   **상관 1.000, 평균 차 0.0028**. ID 매핑과 우리 wOBA 구현을 함께 확인한다. 매핑률 100%

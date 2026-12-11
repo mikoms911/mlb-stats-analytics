@@ -1,0 +1,182 @@
+{
+  "id": "arm_slot_compare",
+  "order": 121,
+  "title": "왜 드문가: 팔 슬롯 유형별 비교 (2020–)",
+  "summary": "사이드암·언더핸드는 이닝당 성적이 나쁘지 않은데도 왜 적은가 — 구속, 반대 손 타자 약점, 선발 비율, 시즌당 이닝을 슬롯별로 비교",
+  "description": "팔 각도는 Baseball Savant 실측(던지는 쪽 어깨 → 공 놓는 점 선과 수평선의 각도, 시즌 평균): 0° = 완전 사이드암, 90° = 정 오버핸드, 음수 = 어깨보다 낮은 데서 놓는 언더핸드(잠수함). 2020년부터만 있다. 슬롯 경계는 우리가 정했다: 언더핸드 0° 미만 · 사이드암 0–20° · 로우 스리쿼터 20–35° · 스리쿼터·오버핸드 35° 이상. 0° 경계는 위키백과가 언더핸드로 꼽은 투수 6명이 2020년 뒤 모든 시즌 음수인 것으로 확인했다. 그 시즌 100구 이상 던진 투수만 센다. Savant 자료라 로컬판 전용. 2020–2025년 투수-시즌을 합쳐 비교한다. ERA+·FIP는 이닝 가중 평균, 플래툰 격차 = 반대 손 타자에게 허용한 OPS − 같은 손 타자에게 허용한 OPS(Chadwick retrosplits). 주의: 메이저리그에 남은 사이드암·언더핸드는 그 유형 중에서도 살아남은 투수들이다(생존 편향) — 이닝당 성적이 좋게 나오는 데는 이 몫이 있다.",
+  "grain": "category",
+  "sql": [
+    "arm_slot_base.sql",
+    "arm_slot_compare.sql"
+  ],
+  "params": {
+    "min_pitches": 100,
+    "under_max": 0,
+    "side_max": 20,
+    "low_max": 35
+  },
+  "requires": [
+    "savant_arm",
+    "player_ids"
+  ],
+  "columns": [
+    {
+      "key": "n",
+      "label": "투수-시즌",
+      "format": "int"
+    },
+    {
+      "key": "share",
+      "label": "비율",
+      "format": "pct"
+    },
+    {
+      "key": "angle",
+      "label": "팔 각도",
+      "format": "dec1",
+      "description": "평균 (°)"
+    },
+    {
+      "key": "velo",
+      "label": "직구 구속",
+      "format": "dec1",
+      "description": "포심·싱커 중 빠른 쪽 (mph)"
+    },
+    {
+      "key": "k_pct",
+      "label": "삼진%",
+      "format": "pct"
+    },
+    {
+      "key": "bb_pct",
+      "label": "볼넷%",
+      "format": "pct"
+    },
+    {
+      "key": "eraplus",
+      "label": "ERA+",
+      "format": "int",
+      "description": "이닝 가중 평균"
+    },
+    {
+      "key": "fip",
+      "label": "FIP",
+      "format": "rate2"
+    },
+    {
+      "key": "ops_same",
+      "label": "OPS 같은 손",
+      "format": "avg",
+      "description": "같은 손 타자에게 허용한 OPS"
+    },
+    {
+      "key": "ops_opp",
+      "label": "OPS 반대 손",
+      "format": "avg",
+      "description": "반대 손 타자에게 허용한 OPS"
+    },
+    {
+      "key": "platoon_gap",
+      "label": "플래툰 격차",
+      "format": "avg",
+      "description": "반대 손 − 같은 손 허용 OPS"
+    },
+    {
+      "key": "opp_share",
+      "label": "반대 손 상대 비율",
+      "format": "pct",
+      "description": "상대한 타자 중 반대 손 비율 — 낮을수록 감독이 반대 손 타자를 피하게 쓴다"
+    },
+    {
+      "key": "gs_share",
+      "label": "선발 비율",
+      "format": "pct",
+      "description": "선발 등판 ÷ 등판"
+    },
+    {
+      "key": "ip_per",
+      "label": "시즌당 이닝",
+      "format": "dec1"
+    },
+    {
+      "key": "came_back",
+      "label": "다음 해 복귀",
+      "format": "pct",
+      "description": "다음 시즌에도 메이저리그에서 던진 비율 (최근 시즌 제외)"
+    },
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "dec1"
+    },
+    {
+      "key": "rhp_share",
+      "label": "우투",
+      "format": "pct"
+    }
+  ],
+  "views": [
+    {
+      "id": "all",
+      "label": "슬롯별",
+      "order_by": "slot_order",
+      "limit": 10
+    }
+  ],
+  "stats": [
+    {
+      "key": "velo_gap",
+      "label": "직구 구속: 언더핸드 − 오버핸드",
+      "format": "signed1",
+      "description": "mph",
+      "sql": "SELECT (SELECT velo FROM analysis_arm_slot_compare WHERE slot_order = 1) - (SELECT velo FROM analysis_arm_slot_compare WHERE slot_order = 4)"
+    },
+    {
+      "key": "platoon_low",
+      "label": "플래툰 격차 (사이드·언더)",
+      "format": "avg",
+      "sql": "SELECT AVG(ops_opp - ops_same) FROM arm_slot_ps WHERE slot_order <= 2"
+    },
+    {
+      "key": "platoon_over",
+      "label": "플래툰 격차 (오버핸드)",
+      "format": "avg",
+      "sql": "SELECT platoon_gap FROM analysis_arm_slot_compare WHERE slot_order = 4"
+    },
+    {
+      "key": "gs_low",
+      "label": "선발 비율 (사이드·언더)",
+      "format": "pct",
+      "sql": "SELECT SUM(gs)::DOUBLE / SUM(g) FROM arm_slot_ps WHERE slot_order <= 2"
+    },
+    {
+      "key": "gs_over",
+      "label": "선발 비율 (오버핸드)",
+      "format": "pct",
+      "sql": "SELECT gs_share FROM analysis_arm_slot_compare WHERE slot_order = 4"
+    },
+    {
+      "key": "era_low",
+      "label": "ERA+ (사이드·언더)",
+      "format": "int",
+      "sql": "SELECT SUM(eraplus * ipouts) / SUM(CASE WHEN eraplus IS NOT NULL THEN ipouts END) FROM arm_slot_ps WHERE slot_order <= 2"
+    },
+    {
+      "key": "era_over",
+      "label": "ERA+ (오버핸드)",
+      "format": "int",
+      "sql": "SELECT eraplus FROM analysis_arm_slot_compare WHERE slot_order = 4"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "위키백과 '언더핸드(잠수함) 투수' 명단 가운데 2020년 이후 던진 6명(타일러 로저스·라이언 톰프슨·팀 힐·애덤 심버·대런 오데이·조 스미스)은 Savant 팔 각도로도 모든 시즌 언더핸드로 분류된다",
+      "sql": "SELECT r.p FROM (VALUES ('rogerty01'), ('thompry02'), ('hillti01'), ('cimbead01'), ('odayda01'), ('smithjo05')) r(p) WHERE NOT EXISTS (SELECT 1 FROM arm_slot_ps a WHERE a.playerID = r.p) UNION ALL SELECT playerID || ' ' || yearID FROM arm_slot_ps WHERE playerID IN (SELECT p FROM (VALUES ('rogerty01'), ('thompry02'), ('hillti01'), ('cimbead01'), ('odayda01'), ('smithjo05')) r(p)) AND slot_order <> 1"
+    },
+    {
+      "description": "슬롯 4종이 다 있고 투수-시즌 합 = 재료 표 행 수, 비율 합 = 1",
+      "sql": "SELECT COUNT(*), SUM(n), SUM(share) FROM analysis_arm_slot_compare HAVING COUNT(*) <> 4 OR SUM(n) <> (SELECT COUNT(*) FROM arm_slot_ps) OR ABS(SUM(share) - 1) > 1e-9"
+    }
+  ]
+}

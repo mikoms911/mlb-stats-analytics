@@ -50,6 +50,8 @@ function keyColumns(a: AnalysisDef): { label: string; render: (r: AnalysisRow) =
       return [player, year];
     case "player_career":
       return [player];
+    case "category":
+      return [{ label: "구분", render: (r) => r.category }];
   }
 }
 

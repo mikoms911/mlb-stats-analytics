@@ -1,0 +1,158 @@
+{
+  "id": "arm_slot_trend",
+  "order": 120,
+  "title": "사이드암·언더핸드는 줄고 있나: 팔 각도 분포 (2020–)",
+  "summary": "모든 투수의 팔 각도를 실측한 2020년부터, 사이드암·언더핸드 투수의 비율과 이닝 비중, 리그 평균 팔 각도·직구 구속의 변화",
+  "description": "팔 각도는 Baseball Savant 실측(던지는 쪽 어깨 → 공 놓는 점 선과 수평선의 각도, 시즌 평균): 0° = 완전 사이드암, 90° = 정 오버핸드, 음수 = 어깨보다 낮은 데서 놓는 언더핸드(잠수함). 2020년부터만 있다. 슬롯 경계는 우리가 정했다: 언더핸드 0° 미만 · 사이드암 0–20° · 로우 스리쿼터 20–35° · 스리쿼터·오버핸드 35° 이상. 0° 경계는 위키백과가 언더핸드로 꼽은 투수 6명이 2020년 뒤 모든 시즌 음수인 것으로 확인했다. 그 시즌 100구 이상 던진 투수만 센다. Savant 자료라 로컬판 전용. 2020년은 60경기 시즌이라 투수 수가 적고 비율이 흔들린다 — 변화는 2021년과 비교했다.",
+  "grain": "league_season",
+  "sql": [
+    "arm_slot_base.sql",
+    "arm_slot_trend.sql"
+  ],
+  "params": {
+    "min_pitches": 100,
+    "under_max": 0,
+    "side_max": 20,
+    "low_max": 35
+  },
+  "requires": [
+    "savant_arm",
+    "player_ids"
+  ],
+  "columns": [
+    {
+      "key": "n_pitchers",
+      "label": "투수",
+      "format": "int",
+      "description": "그 시즌 100구 이상"
+    },
+    {
+      "key": "n_side",
+      "label": "사이드암",
+      "format": "int",
+      "description": "팔 각도 0–20°"
+    },
+    {
+      "key": "n_under",
+      "label": "언더핸드",
+      "format": "int",
+      "description": "팔 각도 0° 미만"
+    },
+    {
+      "key": "side_share",
+      "label": "사이드암 비율",
+      "format": "pct"
+    },
+    {
+      "key": "under_share",
+      "label": "언더핸드 비율",
+      "format": "pct"
+    },
+    {
+      "key": "low_ip_share",
+      "label": "두 유형 이닝 비중",
+      "format": "pct",
+      "description": "사이드암 + 언더핸드가 던진 이닝 ÷ 전체 이닝"
+    },
+    {
+      "key": "avg_angle",
+      "label": "평균 팔 각도",
+      "format": "dec1",
+      "description": "투구 수 가중 평균 (°)"
+    },
+    {
+      "key": "velo_all",
+      "label": "직구 구속 (전체)",
+      "format": "dec1",
+      "description": "포심·싱커 중 빠른 쪽, 투수 평균 (mph)"
+    },
+    {
+      "key": "velo_low",
+      "label": "직구 구속 (사이드·언더)",
+      "format": "dec1"
+    }
+  ],
+  "charts": [
+    {
+      "id": "share",
+      "title": "사이드암·언더핸드 투수 비율과 이닝 비중",
+      "x": "yearID",
+      "series": [
+        "side_share",
+        "under_share",
+        "low_ip_share"
+      ]
+    },
+    {
+      "id": "angle",
+      "title": "리그 평균 팔 각도 (투구 수 가중, °)",
+      "x": "yearID",
+      "series": [
+        "avg_angle"
+      ],
+      "y_min": 30,
+      "description": "낮아질수록 사이드암 쪽"
+    },
+    {
+      "id": "velo",
+      "title": "직구 구속: 전체 투수 vs 사이드암·언더핸드 (mph)",
+      "x": "yearID",
+      "series": [
+        "velo_all",
+        "velo_low"
+      ],
+      "y_min": 85
+    }
+  ],
+  "views": [
+    {
+      "id": "years",
+      "label": "연도별",
+      "order_by": "yearID",
+      "limit": 50
+    }
+  ],
+  "stats": [
+    {
+      "key": "side21",
+      "label": "사이드암 투수 2021",
+      "format": "int",
+      "sql": "SELECT n_side FROM analysis_arm_slot_trend WHERE yearID = 2021"
+    },
+    {
+      "key": "side25",
+      "label": "사이드암 투수 (최근)",
+      "format": "int",
+      "sql": "SELECT n_side FROM analysis_arm_slot_trend ORDER BY yearID DESC LIMIT 1"
+    },
+    {
+      "key": "under_avg",
+      "label": "언더핸드 투수 (시즌 평균)",
+      "format": "dec1",
+      "sql": "SELECT AVG(n_under) FROM analysis_arm_slot_trend WHERE yearID >= 2021"
+    },
+    {
+      "key": "angle_change",
+      "label": "평균 팔 각도 변화 (2021→최근, °)",
+      "format": "signed1",
+      "sql": "SELECT (SELECT avg_angle FROM analysis_arm_slot_trend ORDER BY yearID DESC LIMIT 1) - (SELECT avg_angle FROM analysis_arm_slot_trend WHERE yearID = 2021)"
+    },
+    {
+      "key": "velo_gap",
+      "label": "직구 구속 차 (사이드·언더 − 전체, mph)",
+      "format": "signed1",
+      "sql": "SELECT AVG(velo_low - velo_all) FROM analysis_arm_slot_trend"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "타일러 로저스(자이언츠 잠수함)는 2021–2025년 매 시즌 300구 이상 투수 가운데 팔 각도가 가장 낮다(−59°~−64°)",
+      "sql": "SELECT year FROM (SELECT year, ARG_MIN(i.playerID, s.arm_angle) AS lowest FROM savant_arm s JOIN player_ids i USING (mlbam) WHERE s.n_pitches >= 300 AND s.year BETWEEN 2021 AND 2025 GROUP BY year) WHERE lowest <> 'rogerty01' UNION ALL SELECT 0 WHERE (SELECT COUNT(DISTINCT year) FROM savant_arm WHERE year BETWEEN 2021 AND 2025) < 5"
+    },
+    {
+      "description": "2020–최근 시즌이 빠짐없이 있고 비율이 0–1, 투수 수가 400명 이상",
+      "sql": "SELECT y FROM range(2020, (SELECT MAX(year) + 1 FROM savant_arm)) t(y) WHERE NOT EXISTS (SELECT 1 FROM analysis_arm_slot_trend a WHERE a.yearID = t.y) UNION ALL SELECT yearID FROM analysis_arm_slot_trend WHERE n_pitchers < 400 OR side_share NOT BETWEEN 0 AND 1 OR low_ip_share NOT BETWEEN 0 AND 1"
+    }
+  ]
+}

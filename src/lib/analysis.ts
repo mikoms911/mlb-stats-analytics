@@ -11,7 +11,7 @@ import { DERIVED_DIR } from "./edition";
 const ANALYSIS_DIR = path.join(DERIVED_DIR, "analysis");
 
 /** 행 단위 — pipeline/analyses.py 의 GRAINS 와 같아야 한다 */
-export type AnalysisGrain = "player_season" | "player_career" | "team_season" | "league_season";
+export type AnalysisGrain = "player_season" | "player_career" | "team_season" | "league_season" | "category";
 
 import type { AnalysisFormat } from "./analysisFormat";
 export type { AnalysisFormat } from "./analysisFormat";

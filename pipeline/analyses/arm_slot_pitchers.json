@@ -1,0 +1,147 @@
+{
+  "id": "arm_slot_pitchers",
+  "order": 122,
+  "title": "사이드암·언더핸드 투수 성적 (2020–)",
+  "summary": "팔 각도 20° 미만 투수들의 시즌별 성적 — 구속, ERA+, 같은 손·반대 손 타자 상대 OPS",
+  "description": "팔 각도는 Baseball Savant 실측(던지는 쪽 어깨 → 공 놓는 점 선과 수평선의 각도, 시즌 평균): 0° = 완전 사이드암, 90° = 정 오버핸드, 음수 = 어깨보다 낮은 데서 놓는 언더핸드(잠수함). 2020년부터만 있다. 슬롯 경계는 우리가 정했다: 언더핸드 0° 미만 · 사이드암 0–20° · 로우 스리쿼터 20–35° · 스리쿼터·오버핸드 35° 이상. 0° 경계는 위키백과가 언더핸드로 꼽은 투수 6명이 2020년 뒤 모든 시즌 음수인 것으로 확인했다. 그 시즌 100구 이상 던진 투수만 센다. Savant 자료라 로컬판 전용. 반대 손 타자 OPS가 같은 손보다 크게 높으면 플래툰 약점이 큰 투수다.",
+  "grain": "player_season",
+  "sql": [
+    "arm_slot_base.sql",
+    "arm_slot_pitchers.sql"
+  ],
+  "params": {
+    "min_pitches": 100,
+    "under_max": 0,
+    "side_max": 20,
+    "low_max": 35
+  },
+  "requires": [
+    "savant_arm",
+    "player_ids"
+  ],
+  "columns": [
+    {
+      "key": "slot",
+      "label": "슬롯",
+      "format": "text"
+    },
+    {
+      "key": "throws",
+      "label": "투",
+      "format": "text"
+    },
+    {
+      "key": "arm_angle",
+      "label": "팔 각도",
+      "format": "dec1"
+    },
+    {
+      "key": "fb_velo",
+      "label": "직구 구속",
+      "format": "dec1"
+    },
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "int"
+    },
+    {
+      "key": "g",
+      "label": "등판",
+      "format": "int"
+    },
+    {
+      "key": "gs",
+      "label": "선발",
+      "format": "int"
+    },
+    {
+      "key": "ip",
+      "label": "이닝",
+      "format": "dec1"
+    },
+    {
+      "key": "eraplus",
+      "label": "ERA+",
+      "format": "int"
+    },
+    {
+      "key": "fip",
+      "label": "FIP",
+      "format": "rate2"
+    },
+    {
+      "key": "k_pct",
+      "label": "삼진%",
+      "format": "pct"
+    },
+    {
+      "key": "ops_same",
+      "label": "OPS 같은 손",
+      "format": "avg"
+    },
+    {
+      "key": "ops_opp",
+      "label": "OPS 반대 손",
+      "format": "avg"
+    }
+  ],
+  "views": [
+    {
+      "id": "under",
+      "label": "언더핸드",
+      "where": "slot_order = 1",
+      "order_by": "yearID DESC, arm_angle",
+      "limit": 200
+    },
+    {
+      "id": "side",
+      "label": "사이드암",
+      "where": "slot_order = 2",
+      "order_by": "yearID DESC, arm_angle",
+      "limit": 200
+    },
+    {
+      "id": "best",
+      "label": "좋은 시즌 (40이닝+)",
+      "where": "ip >= 40",
+      "order_by": "eraplus DESC",
+      "limit": 50
+    },
+    {
+      "id": "starters",
+      "label": "선발로 쓰인 시즌",
+      "where": "gs >= 10",
+      "order_by": "ip DESC",
+      "limit": 50,
+      "description": "10경기 이상 선발 — 드물다"
+    }
+  ],
+  "stats": [
+    {
+      "key": "n_under",
+      "label": "언더핸드 투수-시즌",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_arm_slot_pitchers WHERE slot_order = 1"
+    },
+    {
+      "key": "n_side",
+      "label": "사이드암 투수-시즌",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_arm_slot_pitchers WHERE slot_order = 2"
+    },
+    {
+      "key": "n_start",
+      "label": "10선발 이상 시즌",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_arm_slot_pitchers WHERE gs >= 10"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "위키백과 '언더핸드(잠수함) 투수' 명단 가운데 2020년 이후 던진 6명(타일러 로저스·라이언 톰프슨·팀 힐·애덤 심버·대런 오데이·조 스미스)은 Savant 팔 각도로도 모든 시즌 언더핸드로 분류된다",
+      "sql": "SELECT r.p FROM (VALUES ('rogerty01'), ('thompry02'), ('hillti01'), ('cimbead01'), ('odayda01'), ('smithjo05')) r(p) WHERE NOT EXISTS (SELECT 1 FROM arm_slot_ps a WHERE a.playerID = r.p) UNION ALL SELECT playerID || ' ' || yearID FROM arm_slot_ps WHERE playerID IN (SELECT p FROM (VALUES ('rogerty01'), ('thompry02'), ('hillti01'), ('cimbead01'), ('odayda01'), ('smithjo05')) r(p)) AND slot_order <> 1"
+    }
+  ]
+}

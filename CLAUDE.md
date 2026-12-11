@@ -135,7 +135,7 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
 - 수비 출처는 `fld_source.frv_from`(Savant FRV 있으면 2016, 없으면 9999)로 정한다 — SQL에 2016을 직접 쓰지 말 것
 - **사용자 지표**(현재: 시대 보정·압도도·Statcast·WAR, 타격·투구 각각)는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
   앱 코드를 고치지 말 것. 용어집은 정적 페이지라 지표 추가 후 **다시 빌드**해야 보인다
-- **분석**(`pipeline/analyses/<id>.json + .sql`)은 질문 하나에 결과 표 하나 → `/analysis/<id>`. 행 단위(grain: player_season·player_career·team_season·league_season)가
+- **분석**(`pipeline/analyses/<id>.json + .sql`)은 질문 하나에 결과 표 하나 → `/analysis/<id>`. 행 단위(grain: player_season·player_career·team_season·league_season·category)가
   키 컬럼을 정하고, **알려진 값과 대조하는 `reference: true` 검사가 없으면 정의가 거부된다**. 앱 코드를 고치지 말 것.
   시계열은 정의에 `charts[]`를 쓰면 표 위에 선 그래프가 붙는다(선 3개까지, 한 그래프 안 같은 단위만 — 이중 축 금지). 상세는 `pipeline/README.md` '그래프'
 - 파생값이 없으면 키마다 `null`을 돌려준다. `{}`(→ undefined)를 돌려주면 리더보드 정렬이 NaN 비교로 깨진다(실제 버그)

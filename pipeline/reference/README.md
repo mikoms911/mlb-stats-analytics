@@ -14,3 +14,14 @@
 | ID | 이름(악센트 제거)을 Lahman `nameFirst nameLast`에 맞추고, 같은 이름이 여럿이면 우리 통산 WAR이 가장 큰 선수. 수동 지정 5명: Grover Cleveland Alexander → `alexape01`, Ferguson Jenkins → `jenkife01`, Charles Radbourn → `radboch01`, John Montgomery Ward → `wardjo01`, Jimmy Wynn → `wynnji01` |
 
 bbref는 자동 요청을 막아(403) 원 사이트에서 직접 받지 못했다. 값이 의심되면 bbref 선수 페이지에서 확인할 것.
+
+## `submarine_pitchers.csv` — 언더핸드(잠수함) 투수 명단
+
+| 항목 | 내용 |
+|---|---|
+| 출처 | Wikipedia "Submarine (baseball)" 문서의 'Submarine pitchers' 절(현역 MLB + 은퇴 선수). CC BY-SA 4.0 |
+| 시점 | 2026-12-12 받음 |
+| 범위 | 메이저리그 등판 기록이 있는 27명. NPB·KBO·CPBL에서만 뛴 선수(다카하시 레이·박종훈 등 11명)는 Lahman에 없어 뺐다 |
+| ID | 이름을 Lahman `nameFirst nameLast`에 맞췄다. 동명이인은 투구 연도로 가렸다: Ted Abernathy → `abernte02`(1955–72, `abernte01`은 1942–44의 다른 투수), Joe Smith → `smithjo05`(2007–22) |
+| 쓰는 곳 | 분석 `submarine_history`(명단 투수의 시대별 쓰임새). 이름이 알려진 투수만 실려 있어 **전체 대비 비율에는 쓰지 않는다** |
+| 대조 | 2020년 이후 뛴 6명(로저스·톰프슨·힐·심버·오데이·조 스미스)은 Savant 팔 각도가 모든 시즌 음수(언더핸드) — 분석 `arm_slot_*`의 0° 경계 근거 |

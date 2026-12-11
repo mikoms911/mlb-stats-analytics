@@ -16,6 +16,7 @@ SQL 계약
   player_career   playerID                  선수 링크
   team_season     yearID, teamID, lgID      연도 + 팀 이름(그해 이름, 현존 구단이면 링크) + 리그
   league_season   yearID, lgID              연도 + 리그
+  category        category                  구분(짧은 글자 — 쉼표 금지). 유형별 비교표처럼 묶음 단위로 볼 때
   틀이 자동으로 검사한다: 키 컬럼 존재·NULL 없음·키 중복 없음·선수/팀 ID가 원본에 있음.
 
 출력 (data/derived/analysis/)
@@ -59,6 +60,7 @@ GRAINS: dict[str, list[str]] = {
     "player_career": ["playerID"],
     "team_season": ["yearID", "teamID", "lgID"],
     "league_season": ["yearID", "lgID"],
+    "category": ["category"],
 }
 
 # 앱이 아는 표시 형식 (src/lib/analysis.ts 의 formatAnalysisValue)
@@ -277,6 +279,10 @@ def _grain_checks(con: duckdb.DuckDBPyConnection, d: AnalysisDef) -> list[str]:
         n = con.execute(f"SELECT COUNT(*) FROM {d.table} ANTI JOIN teams USING (yearID, teamID, lgID)").fetchone()[0]
         if n:
             problems.append(f"Teams에 없는 (연도, 팀, 리그) {n}개")
+    if d.grain == "category":
+        n = con.execute(f"SELECT COUNT(*) FROM {d.table} WHERE regexp_matches(category::VARCHAR, '[,\"\\n]')").fetchone()[0]
+        if n:
+            problems.append(f"category: 쉼표·따옴표가 든 값 {n}개 (앱 CSV 리더가 못 읽는다)")
     # player 형식 컬럼의 값도 선수여야 한다 (앱이 이름을 찾는다)
     for c in d.columns:
         if c.format == "player":

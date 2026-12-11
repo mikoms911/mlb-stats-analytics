@@ -75,7 +75,14 @@ export default function AnalysisLineChart({
   const lastX = xs[xs.length - 1];
   // 오른쪽 끝까지 이어지는 선만 끝에 이름표를 단다(중간에 끝나는 선은 범례로)
   const endLabeled = lines.map((l) => l.values[l.values.length - 1] !== null);
-  const right = endLabeled.some(Boolean) && lines.length > 1 ? (narrow ? 64 : 84) : 12;
+  // 선 끝 이름표 자리: 가장 긴 이름에 맞춘다(한글은 글자당 약 10px, 그 밖 6px — 좁은 화면은 글자가 작다)
+  const textWidth = (t: string) => [...t].reduce((w, c) => w + (c.charCodeAt(0) > 0x2000 ? 10 : 6), 0);
+  const labelRoom = Math.max(
+    0,
+    ...lines.filter((_, i) => endLabeled[i]).map((l) => textWidth(l.label) * (narrow ? 0.9 : 1)),
+  );
+  const right =
+    endLabeled.some(Boolean) && lines.length > 1 ? Math.min(narrow ? 110 : 150, Math.round(labelRoom) + 20) : 12;
   const plotW = width - LEFT - right;
   const plotH = HEIGHT - TOP - BOTTOM;
 
@@ -97,7 +104,7 @@ export default function AnalysisLineChart({
   for (let k = 0; y0 + k * yStep <= yMax + 1e-9; k++) yTicks.push(y0 + k * yStep);
   // 가로축: 눈금 사이 60px 이상이 되는 가장 작은 간격
   const span = lastX - x0;
-  const xStep = [5, 10, 20, 25, 50, 100].find((s) => (s / Math.max(1, span)) * plotW >= (narrow ? 44 : 60)) ?? 100;
+  const xStep = [1, 2, 5, 10, 20, 25, 50, 100].find((s) => (s / Math.max(1, span)) * plotW >= (narrow ? 44 : 60)) ?? 100;
   const xTicks: number[] = [];
   for (let t = Math.ceil(x0 / xStep) * xStep; t <= lastX; t += xStep) xTicks.push(t);
 
@@ -127,7 +134,6 @@ export default function AnalysisLineChart({
   // 사건 표시: 이름표 폭을 어림해 겹치면 다음 줄로. 좁은 화면은 연도만(전체 이름은 마우스를 올리면)
   const shownEvents = events.filter((e) => e.x >= x0 && e.x <= lastX);
   const eventText = (e: { x: number; label: string }) => (narrow ? String(e.x) : `${e.x} ${e.label}`);
-  const textWidth = (t: string) => [...t].reduce((w, c) => w + (c.charCodeAt(0) > 0x2000 ? 10 : 6), 0);
   const eventRows: number[] = [];
   const rowEnd = [-Infinity, -Infinity];
   for (const e of shownEvents) {

@@ -36,6 +36,7 @@ STATUS = {
     "/analysis/three_outcomes": 200, "/analysis/starter_workload?view=bogus": 200,
     "/analysis/home_advantage": 200, "/analysis/rule_changes": 200, "/analysis/competitive_balance": 200,
     "/analysis/contact_rebound?view=power_obp": 200,
+    "/analysis/submarine_history": 200,
     "/analysis/award_mvp?view=bogus": 200,   # 없는 뷰는 첫 뷰로 폴백
     "/analysis/__nope__": 404,
 }
@@ -69,6 +70,17 @@ ANALYSIS_CELLS = [
     ("/analysis/contact_rebound?view=obp", 0, "선수", "John Olerud"),       # 출루형 반등 — 2000 wRC+ 134 → 117 → 135
     ("/analysis/contact_rebound?view=obp", 0, "결과", "반등"),
     ("/analysis/contact_rebound?view=obp", 0, "wRC+ 다음 해", "135"),
+    ("/analysis/submarine_history", 0, "선수", "Jack Warhop"),            # 위키백과 명단, 1908 데뷔 선발형
+    ("/analysis/submarine_history", 7, "세이브", "244"),                  # 퀴즌베리 (데뷔 순 8번째)
+]
+# 로컬판 전용 분석 (Savant 팔 각도 — 공개판에는 페이지가 없다)
+SAVANT_ANALYSIS_CELLS = [
+    ("/analysis/arm_slot_trend", 1, "사이드암", "21"),                    # 2021
+    ("/analysis/arm_slot_trend", 5, "사이드암", "54"),                    # 2025 — 줄지 않고 늘었다
+    ("/analysis/arm_slot_compare", 0, "구분", "언더핸드"),
+    ("/analysis/arm_slot_compare", 0, "ERA+", "133"),
+    ("/analysis/arm_slot_compare", 3, "선발 비율", "26.8%"),              # 스리쿼터·오버핸드
+    ("/analysis/arm_slot_pitchers?view=starters", 0, "선수", "Luis Castillo"),  # 2023 33선발 197이닝 — 선발 사이드암
 ]
 
 # (선수, 표 종류[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)
@@ -226,6 +238,7 @@ PUBLIC_FORBIDDEN = [
     ("/players/judgeaa01", "xwOBA"), ("/players/judgeaa01", "Barrel%"), ("/players/judgeaa01", ">Statcast</button>"),
     ("/players/skenepa01", "xERA"), ("/glossary", "xwOBA"), ("/leaders?view=career", "xwOBA"),
     ("/", "로컬 열람판"),
+    ("/analysis", "팔 각도 분포"), ("/analysis", "팔 슬롯 유형별 비교"),
 ]
 # 공개판 기대값: 2016년 이후 수비도 Total Zone (로컬판 FRV 값과 다르다)
 PUBLIC_TABLE_CELLS = [
@@ -301,6 +314,7 @@ def main() -> int:
     global MANIFEST
     forbidden: list[tuple[str, str]] = []
     table_cells, leaders, page_text = TABLE_CELLS, LEADERS, PAGE_TEXT
+    analysis_cells = ANALYSIS_CELLS
     if args.edition == "public":
         MANIFEST = DATA_DIR / "derived-public" / "custom" / "metrics.json"
         if savant_available():
@@ -314,8 +328,9 @@ def main() -> int:
         table_cells = TABLE_CELLS + SAVANT_TABLE_CELLS
         leaders = LEADERS + SAVANT_LEADERS
         page_text = PAGE_TEXT + SAVANT_PAGE_TEXT
+        analysis_cells = ANALYSIS_CELLS + SAVANT_ANALYSIS_CELLS
     else:
-        skipped = len(SAVANT_TABLE_CELLS) + len(SAVANT_LEADERS) + len(SAVANT_PAGE_TEXT)
+        skipped = len(SAVANT_TABLE_CELLS) + len(SAVANT_LEADERS) + len(SAVANT_PAGE_TEXT) + len(SAVANT_ANALYSIS_CELLS)
         print(f"  · Savant 지표 없음 (fetch_external.py 미실행) — Savant 의존 검사 {skipped}건 건너뜀")
 
     try:
@@ -375,7 +390,7 @@ def main() -> int:
             failures.append(f"순위 {path} {label}: {got} (기대 {names})")
     print(f"  리더보드 순서 {len(LEADER_ORDER)}건 확인")
 
-    for path, row_idx, column, value in ANALYSIS_CELLS:
+    for path, row_idx, column, value in analysis_cells:
         tables = parse_tables(fetch(base, path)[1])
         label = f"분석 {path} {row_idx + 1}행 {column}"
         if not tables or column not in tables[0][0]:
@@ -386,7 +401,7 @@ def main() -> int:
         got = rows[row_idx][head.index(column)][0] if row_idx < len(rows) else None
         if got != value:
             failures.append(f"{label}: {got} (기대 {value})")
-    print(f"  분석 표 {len(ANALYSIS_CELLS)}건 확인")
+    print(f"  분석 표 {len(analysis_cells)}건 확인")
 
     for path, kind, label, column, value in SPLIT_CELLS:
         found = parse_tables(fetch(base, path)[1], kind)

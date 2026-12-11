@@ -33,6 +33,7 @@ STATUS = {
     "/leaders?year=bogus": 200, "/leaders?lg=ZZZ": 200,
     # 분석 (pipeline/analyses)
     "/analysis": 200, "/analysis/team_wins": 200, "/analysis/hof_jaws": 200,
+    "/analysis/three_outcomes": 200, "/analysis/starter_workload?view=bogus": 200,
     "/analysis/award_mvp?view=bogus": 200,   # 없는 뷰는 첫 뷰로 폴백
     "/analysis/__nope__": 404,
 }
@@ -51,6 +52,12 @@ ANALYSIS_CELLS = [
     ("/analysis/award_mvp?view=missed", 3, "MVP", "Marty Marion"),        # 1944 NL, WAR 리그 49위
     ("/analysis/war_check?view=top", 0, "선수", "Babe Ruth"),             # bbref 통산 1위 (기준값 파일 적재)
     ("/analysis/award_cy?view=all", 0, "연도", "2025"),
+    # 시계열 분석 — 기준값과 같은 값이 표에도 그대로 나오는지
+    ("/analysis/three_outcomes?view=top_k", 0, "연도", "2020"),          # 삼진% 최고 시즌 (FanGraphs 23.4%)
+    ("/analysis/three_outcomes?view=top_k", 0, "삼진%", "23.4%"),
+    ("/analysis/three_outcomes?view=mlb", 0, "연도", "2025"),
+    ("/analysis/starter_workload?view=mlb", 0, "선발 평균 이닝", "5.19"),  # Retrosheet 2025
+    ("/analysis/starter_workload?view=negro", 0, "완투%", "—"),          # 1905 니그로리그: 투구 기록 공백 → 값 없음
 ]
 
 # (선수, 표 종류[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)
@@ -149,6 +156,10 @@ PAGE_TEXT = [
     ("/players/martipe02", ">시대 보정</button>"),
     ("/analysis", "팀 승수"),
     ("/analysis/hof_jaws", "기준값"),        # 검증 목록이 페이지에 보인다
+    # 분석 시계열 그래프 (정의의 charts[] → AnalysisLineChart). 값은 표 셀로 본다
+    ("/analysis/three_outcomes", 'data-analysis-chart="rates"'),
+    ("/analysis/three_outcomes", 'data-analysis-chart="tto"'),
+    ("/analysis/starter_workload", 'data-analysis-chart="innings"'),
     # 수상·영예 (Lahman AwardsPlayers·AllstarFull·HallOfFame) — 연속 연도는 범위로 묶는다
     ("/players/mayswi01", "1957–68"),         # 골드글러브 12회
     ("/players/bondsba01", "1992–93, 2001–04"),  # MVP 7회

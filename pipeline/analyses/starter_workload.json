@@ -1,0 +1,177 @@
+{
+  "id": "starter_workload",
+  "order": 70,
+  "title": "선발 투수는 얼마나 짧아졌나",
+  "summary": "완투 비율, 경기당 등판 투수 수, 선발 평균 이닝의 150년 추이",
+  "description": "완투 비율 = 완투 ÷ 선발 등판, 경기당 투수 수 = 투수 등판 ÷ 선발 등판(팀 경기마다 선발은 한 명). 둘 다 Lahman 투구 기록이라 1871년부터 있다. 선발 평균 이닝과 선발 이닝 비중(팀 수비 아웃 중 선발이 잡은 몫)은 Lahman에 선발·구원 이닝 구분이 없어 Retrosheet 타석 기록으로 셌다 — 그 리그 시즌 경기의 95% 이상을 타석 기록에서 찾은 시즌만 값을 낸다. 리그 묶음은 '삼진·볼넷·홈런' 분석과 같다(메이저리그 한 선, 니그로리그 따로). 니그로리그는 투구 기록이 팀 경기의 일부만 남아 있어(1948년은 이닝 기준 절반), 투구 이닝이 팀 경기 이닝의 88% 이상인 시즌만 값을 낸다(메이저리그는 전 시즌 이 기준을 넘는다).",
+  "grain": "league_season",
+  "sql": "starter_workload.sql",
+  "params": {
+    "min_coverage": 0.95,
+    "min_pitch_coverage": 0.88
+  },
+  "columns": [
+    {
+      "key": "team_games",
+      "label": "팀 경기",
+      "format": "int",
+      "description": "팀별 경기 수 합"
+    },
+    {
+      "key": "cg_pct",
+      "label": "완투%",
+      "format": "pct",
+      "description": "완투 ÷ 선발 등판"
+    },
+    {
+      "key": "starter_share",
+      "label": "선발 이닝 비중",
+      "format": "pct",
+      "description": "팀 수비 아웃 중 선발이 잡은 몫 (Retrosheet)"
+    },
+    {
+      "key": "pitchers_per_game",
+      "label": "경기당 투수",
+      "format": "rate2",
+      "description": "투수 등판 ÷ 팀 경기 — 한 팀이 한 경기에 쓴 투수 수"
+    },
+    {
+      "key": "starter_ip",
+      "label": "선발 평균 이닝",
+      "format": "rate2",
+      "description": "선발이 잡은 아웃 ÷ 3 ÷ 경기 (Retrosheet, 이닝을 소수로: 5.33 = 5⅓이닝)"
+    },
+    {
+      "key": "pbp_coverage",
+      "label": "타석 기록 경기",
+      "format": "pct",
+      "description": "Retrosheet 타석 기록에서 찾은 경기의 비율. 95% 미만이면 선발 이닝을 내지 않는다"
+    },
+    {
+      "key": "pitch_coverage",
+      "label": "투구 기록 이닝",
+      "format": "pct",
+      "description": "투구 기록의 이닝 ÷ (팀 경기 × 9이닝). 88% 미만이면 완투%·경기당 투수를 내지 않는다(니그로리그 일부 시즌)"
+    }
+  ],
+  "charts": [
+    {
+      "id": "share",
+      "title": "완투 비율과 선발 이닝 비중 (메이저리그)",
+      "x": "yearID",
+      "series": [
+        "cg_pct",
+        "starter_share"
+      ],
+      "where": "lgID = 'MLB'",
+      "events": [
+        {
+          "x": 1893,
+          "label": "투수판 60피트 6인치"
+        },
+        {
+          "x": 1969,
+          "label": "세이브 공식 기록"
+        },
+        {
+          "x": 2020,
+          "label": "3타자 의무"
+        }
+      ]
+    },
+    {
+      "id": "pitchers",
+      "title": "한 팀이 한 경기에 쓴 투수 수",
+      "x": "yearID",
+      "series": [
+        "pitchers_per_game"
+      ],
+      "group_by": "lgID",
+      "group_labels": {
+        "MLB": "메이저리그",
+        "NEGRO": "니그로리그"
+      }
+    },
+    {
+      "id": "innings",
+      "title": "선발 평균 이닝 (메이저리그, Retrosheet)",
+      "x": "yearID",
+      "series": [
+        "starter_ip"
+      ],
+      "where": "lgID = 'MLB'"
+    }
+  ],
+  "views": [
+    {
+      "id": "mlb",
+      "label": "메이저리그 연도별",
+      "where": "lgID = 'MLB'",
+      "order_by": "yearID DESC",
+      "limit": 200
+    },
+    {
+      "id": "negro",
+      "label": "니그로리그 연도별",
+      "where": "lgID = 'NEGRO'",
+      "order_by": "yearID",
+      "limit": 200
+    }
+  ],
+  "stats": [
+    {
+      "key": "cg_latest",
+      "label": "완투% (최근 시즌)",
+      "format": "pct",
+      "sql": "SELECT cg_pct FROM analysis_starter_workload WHERE lgID = 'MLB' ORDER BY yearID DESC LIMIT 1"
+    },
+    {
+      "key": "cg_half",
+      "label": "완투 50% 아래 첫 시즌",
+      "format": "year",
+      "sql": "SELECT MIN(yearID) FROM analysis_starter_workload WHERE lgID = 'MLB' AND cg_pct < 0.5"
+    },
+    {
+      "key": "cg_tenth",
+      "label": "완투 10% 아래 첫 시즌",
+      "format": "year",
+      "sql": "SELECT MIN(yearID) FROM analysis_starter_workload WHERE lgID = 'MLB' AND cg_pct < 0.1"
+    },
+    {
+      "key": "ppg_latest",
+      "label": "경기당 투수 (최근)",
+      "format": "rate2",
+      "sql": "SELECT pitchers_per_game FROM analysis_starter_workload WHERE lgID = 'MLB' ORDER BY yearID DESC LIMIT 1"
+    },
+    {
+      "key": "ip_latest",
+      "label": "선발 평균 이닝 (최근)",
+      "format": "rate2",
+      "sql": "SELECT starter_ip FROM analysis_starter_workload WHERE lgID = 'MLB' ORDER BY yearID DESC LIMIT 1"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "완투 기록 적재 — 1879 윌 화이트 75완투(시즌 최다), 1904 잭 체스브로 48완투, 사이 영 통산 749완투",
+      "sql": "SELECT * FROM (VALUES ('whitewi01', 1879, 75), ('chesbja01', 1904, 48)) r(p, y, cg) WHERE (SELECT SUM(CG) FROM pitching WHERE playerID = r.p AND yearID = r.y) IS DISTINCT FROM r.cg UNION ALL SELECT 'youngcy01', 0, SUM(CG) FROM pitching WHERE playerID = 'youngcy01' HAVING SUM(CG) <> 749"
+    },
+    {
+      "reference": true,
+      "description": "1920년 5월 1일 브루클린–보스턴 26이닝 무승부: 선발 레온 카도어·조 오슈거가 각각 26이닝(78아웃) 완투 — 타석 기록으로 센 선발 아웃 검증 (타석 기록이 없으면 건너뜀)",
+      "sql": "SELECT * FROM (VALUES ('BRO', 'cadol101'), ('BSN', 'oescj101')) r(team, sp) WHERE (SELECT COUNT(*) FROM pbp_game_starters) > 0 AND NOT EXISTS (SELECT 1 FROM pbp_game_starters g WHERE g.gid = 'BSN192005010' AND g.pitteam = r.team AND g.sp = r.sp AND g.starter_outs = 78 AND g.outs = 78)"
+    },
+    {
+      "description": "메이저리그 1871–최근 시즌이 빠짐없이 한 행씩, 투구 기록 이닝 기준을 넘고 완투%·경기당 투수 값이 범위 안",
+      "sql": "SELECT y, NULL, NULL FROM range(1871, (SELECT MAX(yearID) + 1 FROM analysis_starter_workload)) t(y) WHERE NOT EXISTS (SELECT 1 FROM analysis_starter_workload a WHERE a.lgID = 'MLB' AND a.yearID = t.y) UNION ALL SELECT yearID, cg_pct, pitchers_per_game FROM analysis_starter_workload WHERE lgID = 'MLB' AND (pitch_coverage < {min_pitch_coverage} OR cg_pct NOT BETWEEN 0 AND 1 OR pitchers_per_game NOT BETWEEN 1 AND 6)"
+    },
+    {
+      "description": "메이저리그 선발 등판 합 = 팀 경기 수 합 (오차 0.5% 이내) — 완투%·경기당 투수의 분모 검증",
+      "sql": "SELECT yearID, GS, team_games FROM analysis_starter_workload WHERE lgID = 'MLB' AND ABS(GS - team_games) > 0.005 * team_games"
+    },
+    {
+      "description": "선발 이닝을 낸 시즌은 타석 기록의 수비 아웃 합이 Lahman 이닝(IPouts) 합과 1% 안 — 타석 기록이 그 시즌을 제대로 담았는지",
+      "sql": "SELECT yearID, lgID, pbp_outs, IPouts FROM analysis_starter_workload WHERE starter_ip IS NOT NULL AND ABS(pbp_outs - IPouts) > 0.01 * IPouts"
+    }
+  ]
+}

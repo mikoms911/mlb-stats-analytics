@@ -40,6 +40,7 @@ SELECT
     lgID,
     G::INTEGER       AS G,
     GS::INTEGER      AS GS,    -- WAR 대체 수준(선발/구원 비율)
+    CG::INTEGER      AS CG,    -- 완투 (분석 starter_workload)
     SV::INTEGER      AS SV,    -- WAR 구원 레버리지 근사 (Lahman은 1969년 이전도 소급 세이브)
     R::INTEGER       AS R,     -- WAR RA9 판(실점 기준)
     H::INTEGER       AS H,     -- Total Zone: 팀 인플레이 타구 = 아웃 − 삼진 + 안타 − 홈런

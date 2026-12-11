@@ -3,12 +3,14 @@ import Link from "next/link";
 import {
   getAnalysis,
   getViewRows,
+  getChartData,
   formatAnalysisValue,
   isNumericFormat,
   AnalysisDef,
   AnalysisRow,
 } from "@/lib/analysis";
 import { getPlayerBio, getTeamSeasonHref, getTeamSeasonName } from "@/lib/lahman";
+import AnalysisLineChart from "@/components/AnalysisLineChart";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +91,22 @@ export default async function AnalysisPage({
           ))}
         </dl>
       )}
+
+      {(analysis.charts ?? []).map((ch) => {
+        const data = getChartData(ch);
+        return (
+          <AnalysisLineChart
+            key={ch.id}
+            id={ch.id}
+            title={ch.title}
+            description={ch.description || undefined}
+            xs={data.xs}
+            lines={data.lines}
+            format={data.format}
+            events={ch.events}
+          />
+        );
+      })}
 
       <nav className="flex flex-wrap gap-2 mb-3 border-b border-gray-300">
         {analysis.views.map((v) => (

@@ -40,6 +40,11 @@ def available() -> bool:
 def _placeholder(con: duckdb.DuckDBPyConnection) -> None:
     con.execute("""CREATE OR REPLACE TABLE pbp_pitcher_gmli (
         playerID VARCHAR, yearID INTEGER, teamID VARCHAR, gmli DOUBLE, relief_apps INTEGER, coverage DOUBLE)""")
+    # 분석 starter_workload 가 쓴다 — 타석 기록이 없으면 빈 표(선발 이닝 칸만 '—', 기준값 검사는 건너뜀)
+    con.execute("""CREATE OR REPLACE TABLE pbp_game_starters (
+        yearID INTEGER, gid VARCHAR, pitteam VARCHAR, sp VARCHAR, starter_outs INTEGER, outs INTEGER)""")
+    con.execute("""CREATE OR REPLACE TABLE pbp_team_starters (
+        yearID INTEGER, teamID VARCHAR, lgID VARCHAR, games INTEGER, starter_outs INTEGER, outs INTEGER)""")
 
 
 def load(con: duckdb.DuckDBPyConnection) -> bool:
@@ -208,6 +213,28 @@ def load(con: duckdb.DuckDBPyConnection) -> bool:
                a.relief_apps / NULLIF(p.G - COALESCE(p.GS, 0), 0)::DOUBLE AS coverage
         FROM agg a JOIN (SELECT playerID, yearID, teamID, SUM(G) AS G, SUM(GS) AS GS FROM pitching GROUP BY ALL) p
              USING (playerID, yearID, teamID);
+
+        -- 경기별 선발 투수 몫: 그 팀의 첫 투수가 잡은 아웃과 팀 수비 아웃 전체.
+        -- 아웃 = 플레이 전후 아웃 수 차이(도루 실패·견제사 포함 — 그때 마운드에 있던 투수 몫)
+        CREATE OR REPLACE TABLE pbp_game_starters AS
+        WITH g AS (
+            SELECT yearID, gid, pitteam, ARG_MIN(pitcher, seq) AS sp, SUM(o1 - o0) AS outs
+            FROM pbp_plays GROUP BY ALL
+        )
+        SELECT g.yearID, g.gid, g.pitteam, g.sp,
+               SUM(CASE WHEN p.pitcher = g.sp THEN p.o1 - p.o0 ELSE 0 END)::INTEGER AS starter_outs,
+               ANY_VALUE(g.outs)::INTEGER AS outs
+        FROM g JOIN pbp_plays p ON p.gid = g.gid AND p.pitteam = g.pitteam
+        GROUP BY ALL;
+
+        -- 팀 시즌별 합계 (Lahman 팀·리그로)
+        CREATE OR REPLACE TABLE pbp_team_starters AS
+        SELECT s.yearID, t.teamID, tm.lgID, COUNT(*)::INTEGER AS games,
+               SUM(s.starter_outs)::INTEGER AS starter_outs, SUM(s.outs)::INTEGER AS outs
+        FROM pbp_game_starters s
+        JOIN pbp_teammap t ON t.yearID = s.yearID AND t.retro_team = s.pitteam
+        JOIN teams tm ON tm.yearID = s.yearID AND tm.teamID = t.teamID
+        GROUP BY ALL;
     """)
     return True
 

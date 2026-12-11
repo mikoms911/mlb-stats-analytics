@@ -19,8 +19,17 @@ SQL 계약
   틀이 자동으로 검사한다: 키 컬럼 존재·NULL 없음·키 중복 없음·선수/팀 ID가 원본에 있음.
 
 출력 (data/derived/analysis/)
-  analyses.json        앱이 읽는 목록: 정의 + 요약 수치(stats) 값 + 뷰 목록
+  analyses.json        앱이 읽는 목록: 정의 + 요약 수치(stats) 값 + 뷰 목록 + 그래프 목록
   <id>__<view>.csv     뷰마다 키 컬럼 + columns. ID·숫자·짧은 코드만(앱 csv.ts는 따옴표를 해석하지 않는다)
+  <id>__chart_<c>.csv  그래프마다 x + (group_by) + series. 행 수 제한 없음(시계열 전체)
+
+그래프 (charts[], 선택) — 시계열 선 그래프. 앱이 표 위에 그린다
+  x          가로축 컬럼(숫자, 보통 yearID)
+  series     세로축 컬럼 목록. 축이 하나뿐이므로 모두 같은 format이어야 한다(이중 축 금지)
+  group_by   이 컬럼 값마다 선 하나(예: lgID → MLB·니그로리그). 이때 series는 1개
+  group_labels  group 값 → 표시 이름
+  where      행 거르기 · events  [{x, label}] 세로 점선 표시(규칙 변경 등)
+  선은 최대 MAX_CHART_LINES개 — 색이 그 이상이면 구분되지 않는다(색맹 검사 기준)
 
 검사 (checks[].sql 은 위반 행을 돌려주는 쿼리. 1행이라도 나오면 출력 중단)
   reference: true  = 정답이 알려진 값과 대조하는 검사(공개 기록·사이트 값, 알려진 사실).
@@ -63,6 +72,8 @@ NUMERIC_FORMATS = FORMATS - {"player", "text"}
 KEY_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 VIEW_ID_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 MAX_VIEW_ROWS = 200
+MAX_CHART_LINES = 3      # 앱 팔레트(검증된 3색)와 같아야 한다 — src/components/AnalysisLineChart.tsx
+CHART_GROUP_FORMATS = {"text"}   # group_by 로 쓸 수 있는 컬럼 형식(키 컬럼은 항상 가능)
 
 
 @dataclass
@@ -93,6 +104,19 @@ class Stat:
 
 
 @dataclass
+class Chart:
+    id: str
+    title: str
+    x: str
+    series: list[str]
+    description: str = ""
+    where: str = ""
+    group_by: str = ""
+    group_labels: dict[str, str] = field(default_factory=dict)
+    events: list[dict] = field(default_factory=list)   # [{"x": 1969, "label": "마운드 낮춤"}]
+
+
+@dataclass
 class Check:
     description: str
     sql: str
@@ -111,6 +135,7 @@ class AnalysisDef:
     views: list[View]
     stats: list[Stat] = field(default_factory=list)
     checks: list[Check] = field(default_factory=list)
+    charts: list[Chart] = field(default_factory=list)
     params: dict[str, object] = field(default_factory=dict)
     requires: list[str] = field(default_factory=list)
     order: int = 100            # 앱 목록 순서 (작을수록 앞)
@@ -142,6 +167,7 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
             views=[View(**v) for v in raw["views"]],
             stats=[Stat(**s) for s in raw.get("stats", [])],
             checks=[Check(**c) for c in raw.get("checks", [])],
+            charts=[Chart(**c) for c in raw.get("charts", [])],
             params={**raw.get("params", {}), "reference_dir": REFERENCE_DIR.as_posix()},
             requires=list(raw.get("requires", [])),
             order=int(raw.get("order", 100)),
@@ -178,6 +204,34 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
         for s in d.stats:
             if s.format not in NUMERIC_FORMATS:
                 problems.append(f"요약 '{s.key}' format 은 숫자 형식이어야 한다")
+        fmt = {c.key: c.format for c in d.columns}
+        for k in GRAINS.get(d.grain, []):
+            fmt[k] = "year" if k == "yearID" else "text"
+        chart_ids = [c.id for c in d.charts]
+        if len(set(chart_ids)) != len(chart_ids):
+            problems.append("chart id 중복")
+        for ch in d.charts:
+            if not VIEW_ID_PATTERN.match(ch.id):
+                problems.append(f"chart id '{ch.id}' 는 소문자·숫자·밑줄만")
+            if fmt.get(ch.x) not in NUMERIC_FORMATS:
+                problems.append(f"chart '{ch.id}' x '{ch.x}' 는 숫자 컬럼이어야 한다")
+            if not ch.series:
+                problems.append(f"chart '{ch.id}' series 가 비었다")
+            for k in ch.series:
+                if fmt.get(k) not in NUMERIC_FORMATS - {"flag"}:
+                    problems.append(f"chart '{ch.id}' series '{k}' 는 숫자 컬럼(columns)이어야 한다")
+            if len({fmt.get(k) for k in ch.series}) > 1:
+                problems.append(f"chart '{ch.id}' series 형식이 다르다 — 세로축은 하나뿐(이중 축 금지), 그래프를 나눌 것")
+            if ch.group_by:
+                if ch.group_by not in GRAINS.get(d.grain, []) and fmt.get(ch.group_by) not in CHART_GROUP_FORMATS:
+                    problems.append(f"chart '{ch.id}' group_by '{ch.group_by}' 는 키 컬럼이나 text 컬럼")
+                if len(ch.series) != 1:
+                    problems.append(f"chart '{ch.id}' group_by 를 쓰면 series 는 1개")
+            elif len(ch.series) > MAX_CHART_LINES:
+                problems.append(f"chart '{ch.id}' 선은 최대 {MAX_CHART_LINES}개")
+            for e in ch.events:
+                if not isinstance(e.get("x"), (int, float)) or not e.get("label"):
+                    problems.append(f"chart '{ch.id}' events 는 {{x: 숫자, label: 문자열}}")
         # 3. 기준값 검사 필수 — 정답이 알려진 값과 한 번도 대조하지 않은 분석은 내보내지 않는다
         if not any(c.reference for c in d.checks):
             problems.append("reference: true 검사(알려진 값 대조)가 최소 1개 필요")
@@ -258,6 +312,25 @@ def _view_query(d: AnalysisDef, v: View) -> str:
     return f"SELECT {cols} FROM {d.table} {where} ORDER BY {_apply_params(v.order_by, d.params)} LIMIT {v.limit}"
 
 
+def _chart_query(d: AnalysisDef, ch: Chart) -> str:
+    cols = ", ".join([ch.x] + ([ch.group_by] if ch.group_by else []) + ch.series)
+    where = f"WHERE {_apply_params(ch.where, d.params)}" if ch.where else ""
+    order = ", ".join(([ch.group_by] if ch.group_by else []) + [ch.x])
+    return f"SELECT {cols} FROM {d.table} {where} ORDER BY {order}"
+
+
+def _chart_groups(con: duckdb.DuckDBPyConnection, d: AnalysisDef, ch: Chart) -> list[str]:
+    if not ch.group_by:
+        return []
+    rows = con.execute(f"SELECT DISTINCT {ch.group_by}::VARCHAR AS g FROM ({_chart_query(d, ch)}) ORDER BY g").fetchall()
+    groups = [r[0] for r in rows if r[0] is not None]
+    if len(groups) > MAX_CHART_LINES:
+        raise ValueError(f"analyses/{d.id}: chart '{ch.id}' 선 {len(groups)}개 > {MAX_CHART_LINES} — where로 줄일 것")
+    # group_labels 에 적은 순서를 앞에 둔다(색 = 정의 순서, 데이터가 바뀌어도 색이 바뀌지 않게)
+    order = [g for g in ch.group_labels if g in groups]
+    return order + [g for g in groups if g not in order]
+
+
 def compute_stats(con: duckdb.DuckDBPyConnection, d: AnalysisDef) -> dict[str, float | None]:
     out: dict[str, float | None] = {}
     for s in d.stats:
@@ -278,6 +351,19 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[AnalysisDef], out_dir: Pat
             copy_csv(con, _view_query(d, v), out_dir / name)
             written.add(name)
             views.append({"id": v.id, "label": v.label, "description": v.description, "file": name})
+        charts = []
+        for ch in d.charts:
+            name = f"{d.id}__chart_{ch.id}.csv"
+            copy_csv(con, _chart_query(d, ch), out_dir / name)
+            written.add(name)
+            col = {c.key: c for c in d.columns}
+            charts.append({
+                "id": ch.id, "title": ch.title, "description": ch.description, "file": name, "x": ch.x,
+                "series": [{"key": k, "label": col[k].label, "format": col[k].format} for k in ch.series],
+                "group_by": ch.group_by or None,
+                "groups": [{"value": g, "label": ch.group_labels.get(g, g)} for g in _chart_groups(con, d, ch)],
+                "events": ch.events,
+            })
         stats = compute_stats(con, d)
         manifest.append({
             "id": d.id, "order": d.order, "title": d.title, "summary": d.summary, "description": d.description,
@@ -285,6 +371,7 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[AnalysisDef], out_dir: Pat
             "columns": [{"key": c.key, "label": c.label, "format": c.format, "description": c.description}
                         for c in d.columns],
             "views": views,
+            "charts": charts,
             "stats": [{"key": s.key, "label": s.label, "format": s.format, "description": s.description,
                        "value": stats[s.key]} for s in d.stats],
             "checks": [{"description": c.description, "reference": c.reference} for c in d.checks],

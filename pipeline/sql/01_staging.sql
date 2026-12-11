@@ -27,6 +27,7 @@ SELECT
     HBP::INTEGER     AS HBP,   -- 1884년 이전 미기록
     SF::INTEGER      AS SF,    -- 1954년 이전 대부분 미기록
     SH::INTEGER      AS SH,
+    SO::INTEGER      AS SO,    -- 삼진. 1910년 전 일부 리그 미기록 (분석 contact_rebound)
     SB::INTEGER      AS SB,    -- WAR 주루 성분
     CS::INTEGER      AS CS     -- 도루 실패. 리그마다 기록 시작 시점이 달라 비어 있으면 주루 성분 0
 FROM read_csv('{lahman}/Batting.csv', header = true, nullstr = '');

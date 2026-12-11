@@ -35,6 +35,7 @@ STATUS = {
     "/analysis": 200, "/analysis/team_wins": 200, "/analysis/hof_jaws": 200,
     "/analysis/three_outcomes": 200, "/analysis/starter_workload?view=bogus": 200,
     "/analysis/home_advantage": 200, "/analysis/rule_changes": 200, "/analysis/competitive_balance": 200,
+    "/analysis/contact_rebound?view=power_obp": 200,
     "/analysis/award_mvp?view=bogus": 200,   # 없는 뷰는 첫 뷰로 폴백
     "/analysis/__nope__": 404,
 }
@@ -65,6 +66,9 @@ ANALYSIS_CELLS = [
     ("/analysis/rule_changes?view=recent", 2, "도루", "3,503"),          # 1987년 이후 최다 (기준값)
     ("/analysis/rule_changes?view=recent", 2, "도루 성공률", "80.2%"),
     ("/analysis/competitive_balance?view=unbalanced", 0, "연도", "1886"),  # NL Noll–Scully 4.12
+    ("/analysis/contact_rebound?view=obp", 0, "선수", "John Olerud"),       # 출루형 반등 — 2000 wRC+ 134 → 117 → 135
+    ("/analysis/contact_rebound?view=obp", 0, "결과", "반등"),
+    ("/analysis/contact_rebound?view=obp", 0, "wRC+ 다음 해", "135"),
 ]
 
 # (선수, 표 종류[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)

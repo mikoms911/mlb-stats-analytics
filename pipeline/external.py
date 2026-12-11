@@ -65,9 +65,13 @@ def _glob(*parts: str) -> str | None:
     return pattern.as_posix() if list(pattern.parent.glob(pattern.name)) else None
 
 
-def load(con: duckdb.DuckDBPyConnection) -> set[str]:
-    """만든 테이블 이름 집합을 돌려준다."""
+def load(con: duckdb.DuckDBPyConnection, savant: bool = True) -> set[str]:
+    """만든 테이블 이름 집합을 돌려준다.
+    savant=False(공개판)면 data/raw를 전혀 읽지 않고 같은 스키마의 빈 테이블만 둔다."""
     made: set[str] = set()
+    if not savant:
+        _placeholders(con, made)
+        return made
 
     # Chadwick register: BOM 없는 큰 파일(66MB) → DuckDB로 바로 읽는다
     chadwick = _glob("chadwick", "people-*.csv")
@@ -159,6 +163,11 @@ def load(con: duckdb.DuckDBPyConnection) -> set[str]:
         """)
         made.add("savant_fld")
 
+    _placeholders(con, made)
+    return made
+
+
+def _placeholders(con: duckdb.DuckDBPyConnection, made: set[str]) -> None:
     # 파일이 없을 때도 같은 스키마의 빈 테이블을 둔다. WAR처럼 '있으면 쓰고 없으면 0'인 지표가
     # 테이블 존재 여부와 상관없이 같은 SQL로 돌게 하기 위함. 실제로 데이터가 있는지는 made로 판단한다
     placeholders = {
@@ -173,8 +182,6 @@ def load(con: duckdb.DuckDBPyConnection) -> set[str]:
     for table, schema in placeholders.items():
         if table not in made:
             con.execute(f"CREATE OR REPLACE TABLE {table} ({schema})")
-
-    return made
 
 
 def check(con: duckdb.DuckDBPyConnection, made: set[str]) -> bool:

@@ -235,7 +235,8 @@ FROM yrs y
 JOIN outs o USING (playerID, yearID, pos)
 JOIN tz_slope s USING (component);
 
--- 선수 × 성분 통산 배율 (2016년 이전 — WAR에서 TZ를 쓰는 범위만 센다)
+-- 선수 × 성분 통산 배율 (WAR에서 TZ를 쓰는 범위만 센다 — fld_source.frv_from 전. Savant가 있으면 2016년 전,
+-- 없으면(공개판) 전 기간. fld_source는 run.py가 외부 데이터 적재 후 만든다)
 CREATE OR REPLACE TABLE total_zone_career AS
 SELECT t.playerID, t.component, SUM(t.season_outs_player) AS career_outs,
     CASE WHEN MAX(s.career_k) = 0 THEN 1.0
@@ -243,7 +244,7 @@ SELECT t.playerID, t.component, SUM(t.season_outs_player) AS career_outs,
               / (SUM(t.season_outs_player) + MAX(s.career_k) * MAX(s.season_outs)) END AS career_mult
 FROM total_zone_season t
 JOIN tz_slope s USING (component)
-WHERE t.yearID < 2016
+WHERE t.yearID < (SELECT frv_from FROM fld_source)
 GROUP BY ALL;
 
 -- 선수 × 연도 수비 득점 (WAR 입력)
@@ -251,7 +252,7 @@ GROUP BY ALL;
 --   tz_runs_career 통산 축소 — 그 시즌 몫(플레이 차 × 계수)에 선수의 통산 배율을 곱한 값. 통산 범위에서 합칠 때만 쓴다
 --                  (시즌 배율 대신 통산 배율 — 둘을 곱하면 출전량 보정이 두 번 들어간다)
 -- 배율 행이 없을 때 1배로 메우지 않는다(COALESCE 금지) — 스키마가 바뀌어 조인이 깨지면 축소 없는 값이 조용히 들어간다.
--- 누락은 war_batting.json 검사가 잡는다. 통산 배율은 2016년 이전 행에만 있으므로 그 뒤는 NULL(WAR은 FRV를 쓴다)
+-- 누락은 war_batting.json 검사가 잡는다. 통산 배율은 TZ를 쓰는 범위(frv_from 전)에만 있으므로 그 뒤는 NULL(WAR은 FRV를 쓴다)
 CREATE OR REPLACE TABLE total_zone AS
 SELECT p.playerID, p.yearID,
     SUM(p.d * s.runs_per_play * ts.season_mult) AS tz_runs,

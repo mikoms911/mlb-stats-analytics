@@ -37,6 +37,11 @@ npx next typegen && npx tsc --noEmit  # 타입 체크 (typegen 먼저: LayoutPro
 
 린트·테스트 스크립트는 없다. 검증은 `tsc --noEmit` + `next build` + 실제 HTTP 요청으로 한다.
 
+**서버는 반드시 이 폴더를 작업 폴더로 띄울 것.** 데이터 경로가 `process.cwd()` 기준(`data/lahman`, `data/derived`)이라
+워크스페이스 루트에서 `next start baseball-stats-mockup`처럼 띄우면 홈은 뜨지만 분석·파생 지표가 조용히 빈다
+(로그: `analyses.json 이 없습니다`). 데스크톱 앱 브라우저용 설정은 워크스페이스 루트 `.claude/launch.json`의
+`baseball-prod`(3001번, `npm --prefix baseball-stats-mockup start -- -p 3001` — npm 스크립트는 패키지 폴더에서 실행된다).
+
 ### ⚠️ `next dev`만 보고 끝내지 말 것
 
 과거에 **dev에서는 모든 화면이 멀쩡한데 `next build`가 실패하는 상태**로 여러 턴을 진행한 적이 있다.
@@ -118,7 +123,11 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
 - **외부 데이터**(Baseball Savant·Chadwick)는 수집(`fetch_external.py` → `data/raw`, git 제외)과 계산(`run.py`)이 분리돼 있다.
   `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지.
   MLB.com 이용약관은 개인적·비상업적 이용만 허용하고 자동 수집도 금지한다 → **사이트는 로컬 열람 전용, 공개 배포하지 않는다**(2026-12 결정).
-  공개하려면 Savant를 뺀 빌드가 필요하다(Lahman CC BY-SA 3.0·Chadwick ODC-By는 출처 표시하면 가능)
+  공개는 **공개판**으로만 한다: `run.py --public` → `data/derived-public`, `npm run build:public` → `.next-public`
+  (Savant·Chadwick 미사용, WAR 수비는 전 기간 Total Zone). 상세·값 비교·라이선스는 `docs/public-edition.md`
+- **판**(`lib/edition.ts`): 환경 변수 `BASEBALL_EDITION`이 파생 데이터 폴더와 빌드 폴더를 함께 정한다. 빌드·실행에 같은 값을 줄 것
+  (`scripts/edition.mjs`). 데이터 폴더를 직접 `data/derived`로 적지 말고 `DERIVED_DIR`을 쓸 것
+- 수비 출처는 `fld_source.frv_from`(Savant FRV 있으면 2016, 없으면 9999)로 정한다 — SQL에 2016을 직접 쓰지 말 것
 - **사용자 지표**(현재: 시대 보정·압도도·Statcast·WAR, 타격·투구 각각)는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
   앱 코드를 고치지 말 것. 용어집은 정적 페이지라 지표 추가 후 **다시 빌드**해야 보인다
 - **분석**(`pipeline/analyses/<id>.json + .sql`)은 질문 하나에 결과 표 하나 → `/analysis/<id>`. 행 단위(grain: player_season·player_career·team_season·league_season)가

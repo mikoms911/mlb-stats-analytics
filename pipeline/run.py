@@ -2,6 +2,7 @@
 
     pipeline/.venv/Scripts/python -I pipeline/run.py          # 전체 실행
     pipeline/.venv/Scripts/python -I pipeline/run.py --no-export   # 검증만
+    pipeline/.venv/Scripts/python -I pipeline/run.py --public      # 공개판 (Savant 미사용 → data/derived-public)
 
 단계: sql/*.sql 을 번호 순서로 실행 → 사용자 지표(metrics/) → 분석(analyses/)
       → checks.py · 지표 · 분석 검증 → data/derived/*.csv 출력.
@@ -78,7 +79,7 @@ def copy_csv(con: duckdb.DuckDBPyConnection, query: str, target: Path) -> None:
 
 
 def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
-           analysis_defs: list[analyses.AnalysisDef]) -> None:
+           analysis_defs: list[analyses.AnalysisDef], edition: dict) -> None:
     DERIVED_DIR.mkdir(parents=True, exist_ok=True)
     for name, query in EXPORTS.items():
         copy_csv(con, query, DERIVED_DIR / name)
@@ -105,11 +106,25 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
     # 분석: 뷰별 CSV + 목록(analysis/analyses.json)
     analyses.export(con, analysis_defs, ANALYSIS_DIR, copy_csv)
 
+    # 판 정보: 앱이 출처 표시·공개판 표시에 쓴다
+    info = DERIVED_DIR / "edition.json"
+    info.write_text(json.dumps(edition, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"  → {info.relative_to(APP_DIR).as_posix()}  ({edition['edition']})")
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Lahman 분석 파이프라인")
     parser.add_argument("--no-export", action="store_true", help="검증까지만 하고 파일을 쓰지 않음")
+    parser.add_argument("--public", action="store_true",
+                        help="공개판: 외부 데이터(Savant·Chadwick)를 읽지 않고 data/derived-public 에 쓴다")
     args = parser.parse_args()
+
+    # 공개판은 출력 폴더를 따로 둔다 — 로컬 열람판(Savant 포함) 결과를 덮어쓰지 않도록
+    global DERIVED_DIR, CUSTOM_DIR, ANALYSIS_DIR
+    if args.public:
+        DERIVED_DIR = APP_DIR / "data" / "derived-public"
+        CUSTOM_DIR = DERIVED_DIR / "custom"
+        ANALYSIS_DIR = DERIVED_DIR / "analysis"
 
     if not LAHMAN_DIR.is_dir():
         print(f"원본 데이터가 없습니다: {LAHMAN_DIR}")
@@ -118,12 +133,20 @@ def main() -> int:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(DB_PATH))
 
-    print("[1/3] SQL 단계")
-    run_sql_stages(con)
+    # 외부 데이터(data/raw)는 있으면 적재, 없으면 빈 테이블 — 네트워크 없이도 돈다.
+    # SQL 단계보다 먼저: 수비 출처(FRV를 몇 년부터 쓰나)가 06단계 Total Zone 통산 배율 범위를 정한다
+    print("[1/3] 외부 데이터 · SQL 단계")
+    available = external.load(con, savant=not args.public)
+    if args.public:
+        print("  ✓ 외부 데이터: 공개판 — 읽지 않음 (Savant·Chadwick 미사용)")
+    else:
+        print(f"  ✓ 외부 데이터: {', '.join(sorted(available)) or '없음 (fetch_external.py 미실행)'}")
 
-    # 외부 데이터(data/raw)는 있으면 적재, 없으면 빈 테이블 — 네트워크 없이도 돈다
-    available = external.load(con)
-    print(f"  ✓ 외부 데이터: {', '.join(sorted(available)) or '없음 (fetch_external.py 미실행)'}")
+    # 수비 출처: Savant FRV가 있으면 2016년부터 FRV, 없으면(공개판 포함) 전 기간 Total Zone 근사
+    frv_from = 2016 if "savant_fld" in available else 9999
+    con.execute(f"CREATE OR REPLACE TABLE fld_source AS SELECT {frv_from} AS frv_from")
+    print(f"  ✓ 수비 출처: {'2016~ Savant FRV, 그 전 Total Zone' if frv_from == 2016 else '전 기간 Total Zone (Lahman)'}")
+    run_sql_stages(con)
 
     defs = []
     for d in metrics.load_defs():
@@ -159,14 +182,19 @@ def main() -> int:
     t4 = time.perf_counter()
     print(f"  (검증 시간: 코어 {t1 - t0:.1f}s · 외부 매핑 {t2 - t1:.1f}s · 지표 {t3 - t2:.1f}s · 분석 {t4 - t3:.1f}s)")
     if not all(results):
-        print("\n검증 실패 — data/derived 는 갱신하지 않았습니다.")
+        print(f"\n검증 실패 — {DERIVED_DIR.relative_to(APP_DIR).as_posix()} 는 갱신하지 않았습니다.")
         return 1
 
     if args.no_export:
         print("[3/3] 출력 생략 (--no-export)")
     else:
         print("[3/3] 출력")
-        export(con, defs, analysis_defs)
+        edition = {
+            "edition": "public" if args.public else "full",
+            "savant": bool(available & {"savant_bat", "savant_pit", "savant_fld"}),
+            "fielding": "frv_2016" if frv_from == 2016 else "total_zone",
+        }
+        export(con, defs, analysis_defs, edition)
 
     con.close()
     print(f"\n완료. 탐색용 DB: {DB_PATH.relative_to(APP_DIR).as_posix()}")

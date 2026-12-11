@@ -12,7 +12,8 @@ import { readCsv } from "./csv";
 //   통산   : playerID
 // 값이 없으면 null → 화면에 '—'. 파이프라인을 아직 안 돌렸거나, 리그 기준이 없는
 // 소규모 리그 시즌(1~3팀)이거나, 계산 불가(0타수·자책점 0 등)인 경우다.
-const DERIVED_DIR = path.join(process.cwd(), "data", "derived");
+// 폴더는 판(로컬 열람판·공개판)에 따라 다르다 — lib/edition.ts
+import { DERIVED_DIR } from "./edition";
 
 export type BattingMetric = "OPSplus" | "wOBA" | "wRCplus";
 export type PitchingMetric = "ERAplus" | "FIP";

@@ -174,7 +174,21 @@ SAVANT_LEADERS = [
     ("/leaders?year=2025", "WAR", "Aaron Judge", "10.4"),      # 2025 수비 = FRV
 ]
 
-MANIFEST = Path(__file__).resolve().parent.parent / "data" / "derived" / "custom" / "metrics.json"
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+MANIFEST = DATA_DIR / "derived" / "custom" / "metrics.json"   # --edition public 이면 derived-public
+
+# 공개판(--edition public): Savant 자료가 HTML에 새어 나오면 안 된다 — 아래 문구가 어디에도 없어야 한다
+PUBLIC_FORBIDDEN = [
+    ("/players/judgeaa01", "xwOBA"), ("/players/judgeaa01", "Barrel%"), ("/players/judgeaa01", ">Statcast</button>"),
+    ("/players/skenepa01", "xERA"), ("/glossary", "xwOBA"), ("/leaders?view=career", "xwOBA"),
+    ("/", "로컬 열람판"),
+]
+# 공개판 기대값: 2016년 이후 수비도 Total Zone (로컬판 FRV 값과 다르다)
+PUBLIC_TABLE_CELLS = [
+    ("judgeaa01", 0, "2022", "NYA", "WAR", "11.0", None),       # 로컬판(FRV) 11.3
+    ("judgeaa01", 0, "2022", "NYA", "수비 WAR", "0.1", None),   # 로컬판(FRV) 0.5
+]
+PUBLIC_PAGE_TEXT = [("/", "공개판: Baseball Savant 자료를 쓰지 않는다")]
 SAVANT_METRICS = {"savant_batting", "savant_pitching"}
 
 
@@ -234,11 +248,25 @@ def leader_top(page: str, label: str) -> tuple[str, str] | None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="http://localhost:3457")
-    base = parser.parse_args().base.rstrip("/")
+    parser.add_argument("--edition", choices=["full", "public"], default="full",
+                        help="public: npm run start:public 서버 — Savant 문구가 없는지와 공개판 기대값을 본다")
+    args = parser.parse_args()
+    base = args.base.rstrip("/")
     failures: list[str] = []
 
+    global MANIFEST
+    forbidden: list[tuple[str, str]] = []
     table_cells, leaders, page_text = TABLE_CELLS, LEADERS, PAGE_TEXT
-    if savant_available():
+    if args.edition == "public":
+        MANIFEST = DATA_DIR / "derived-public" / "custom" / "metrics.json"
+        if savant_available():
+            print("  ✗ 공개판 파생 데이터에 Savant 지표가 있다 — run.py --public 으로 다시 만들 것")
+            return 1
+        print("  · 공개판: Savant 검사 대신 노출 금지 문구·공개판 기대값을 본다")
+        table_cells = TABLE_CELLS + PUBLIC_TABLE_CELLS
+        page_text = PAGE_TEXT + PUBLIC_PAGE_TEXT
+        forbidden = PUBLIC_FORBIDDEN
+    elif savant_available():
         table_cells = TABLE_CELLS + SAVANT_TABLE_CELLS
         leaders = LEADERS + SAVANT_LEADERS
         page_text = PAGE_TEXT + SAVANT_PAGE_TEXT
@@ -320,6 +348,12 @@ def main() -> int:
         if text not in html.unescape(fetch(base, path)[1]):
             failures.append(f"문구 {path}: '{text}' 없음")
     print(f"  페이지 문구 {len(page_text)}건 확인")
+
+    for path, text in forbidden:
+        if text in html.unescape(fetch(base, path)[1]):
+            failures.append(f"공개판 노출 {path}: '{text}' 있음")
+    if forbidden:
+        print(f"  공개판 노출 금지 {len(forbidden)}건 확인")
 
     for f in failures:
         print(f"  ✗ {f}")

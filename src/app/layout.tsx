@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Barlow_Condensed, Noto_Sans_KR } from "next/font/google";
 import MainNav from "@/components/MainNav";
+import { SiteFooter } from "@/components/SiteFooter";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
 import "./globals.css";
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <MainNav />
         {children}
+        <SiteFooter />
       </body>
     </html>
   );

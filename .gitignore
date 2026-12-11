@@ -13,8 +13,9 @@
 # testing
 /coverage
 
-# next.js
+# next.js (공개판 빌드는 .next-public)
 /.next/
+/.next-public/
 /out/
 
 # production
@@ -52,6 +53,7 @@ __pycache__/
 # (파생 CSV에는 Savant 기반 지표도 섞여 있다)
 /data/lahman/
 /data/derived/
+/data/derived-public/
 
 # 로컬 로그
 *.log

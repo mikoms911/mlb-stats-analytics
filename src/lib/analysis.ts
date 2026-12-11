@@ -2,13 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { readCsv } from "./csv";
 import { formatAvg, formatRate2 } from "./stats";
+import { DERIVED_DIR } from "./edition";
 
 // 분석 파이프라인(pipeline/analyses/)의 결과 표. pipeline/run.py가 data/derived/analysis/에
 // 목록(analyses.json)과 뷰별 CSV(<id>__<view>.csv)를 쓴다. 앱은 목록을 보고 /analysis 페이지를 그린다 —
 // 분석을 추가할 때 앱 코드를 고칠 필요가 없다(사용자 지표와 같은 방식).
 //
 // CSV에는 ID·숫자·짧은 코드만 있다(csv.ts는 따옴표를 해석하지 않는다). 선수·팀 이름은 lahman.ts에서 찾는다.
-const ANALYSIS_DIR = path.join(process.cwd(), "data", "derived", "analysis");
+const ANALYSIS_DIR = path.join(DERIVED_DIR, "analysis");
 
 /** 행 단위 — pipeline/analyses.py 의 GRAINS 와 같아야 한다 */
 export type AnalysisGrain = "player_season" | "player_career" | "team_season" | "league_season";

@@ -73,14 +73,15 @@ WITH team_pos AS (
     FROM hit h
     JOIN team_pos_runs t ON t.playerID = h.playerID AND t.yearID = h.yearID AND t.teamID = h.teamID
 ), fld_src AS (
-    -- 수비 득점 출처: 2016년~ Savant FRV(실측) / 그 전 Total Zone 근사(06단계, Lahman 수비 집계)
-    -- 2016년 이후에 FRV가 없는 선수(출전이 아주 적음)는 0 — 실측 시대에 추정값을 섞지 않는다
+    -- 수비 득점 출처: fld_source.frv_from(Savant가 있으면 2016)부터 Savant FRV(실측) / 그 전 Total Zone 근사
+    -- (06단계, Lahman 수비 집계). Savant가 없으면(공개판) frv_from = 9999 → 전 기간 Total Zone
+    -- FRV 시대에 FRV가 없는 선수(출전이 아주 적음)는 0 — 실측 시대에 추정값을 섞지 않는다
     -- fld_career: 통산 범위용 수비 득점. TZ는 통산 축소(06단계 total_zone_career), FRV는 실측이라 그대로
     SELECT i.playerID, f.year AS yearID, f.frv AS fld, f.frv AS fld_career, 'frv' AS src
     FROM savant_fld f JOIN player_ids i USING (mlbam)
-    WHERE f.frv IS NOT NULL AND f.year >= 2016
+    WHERE f.frv IS NOT NULL AND f.year >= (SELECT frv_from FROM fld_source)
     UNION ALL
-    SELECT playerID, yearID, tz_runs, tz_runs_career, 'tz' FROM total_zone WHERE yearID < 2016
+    SELECT playerID, yearID, tz_runs, tz_runs_career, 'tz' FROM total_zone WHERE yearID < (SELECT frv_from FROM fld_source)
 ), parts AS (
     SELECT
         h.*, e.rpw, e.pool_bat_wins,

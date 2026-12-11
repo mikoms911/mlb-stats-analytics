@@ -1,0 +1,177 @@
+{
+  "id": "rule_changes",
+  "order": 90,
+  "title": "2023년 규칙 변경은 무엇을 바꿨나",
+  "summary": "견제 제한·베이스 확대 뒤의 도루, 수비 시프트 제한 뒤의 좌타자 BABIP — 그 전 추세와 비교",
+  "description": "2023년 메이저리그는 피치 클록과 함께 견제 횟수 제한, 베이스 확대(15→18인치), 수비 시프트 제한(내야수 둘씩 2루 양쪽, 흙 위)을 도입했다. 끊어진 시계열로 본다: 2015–2022년 직선 추세를 2023년으로 늘린 값과 실제 값의 차이가 규칙 변경의 몫이다. 도루는 Lahman(도루 실패가 양대 리그에 다 있는 1951년~), BABIP는 Retrosheet 타석 기록의 타자 좌우별로 냈다 — Retrosheet는 스위치 타자의 방향을 적지 않아(타석의 약 10%) 투수 반대쪽에 섰다고 봤다. 좌타 BABIP 변화에서 우타 변화를 뺀 값(이중 차분)은 '그해 리그 전체에 공통인 변화'를 걷어 낸 시프트 제한의 몫에 가깝다.",
+  "grain": "league_season",
+  "sql": "rule_changes.sql",
+  "params": {
+    "min_coverage": 0.95
+  },
+  "columns": [
+    {
+      "key": "sb_att_pg",
+      "label": "경기당 도루 시도",
+      "format": "rate2",
+      "description": "(도루 + 도루 실패) ÷ 팀 경기 — 한 팀이 한 경기에 시도한 도루"
+    },
+    {
+      "key": "sb_pct",
+      "label": "도루 성공률",
+      "format": "pct"
+    },
+    {
+      "key": "SB",
+      "label": "도루",
+      "format": "int"
+    },
+    {
+      "key": "CS",
+      "label": "도루 실패",
+      "format": "int"
+    },
+    {
+      "key": "babip_l",
+      "label": "좌타 BABIP",
+      "format": "avg",
+      "description": "인플레이 타구 타율, 좌타석"
+    },
+    {
+      "key": "babip_r",
+      "label": "우타 BABIP",
+      "format": "avg",
+      "description": "인플레이 타구 타율, 우타석"
+    },
+    {
+      "key": "lhb_share",
+      "label": "좌타석 비율",
+      "format": "pct"
+    }
+  ],
+  "charts": [
+    {
+      "id": "steals",
+      "title": "한 팀이 한 경기에 시도한 도루 (메이저리그, 1951–)",
+      "x": "yearID",
+      "series": [
+        "sb_att_pg"
+      ],
+      "where": "lgID = 'MLB' AND yearID >= 1951",
+      "events": [
+        {
+          "x": 2023,
+          "label": "견제 제한·베이스 확대"
+        }
+      ]
+    },
+    {
+      "id": "sb_pct",
+      "title": "도루 성공률 (메이저리그, 1951–)",
+      "x": "yearID",
+      "series": [
+        "sb_pct"
+      ],
+      "where": "lgID = 'MLB' AND yearID >= 1951",
+      "y_min": 0.5,
+      "events": [
+        {
+          "x": 2023,
+          "label": "견제 제한·베이스 확대"
+        }
+      ]
+    },
+    {
+      "id": "babip",
+      "title": "좌타·우타 BABIP (메이저리그, 1990–)",
+      "x": "yearID",
+      "series": [
+        "babip_l",
+        "babip_r"
+      ],
+      "where": "lgID = 'MLB' AND yearID >= 1990",
+      "y_min": 0.27,
+      "events": [
+        {
+          "x": 2023,
+          "label": "시프트 제한"
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "recent",
+      "label": "최근 시즌 (2010–)",
+      "where": "lgID = 'MLB' AND yearID >= 2010",
+      "order_by": "yearID DESC",
+      "limit": 50
+    },
+    {
+      "id": "mlb",
+      "label": "메이저리그 연도별 (1951–)",
+      "where": "lgID = 'MLB' AND yearID >= 1951",
+      "order_by": "yearID DESC",
+      "limit": 200
+    },
+    {
+      "id": "top_sb",
+      "label": "도루 시도 많은 시즌 (1951–)",
+      "where": "lgID = 'MLB' AND yearID >= 1951",
+      "order_by": "sb_att_pg DESC",
+      "limit": 20
+    }
+  ],
+  "stats": [
+    {
+      "key": "sb_2022",
+      "label": "경기당 도루 시도 2022",
+      "format": "rate2",
+      "sql": "SELECT sb_att_pg FROM analysis_rule_changes WHERE lgID = 'MLB' AND yearID = 2022"
+    },
+    {
+      "key": "sb_2023",
+      "label": "경기당 도루 시도 2023",
+      "format": "rate2",
+      "sql": "SELECT sb_att_pg FROM analysis_rule_changes WHERE lgID = 'MLB' AND yearID = 2023"
+    },
+    {
+      "key": "sb_jump",
+      "label": "2023 도루 시도: 추세 대비",
+      "format": "pct",
+      "description": "2023 실제 ÷ (2015–22 직선 추세의 2023 예측) − 1",
+      "sql": "WITH f AS (SELECT REGR_SLOPE(sb_att_pg, yearID) s, REGR_INTERCEPT(sb_att_pg, yearID) i FROM analysis_rule_changes WHERE lgID = 'MLB' AND yearID BETWEEN 2015 AND 2022) SELECT a.sb_att_pg / (f.i + f.s * 2023) - 1 FROM analysis_rule_changes a, f WHERE a.lgID = 'MLB' AND a.yearID = 2023"
+    },
+    {
+      "key": "sb_pct_2023",
+      "label": "도루 성공률 2023",
+      "format": "pct",
+      "sql": "SELECT sb_pct FROM analysis_rule_changes WHERE lgID = 'MLB' AND yearID = 2023"
+    },
+    {
+      "key": "babip_did",
+      "label": "좌타 − 우타 BABIP 변화 (2022→23)",
+      "format": "signed1",
+      "description": "(좌타 2023 − 2022) − (우타 2023 − 2022), 1000분의 1 단위 — 시프트 제한의 몫에 가깝다",
+      "sql": "SELECT 1000 * ((l.babip_l - p.babip_l) - (l.babip_r - p.babip_r)) FROM analysis_rule_changes l, analysis_rule_changes p WHERE l.lgID = 'MLB' AND p.lgID = 'MLB' AND l.yearID = 2023 AND p.yearID = 2022"
+    },
+    {
+      "key": "babip_l_jump",
+      "label": "2023 좌타 BABIP: 추세 대비",
+      "format": "signed1",
+      "description": "실제 − 2015–22 직선 추세 예측, 1000분의 1 단위",
+      "sql": "WITH f AS (SELECT REGR_SLOPE(babip_l, yearID) s, REGR_INTERCEPT(babip_l, yearID) i FROM analysis_rule_changes WHERE lgID = 'MLB' AND yearID BETWEEN 2015 AND 2022) SELECT 1000 * (a.babip_l - (f.i + f.s * 2023)) FROM analysis_rule_changes a, f WHERE a.lgID = 'MLB' AND a.yearID = 2023"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "2023년 도루 3,503개 — 1987년 이후 최다, 성공률 80.2%는 역대 최고",
+      "sql": "SELECT yearID, SB, sb_pct FROM analysis_rule_changes WHERE lgID = 'MLB' AND ((yearID = 2023 AND (SB <> 3503 OR ROUND(sb_pct, 3) <> 0.802)) OR (yearID BETWEEN 1988 AND 2022 AND SB >= 3503) OR (yearID = 1987 AND SB <= 3503) OR (yearID <> 2023 AND sb_pct >= (SELECT sb_pct FROM analysis_rule_changes WHERE lgID = 'MLB' AND yearID = 2023)))"
+    },
+    {
+      "description": "메이저리그 1951–최근 시즌은 도루 값이 모두 있고, 1990–최근 시즌은 좌우 BABIP가 모두 있고 .250–.330 안",
+      "sql": "SELECT yearID, sb_att_pg, babip_l, babip_r FROM analysis_rule_changes WHERE lgID = 'MLB' AND ((yearID >= 1951 AND (sb_att_pg IS NULL OR sb_pct IS NULL)) OR (yearID >= 1990 AND (babip_l IS NULL OR babip_r IS NULL OR babip_l NOT BETWEEN 0.25 AND 0.33 OR babip_r NOT BETWEEN 0.25 AND 0.33)))"
+    }
+  ]
+}

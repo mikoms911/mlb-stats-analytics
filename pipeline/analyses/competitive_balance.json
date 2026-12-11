@@ -1,0 +1,62 @@
+{
+  "id": "competitive_balance",
+  "order": 100,
+  "title": "리그의 전력 평준화: 운만으로 설명되는가",
+  "summary": "팀 승률이 흩어진 정도를 '모든 팀이 동전 던지기로 이길 때'와 비교한 Noll–Scully 비율의 150년 추이",
+  "description": "Noll–Scully 비율 = 리그 팀 승률의 표준편차 ÷ 0.5/√(팀당 경기). 분모는 모든 팀의 실력이 같고 매 경기를 동전 던지기로 정할 때 생기는 흩어짐이다. 1이면 운만큼만 흩어진 리그, 2면 운의 두 배 — 실력 차가 있다는 뜻이다. 균형은 리그 안에서 보는 값이라 리그를 묶지 않았다(4팀 이상 리그). 경기 수가 적으면 분모가 커져 비율이 작게 나온다(2020년 60경기, 니그로리그) — 서로 비교할 때 주의. 무승부는 뺀다.",
+  "grain": "league_season",
+  "sql": "competitive_balance.sql",
+  "columns": [
+    {"key": "n_teams", "label": "팀", "format": "int"},
+    {"key": "games_avg", "label": "팀당 경기", "format": "dec1"},
+    {"key": "sd_wpct", "label": "승률 표준편차", "format": "avg"},
+    {"key": "ideal_sd", "label": "운만의 표준편차", "format": "avg", "description": "0.5 / √(팀당 경기)"},
+    {"key": "noll_scully", "label": "Noll–Scully", "format": "rate2", "description": "실제 ÷ 운만의 표준편차. 1 = 운만큼만 흩어짐"},
+    {"key": "best_wpct", "label": "1위 승률", "format": "avg"},
+    {"key": "worst_wpct", "label": "꼴찌 승률", "format": "avg"}
+  ],
+  "charts": [
+    {
+      "id": "ns",
+      "title": "Noll–Scully 비율: 아메리칸리그와 내셔널리그",
+      "x": "yearID",
+      "series": ["noll_scully"],
+      "group_by": "lgID",
+      "where": "lgID IN ('AL', 'NL')",
+      "group_labels": {"AL": "아메리칸리그", "NL": "내셔널리그"},
+      "baseline": {"y": 1, "label": "1 = 운만큼만 흩어짐"},
+      "events": [
+        {"x": 1965, "label": "신인 드래프트"},
+        {"x": 1976, "label": "자유계약(FA)"},
+        {"x": 2020, "label": "60경기"}
+      ]
+    }
+  ],
+  "views": [
+    {"id": "alnl", "label": "AL·NL 연도별", "where": "lgID IN ('AL', 'NL')", "order_by": "yearID DESC, lgID", "limit": 200},
+    {"id": "unbalanced", "label": "강약이 가장 갈린 시즌", "where": "lgID IN ('AL', 'NL')", "order_by": "noll_scully DESC", "limit": 20},
+    {"id": "balanced", "label": "가장 고른 시즌", "where": "lgID IN ('AL', 'NL') AND games_avg >= 100", "order_by": "noll_scully", "limit": 20,
+     "description": "팀당 100경기 이상 시즌만 (짧은 시즌은 비율이 작게 나온다)"},
+    {"id": "other", "label": "그 밖의 리그", "where": "lgID NOT IN ('AL', 'NL')", "order_by": "yearID, lgID", "limit": 200}
+  ],
+  "stats": [
+    {"key": "early", "label": "AL·NL 평균 (1901–1964)", "format": "rate2",
+     "sql": "SELECT AVG(noll_scully) FROM analysis_competitive_balance WHERE lgID IN ('AL', 'NL') AND yearID BETWEEN 1901 AND 1964"},
+    {"key": "mid", "label": "AL·NL 평균 (1965–1994)", "format": "rate2",
+     "sql": "SELECT AVG(noll_scully) FROM analysis_competitive_balance WHERE lgID IN ('AL', 'NL') AND yearID BETWEEN 1965 AND 1994"},
+    {"key": "late", "label": "AL·NL 평균 (1995–최근, 2020 제외)", "format": "rate2",
+     "sql": "SELECT AVG(noll_scully) FROM analysis_competitive_balance WHERE lgID IN ('AL', 'NL') AND yearID >= 1995 AND yearID <> 2020"},
+    {"key": "trend", "label": "10년당 변화 (1901–, 2020 제외)", "format": "rate2", "description": "Noll–Scully 직선 추세 기울기 × 10",
+     "sql": "SELECT 10 * REGR_SLOPE(noll_scully, yearID) FROM analysis_competitive_balance WHERE lgID IN ('AL', 'NL') AND yearID >= 1901 AND yearID <> 2020"}
+  ],
+  "checks": [
+    {"reference": true,
+     "description": "순위표 적재 — 1899 클리블랜드 스파이더스 20승 134패(역대 최저 승률), 1906 컵스 116승 36패, 2001 매리너스 116승 46패, 1962 메츠 40승 120패",
+     "sql": "SELECT * FROM (VALUES (1899, 'CL4', 20, 134), (1906, 'CHN', 116, 36), (2001, 'SEA', 116, 46), (1962, 'NYN', 40, 120)) r(y, t, w, l) WHERE NOT EXISTS (SELECT 1 FROM teams WHERE yearID = r.y AND teamID = r.t AND W = r.w AND L = r.l) UNION ALL SELECT yearID, lgID, worst_wpct, NULL FROM analysis_competitive_balance WHERE lgID IN ('AL', 'NL') AND worst_wpct < 20.0 / 154"},
+    {"reference": true,
+     "description": "1899 NL의 꼴찌 승률 = 스파이더스 20/154 = .130 (계산 경로 확인)",
+     "sql": "SELECT yearID, worst_wpct FROM analysis_competitive_balance WHERE yearID = 1899 AND lgID = 'NL' AND ABS(worst_wpct - 20.0 / 154) > 0.0005"},
+    {"description": "AL(1901–)·NL(1876–) 시즌이 빠짐없이 있고 비율이 0.5–5 안",
+     "sql": "SELECT y, l, NULL FROM (SELECT range AS y, 'NL' AS l FROM range(1876, (SELECT MAX(yearID) + 1 FROM teams)) UNION ALL SELECT range, 'AL' FROM range(1901, (SELECT MAX(yearID) + 1 FROM teams))) x WHERE NOT EXISTS (SELECT 1 FROM analysis_competitive_balance a WHERE a.yearID = x.y AND a.lgID = x.l) UNION ALL SELECT yearID, lgID, noll_scully FROM analysis_competitive_balance WHERE lgID IN ('AL', 'NL') AND noll_scully NOT BETWEEN 0.5 AND 5"}
+  ]
+}

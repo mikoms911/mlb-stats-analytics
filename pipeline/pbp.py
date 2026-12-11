@@ -45,6 +45,12 @@ def _placeholder(con: duckdb.DuckDBPyConnection) -> None:
         yearID INTEGER, gid VARCHAR, pitteam VARCHAR, sp VARCHAR, starter_outs INTEGER, outs INTEGER)""")
     con.execute("""CREATE OR REPLACE TABLE pbp_team_starters (
         yearID INTEGER, teamID VARCHAR, lgID VARCHAR, games INTEGER, starter_outs INTEGER, outs INTEGER)""")
+    # 분석 home_advantage·rule_changes 가 쓴다 (없으면 빈 표 — 그 칸만 '—')
+    con.execute("""CREATE OR REPLACE TABLE pbp_game_results (
+        yearID INTEGER, gid VARCHAR, home_team VARCHAR, home_lg VARCHAR, away_team VARCHAR, final_h INTEGER, final_v INTEGER)""")
+    con.execute("""CREATE OR REPLACE TABLE pbp_hand_batting (
+        yearID INTEGER, teamID VARCHAR, lgID VARCHAR, bathand VARCHAR,
+        pa INTEGER, ab INTEGER, h INTEGER, hr INTEGER, k INTEGER, sf INTEGER)""")
 
 
 def load(con: duckdb.DuckDBPyConnection) -> bool:
@@ -63,14 +69,22 @@ def load(con: duckdb.DuckDBPyConnection) -> bool:
             SUBSTR(gid, 4, 4)::INTEGER AS yearID, gid,
             inning::INTEGER AS inning, top_bot::INTEGER AS tb,          -- tb 0 = 초(원정 공격) · 1 = 말(홈 공격)
             batteam, pitteam, batter, pitcher,
-            score_v::INTEGER AS sv, score_h::INTEGER AS sh,               -- 플레이 전 점수
+            -- 플레이 전 점수. sv = 초 공격 팀, sh = 말 공격 팀 점수로 맞춘다.
+            -- Retrosheet의 score_v/score_h는 '경기 목록상' 원정·홈(경기 ID 앞 3자 = 홈) 기준이라,
+            -- 원정 구장에서 홈 팀으로 치른 경기(2020년 토론토가 워싱턴에서 말 공격 등)는 말 공격 팀과 어긋난다.
+            -- 그대로 쓰면 그 경기 승패가 뒤집힌다(2020 TOR 실제 32승 → 36승으로 셌다)
+            CASE WHEN bot_team <> SUBSTR(gid, 1, 3) THEN score_h ELSE score_v END::INTEGER AS sv,
+            CASE WHEN bot_team <> SUBSTR(gid, 1, 3) THEN score_v ELSE score_h END::INTEGER AS sh,
             COALESCE(pa::INTEGER, 0) AS pa,
             outs_pre::INTEGER AS o0, outs_post::INTEGER AS o1,
             (br1_pre IS NOT NULL)::INTEGER + 2 * (br2_pre IS NOT NULL)::INTEGER + 4 * (br3_pre IS NOT NULL)::INTEGER AS b0,
             (br1_post IS NOT NULL)::INTEGER + 2 * (br2_post IS NOT NULL)::INTEGER + 4 * (br3_post IS NOT NULL)::INTEGER AS b1,
             COALESCE(runs::INTEGER, 0) AS r
-        FROM read_parquet('{plays}', filename = true, file_row_number = true)
-        WHERE gametype = 'regular';
+        FROM (
+            SELECT *, MAX(CASE WHEN top_bot = '1' THEN batteam END) OVER (PARTITION BY gid) AS bot_team
+            FROM read_parquet('{plays}', filename = true, file_row_number = true)
+            WHERE gametype = 'regular'
+        );
 
         -- 반 이닝: 남은 득점(이 플레이 포함)과 3아웃까지 갔는지
         CREATE OR REPLACE TABLE pbp_half AS
@@ -234,6 +248,43 @@ def load(con: duckdb.DuckDBPyConnection) -> bool:
         FROM pbp_game_starters s
         JOIN pbp_teammap t ON t.yearID = s.yearID AND t.retro_team = s.pitteam
         JOIN teams tm ON tm.yearID = s.yearID AND tm.teamID = t.teamID
+        GROUP BY ALL;
+
+        -- 경기 결과를 Lahman 팀으로: 홈 = 말 공격 팀, 원정 = 초 공격 팀. 리그는 홈 팀 기준
+        CREATE OR REPLACE TABLE pbp_game_results AS
+        WITH sides AS (
+            SELECT gid, ANY_VALUE(yearID) AS yearID,
+                   MAX(CASE WHEN tb = 1 THEN batteam END) AS home_retro,
+                   MAX(CASE WHEN tb = 0 THEN batteam END) AS away_retro
+            FROM pbp_plays GROUP BY gid
+        )
+        SELECT s.yearID, s.gid, th.teamID AS home_team, tm.lgID AS home_lg, ta.teamID AS away_team,
+               g.final_h, g.final_v
+        FROM sides s JOIN pbp_games g USING (gid)
+        JOIN pbp_teammap th ON th.yearID = s.yearID AND th.retro_team = s.home_retro
+        JOIN pbp_teammap ta ON ta.yearID = s.yearID AND ta.retro_team = s.away_retro
+        JOIN teams tm ON tm.yearID = s.yearID AND tm.teamID = th.teamID;
+
+        -- 타자 좌우(그 타석에 선 쪽)별 타격 합계. BABIP 등에 쓴다
+        CREATE OR REPLACE TABLE pbp_hand_batting AS
+        WITH r AS (
+            SELECT SUBSTR(gid, 4, 4)::INTEGER AS yearID, batteam,
+                   -- 스위치 타자는 Retrosheet가 'B'로만 적는다(타석의 약 10%) → 투수 반대쪽에 섰다고 본다
+                   CASE WHEN bathand = 'B' THEN CASE pithand WHEN 'R' THEN 'L' WHEN 'L' THEN 'R' END ELSE bathand END AS bathand,
+                   SUM(COALESCE(pa::INTEGER, 0)) AS pa, SUM(COALESCE(ab::INTEGER, 0)) AS ab,
+                   SUM(COALESCE(single::INTEGER, 0) + COALESCE(double::INTEGER, 0)
+                       + COALESCE(triple::INTEGER, 0) + COALESCE(hr::INTEGER, 0)) AS h,
+                   SUM(COALESCE(hr::INTEGER, 0)) AS hr, SUM(COALESCE(k::INTEGER, 0)) AS k,
+                   SUM(COALESCE(sf::INTEGER, 0)) AS sf
+            FROM read_parquet('{plays}')
+            WHERE gametype = 'regular' AND (bathand IN ('L', 'R') OR (bathand = 'B' AND pithand IN ('L', 'R')))
+            GROUP BY ALL
+        )
+        SELECT r.yearID, t.teamID, tm.lgID, r.bathand,
+               SUM(r.pa)::INTEGER AS pa, SUM(r.ab)::INTEGER AS ab, SUM(r.h)::INTEGER AS h,
+               SUM(r.hr)::INTEGER AS hr, SUM(r.k)::INTEGER AS k, SUM(r.sf)::INTEGER AS sf
+        FROM r JOIN pbp_teammap t ON t.yearID = r.yearID AND t.retro_team = r.batteam
+        JOIN teams tm ON tm.yearID = r.yearID AND tm.teamID = t.teamID
         GROUP BY ALL;
     """)
     return True

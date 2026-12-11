@@ -34,6 +34,7 @@ STATUS = {
     # 분석 (pipeline/analyses)
     "/analysis": 200, "/analysis/team_wins": 200, "/analysis/hof_jaws": 200,
     "/analysis/three_outcomes": 200, "/analysis/starter_workload?view=bogus": 200,
+    "/analysis/home_advantage": 200, "/analysis/rule_changes": 200, "/analysis/competitive_balance": 200,
     "/analysis/award_mvp?view=bogus": 200,   # 없는 뷰는 첫 뷰로 폴백
     "/analysis/__nope__": 404,
 }
@@ -58,6 +59,12 @@ ANALYSIS_CELLS = [
     ("/analysis/three_outcomes?view=mlb", 0, "연도", "2025"),
     ("/analysis/starter_workload?view=mlb", 0, "선발 평균 이닝", "5.19"),  # Retrosheet 2025
     ("/analysis/starter_workload?view=negro", 0, "완투%", "—"),          # 1905 니그로리그: 투구 기록 공백 → 값 없음
+    ("/analysis/home_advantage?view=high", 0, "연도", "1931"),           # 홈 승률 최고 .582
+    ("/analysis/home_advantage?view=mlb", 0, "홈 승률", ".543"),         # 2025
+    ("/analysis/rule_changes?view=recent", 2, "연도", "2023"),
+    ("/analysis/rule_changes?view=recent", 2, "도루", "3,503"),          # 1987년 이후 최다 (기준값)
+    ("/analysis/rule_changes?view=recent", 2, "도루 성공률", "80.2%"),
+    ("/analysis/competitive_balance?view=unbalanced", 0, "연도", "1886"),  # NL Noll–Scully 4.12
 ]
 
 # (선수, 표 종류[0=타격,1=투구], 연도칸, 팀칸, 컬럼, 기대값, 강조 기대: True/False/None=안 봄)
@@ -106,7 +113,8 @@ TABLE_CELLS = [
     ("riverma01", 1, "통산", "", "WAR", "51.4", None),         # bbref 56.3. 실측 gmLI(통산 1.54) — 세이브 근사(마무리 1.8) 시절 55.2, 평균 시절 46.4
     # 상황 기록 (Retrosheet 타석 단위) — pbp.py
     ("bondsba01", 0, "2004", "SFN", "RE24", "123.9", None),
-    ("bondsba01", 0, "2004", "SFN", "WPA", "12.47", None),
+    # 12.47 → 12.48: 원정 구장에서 홈으로 치른 경기의 점수 방향을 바로잡아 승리 확률 표가 조금 바뀌었다 (pbp.py, 2026-12-12)
+    ("bondsba01", 0, "2004", "SFN", "WPA", "12.48", None),
     ("riverma01", 1, "2004", "NYA", "gmLI", "1.47", None),
     ("mayswi01", 0, "통산", "", "WAR", "150.4", None),         # 중견수 보정 + Total Zone + 통산 축소 + 시즌 배율 + 통산 리그 보정 (125.4 → 138.0 → 144.1 → 151.0 → 150.6 → 150.4)
     ("smithoz01", 0, "1985", "SLN", "수비 WAR", "0.6", None),  # 2016년 이전 수비 = Total Zone 근사 (시즌은 시즌 축소 그대로)
@@ -160,6 +168,9 @@ PAGE_TEXT = [
     ("/analysis/three_outcomes", 'data-analysis-chart="rates"'),
     ("/analysis/three_outcomes", 'data-analysis-chart="tto"'),
     ("/analysis/starter_workload", 'data-analysis-chart="innings"'),
+    ("/analysis/home_advantage", 'data-analysis-chart="wpct"'),
+    ("/analysis/rule_changes", 'data-analysis-chart="babip"'),
+    ("/analysis/competitive_balance", 'data-analysis-chart="ns"'),
     # 수상·영예 (Lahman AwardsPlayers·AllstarFull·HallOfFame) — 연속 연도는 범위로 묶는다
     ("/players/mayswi01", "1957–68"),         # 골드글러브 12회
     ("/players/bondsba01", "1992–93, 2001–04"),  # MVP 7회

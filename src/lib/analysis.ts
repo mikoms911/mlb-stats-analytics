@@ -67,6 +67,10 @@ export interface AnalysisChart {
   group_by: string | null;
   groups: { value: string; label: string }[];
   events: { x: number; label: string }[];
+  /** 세로축 시작값 (없으면 0) */
+  y_min?: number | null;
+  /** 가로 기준선 */
+  baseline?: { y: number; label: string } | null;
 }
 
 /** 그래프에 넘길 값: x 하나에 선마다 값(없으면 null — 선이 끊긴다) */

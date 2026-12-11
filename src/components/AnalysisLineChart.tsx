@@ -23,6 +23,10 @@ export interface AnalysisLineChartProps {
   lines: { label: string; values: (number | null)[] }[];
   format: AnalysisFormat;
   events: { x: number; label: string }[];
+  /** 세로축 시작값 (기본 0) */
+  yMin?: number;
+  /** 가로 기준선 */
+  baseline?: { y: number; label: string };
 }
 
 /** 1·2·2.5·5 × 10^n 중 target 개수 안팎으로 나누는 눈금 간격 */
@@ -42,7 +46,17 @@ function tickLabel(v: number, format: AnalysisFormat, step: number): string {
   return v.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : 2);
 }
 
-export default function AnalysisLineChart({ id, title, description, xs, lines, format, events }: AnalysisLineChartProps) {
+export default function AnalysisLineChart({
+  id,
+  title,
+  description,
+  xs,
+  lines,
+  format,
+  events,
+  yMin = 0,
+  baseline,
+}: AnalysisLineChartProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720);
   const [hover, setHover] = useState<number | null>(null);
@@ -66,17 +80,21 @@ export default function AnalysisLineChart({ id, title, description, xs, lines, f
   const plotH = HEIGHT - TOP - BOTTOM;
 
   const all = lines.flatMap((l) => l.values.filter((v): v is number => v !== null));
-  // 세로축은 0부터(비율의 크기를 왜곡하지 않게). 상한은 최댓값 바로 위의 눈금, 비율은 100%를 넘기지 않는다
-  const top = Math.max(...all) * 1.02 || 1;
-  const yStep = niceStep(format === "pct" ? Math.min(top, 1) : top, 5);
+  // 세로축은 기본 0부터(크기를 왜곡하지 않게). 상한은 최댓값 바로 위의 눈금, 비율은 100%를 넘기지 않는다.
+  // y_min 을 준 그래프(승률 등)는 그 값부터 — 기준선(.500)과 함께 쓴다
+  const dataMax = Math.max(...all, baseline?.y ?? -Infinity);
+  const yLow = Math.min(yMin, ...all);
+  const top = dataMax + (dataMax - yLow) * 0.02 || 1;
+  const yStep = niceStep(format === "pct" ? Math.min(top, 1) - yLow : top - yLow, 5);
+  const y0 = Math.floor(yLow / yStep + 1e-9) * yStep;
   let yMax = Math.ceil(top / yStep - 1e-9) * yStep;
   if (format === "pct" && Math.max(...all) <= 1) yMax = Math.min(yMax, 1);
   const x0 = xs[0];
   const sx = (x: number) => LEFT + ((x - x0) / Math.max(1, lastX - x0)) * plotW;
-  const sy = (v: number) => TOP + plotH - (v / yMax) * plotH;
+  const sy = (v: number) => TOP + plotH - ((v - y0) / (yMax - y0)) * plotH;
 
   const yTicks: number[] = [];
-  for (let v = 0; v <= yMax + 1e-9; v += yStep) yTicks.push(v);
+  for (let k = 0; y0 + k * yStep <= yMax + 1e-9; k++) yTicks.push(y0 + k * yStep);
   // 가로축: 눈금 사이 60px 이상이 되는 가장 작은 간격
   const span = lastX - x0;
   const xStep = [5, 10, 20, 25, 50, 100].find((s) => (s / Math.max(1, span)) * plotW >= (narrow ? 44 : 60)) ?? 100;
@@ -165,7 +183,7 @@ export default function AnalysisLineChart({ id, title, description, xs, lines, f
           {/* 가로 격자 + 세로축 값 */}
           {yTicks.map((v) => (
             <g key={v}>
-              <line x1={LEFT} x2={LEFT + plotW} y1={sy(v)} y2={sy(v)} stroke={v === 0 ? "#9ca3af" : "#e5e7eb"} />
+              <line x1={LEFT} x2={LEFT + plotW} y1={sy(v)} y2={sy(v)} stroke={v === y0 ? "#9ca3af" : "#e5e7eb"} />
               <text x={LEFT - 6} y={sy(v) + 4} textAnchor="end" fontSize={11} fill="#6b7280" className="tabular-nums">
                 {tickLabel(v, format, yStep)}
               </text>
@@ -176,6 +194,15 @@ export default function AnalysisLineChart({ id, title, description, xs, lines, f
               {t}
             </text>
           ))}
+          {/* 기준선 */}
+          {baseline && (
+            <g>
+              <line x1={LEFT} x2={LEFT + plotW} y1={sy(baseline.y)} y2={sy(baseline.y)} stroke="#6b7280" strokeDasharray="5 3" />
+              <text x={LEFT + 4} y={sy(baseline.y) - 4} fontSize={10} fill="#4b5563">
+                {baseline.label}
+              </text>
+            </g>
+          )}
           {/* 사건(규칙 변경 등) */}
           {shownEvents.map((e, k) => {
             const px = sx(e.x);

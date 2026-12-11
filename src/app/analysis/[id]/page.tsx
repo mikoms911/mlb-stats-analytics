@@ -104,6 +104,8 @@ export default async function AnalysisPage({
             lines={data.lines}
             format={data.format}
             events={ch.events}
+            yMin={ch.y_min ?? undefined}
+            baseline={ch.baseline ?? undefined}
           />
         );
       })}

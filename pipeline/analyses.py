@@ -29,6 +29,8 @@ SQL 계약
   group_by   이 컬럼 값마다 선 하나(예: lgID → MLB·니그로리그). 이때 series는 1개
   group_labels  group 값 → 표시 이름
   where      행 거르기 · events  [{x, label}] 세로 점선 표시(규칙 변경 등)
+  y_min      세로축 시작값(기본 0). 승률처럼 기준값 근처에서 움직이는 값에만 쓴다 — 크기 비교가 목적이면 0에서 시작
+  baseline   {y, label} 가로 기준선(예: 승률 .500, 비율 1.0)
   선은 최대 MAX_CHART_LINES개 — 색이 그 이상이면 구분되지 않는다(색맹 검사 기준)
 
 검사 (checks[].sql 은 위반 행을 돌려주는 쿼리. 1행이라도 나오면 출력 중단)
@@ -114,6 +116,8 @@ class Chart:
     group_by: str = ""
     group_labels: dict[str, str] = field(default_factory=dict)
     events: list[dict] = field(default_factory=list)   # [{"x": 1969, "label": "마운드 낮춤"}]
+    y_min: float | None = None
+    baseline: dict | None = None                        # {"y": 0.5, "label": "홈·원정 같음"}
 
 
 @dataclass
@@ -229,6 +233,10 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
                     problems.append(f"chart '{ch.id}' group_by 를 쓰면 series 는 1개")
             elif len(ch.series) > MAX_CHART_LINES:
                 problems.append(f"chart '{ch.id}' 선은 최대 {MAX_CHART_LINES}개")
+            if ch.y_min is not None and not isinstance(ch.y_min, (int, float)):
+                problems.append(f"chart '{ch.id}' y_min 은 숫자")
+            if ch.baseline is not None and (not isinstance(ch.baseline.get("y"), (int, float)) or not ch.baseline.get("label")):
+                problems.append(f"chart '{ch.id}' baseline 은 {{y: 숫자, label: 문자열}}")
             for e in ch.events:
                 if not isinstance(e.get("x"), (int, float)) or not e.get("label"):
                     problems.append(f"chart '{ch.id}' events 는 {{x: 숫자, label: 문자열}}")
@@ -363,6 +371,8 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[AnalysisDef], out_dir: Pat
                 "group_by": ch.group_by or None,
                 "groups": [{"value": g, "label": ch.group_labels.get(g, g)} for g in _chart_groups(con, d, ch)],
                 "events": ch.events,
+                "y_min": ch.y_min,
+                "baseline": ch.baseline,
             })
         stats = compute_stats(con, d)
         manifest.append({

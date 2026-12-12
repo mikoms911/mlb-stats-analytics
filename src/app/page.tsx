@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PlayerSearch } from "@/components/PlayerSearch";
 import { HomeDiscovery } from "@/components/HomeDiscovery";
-import { getAnalyses, formatAnalysisValue } from "@/lib/analysis";
+import { getAnalysisTopics, getHeadlineStat, formatAnalysisValue } from "@/lib/analysis";
 import { SITE_NAME } from "@/lib/site";
 
 // 분석 결과(파이프라인 출력)를 보여 주므로 빌드 때 고정하지 않는다 (analysis 페이지와 같은 이유)
@@ -15,10 +15,13 @@ const SECTIONS = [
 ] as const;
 
 export default function Home() {
-  // 분석마다 대표 수치 하나를 한 줄로. 첫 요약 값은 대개 표본 수(int)라 답이 되는 첫 비율·소수 값을 고른다
-  const analyses = getAnalyses().flatMap((a) => {
-    const stat = a.stats.find((st) => st.format !== "int" && st.value !== null);
-    return stat ? [{ ...a, stat }] : [];
+  // 주제마다 대표 분석 하나(그 주제의 첫 분석)와 대표 수치 하나. 전체 목록은 /analysis
+  const topics = getAnalysisTopics();
+  const total = topics.reduce((n, t) => n + t.analyses.length, 0);
+  const analyses = topics.flatMap(({ topic, analyses: list }) => {
+    const a = list[0];
+    const stat = getHeadlineStat(a);
+    return stat ? [{ ...a, topic, stat, more: list.length - 1 }] : [];
   });
 
   return (
@@ -37,11 +40,11 @@ export default function Home() {
           <div className="flex items-baseline justify-between mb-2">
             <h2 className="text-lg font-bold text-gray-900">분석: 기록으로 답한 질문</h2>
             <Link href="/analysis" className="text-sm text-blue-600 hover:underline">
-              전체 보기
+              전체 {total}개 보기
             </Link>
           </div>
           <ul className="divide-y divide-gray-200 border-y border-gray-200">
-            {analyses.map(({ stat, ...a }) => {
+            {analyses.map(({ stat, topic, more, ...a }) => {
               return (
                 <li key={a.id}>
                   <Link
@@ -52,6 +55,10 @@ export default function Home() {
                       {formatAnalysisValue(stat.value, stat.format)}
                     </span>
                     <span className="min-w-0">
+                      <span className="block text-xs font-medium text-board">
+                        {topic}
+                        {more > 0 && <span className="text-gray-400 font-normal"> · 분석 {more + 1}개</span>}
+                      </span>
                       <span className="block font-medium text-gray-900">{a.title}</span>
                       <span className="block text-xs text-gray-500">{stat.label}</span>
                     </span>
@@ -75,6 +82,12 @@ export default function Home() {
           </Link>
         ))}
       </div>
+
+      <p className="-mt-6 mb-10 text-sm">
+        <Link href="/sitemap" className="text-blue-600 hover:underline">
+          사이트맵 — 모든 화면을 한눈에 →
+        </Link>
+      </p>
 
       <HomeDiscovery />
     </main>

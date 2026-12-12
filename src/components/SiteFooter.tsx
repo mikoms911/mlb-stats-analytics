@@ -8,6 +8,12 @@ export function SiteFooter() {
     <footer className="mt-auto border-t border-gray-200 bg-gray-50 text-xs text-gray-600">
       <div className="max-w-6xl mx-auto px-4 py-5 space-y-1.5">
         <p>
+          <a className="underline font-medium text-gray-700" href="/sitemap">
+            사이트맵
+          </a>{" "}
+          — 모든 화면 한눈에
+        </p>
+        <p>
           기록: <a className="underline" href="https://sabr.org/lahman-database/">Lahman Baseball Database</a>{" "}
           (SABR, 1871–2025) ·{" "}
           <a className="underline" href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.

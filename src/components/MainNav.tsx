@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/teams", label: "팀" },
   { href: "/analysis", label: "분석" },
   { href: "/glossary", label: "용어집" },
+  { href: "/sitemap", label: "사이트맵" },
 ] as const;
 
 function isCurrent(pathname: string, href: string): boolean {

@@ -1,6 +1,7 @@
 {
   "id": "war_check",
   "order": 20,
+  "topic": "평가와 검증",
   "title": "WAR 검증: Baseball-Reference 통산 WAR과 비교",
   "summary": "통산 50 WAR 이상 315명 — 이 사이트 WAR이 bbref와 어디서 얼마나 다른가",
   "description": "이 사이트의 WAR은 Lahman 기록으로 FanGraphs·Baseball-Reference의 틀을 재현한 값이다. bbref 통산 WAR(Wikipedia 목록, 2026년 9월 기준 — 현역은 2025년까지로 맞춤) 315명과 나란히 놓는다. 차이의 큰 줄기는 둘이다. (1) 수비 크기: 2016년 이전 수비(Total Zone 근사)는 Savant FRV에 맞춰 보정해 bbref(TZ·DRS)보다 작다 — 명수비 유격수·3루수가 낮게 나오고, 그 반대로 좋은 수비 뒤에서 던진 투수는 bbref보다 덜 깎인다(투수 차이와 '수비 덕'의 상관 약 0.5). (2) Savant 자료가 없는 판(공개판)은 2016년 이후 수비도 Total Zone 근사라 현역 수비 평가의 잡음이 크다. 팀 단위 정합성(팀 WAR 합 ↔ 득실점 기대 승수)은 '팀 승수' 분석에서 본다.",

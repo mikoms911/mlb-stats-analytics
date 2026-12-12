@@ -37,6 +37,7 @@ STATUS = {
     "/analysis/home_advantage": 200, "/analysis/rule_changes": 200, "/analysis/competitive_balance": 200,
     "/analysis/contact_rebound?view=power_obp": 200,
     "/analysis/submarine_history": 200,
+    "/sitemap": 200,
     "/analysis/award_mvp?view=bogus": 200,   # 없는 뷰는 첫 뷰로 폴백
     "/analysis/__nope__": 404,
 }
@@ -180,6 +181,11 @@ PAGE_TEXT = [
     ("/players/martipe02", ">시대 보정</button>"),
     ("/analysis", "팀 승수"),
     ("/analysis/hof_jaws", "기준값"),        # 검증 목록이 페이지에 보인다
+    # 분석 주제 묶음(정의의 topic)과 사이트맵
+    ("/analysis", "topic-시대의-흐름"),
+    ("/sitemap", "언더핸드 투수 100년"),       # 분석 목록이 주제별로
+    ("/sitemap", "/teams/NYY"),                # 팀 30개
+    ("/sitemap", "/glossary#pitching"),        # 용어집 절
     # 분석 시계열 그래프 (정의의 charts[] → AnalysisLineChart). 값은 표 셀로 본다
     ("/analysis/three_outcomes", 'data-analysis-chart="rates"'),
     ("/analysis/three_outcomes", 'data-analysis-chart="tto"'),

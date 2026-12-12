@@ -145,6 +145,8 @@ class AnalysisDef:
     params: dict[str, object] = field(default_factory=dict)
     requires: list[str] = field(default_factory=list)
     order: int = 100            # 앱 목록 순서 (작을수록 앞)
+    topic: str = "기타"         # 주제 묶음(분석 목록·사이트맵의 절). 절 순서는 그 주제 분석들의 가장 작은 order
+    headline: str = ""          # 목록 카드·홈에 크게 보일 요약 수치 key. 비우면 첫 비율·소수 값
 
     @property
     def table(self) -> str:
@@ -177,6 +179,8 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
             params={**raw.get("params", {}), "reference_dir": REFERENCE_DIR.as_posix()},
             requires=list(raw.get("requires", [])),
             order=int(raw.get("order", 100)),
+            topic=str(raw.get("topic", "기타")),
+            headline=str(raw.get("headline", "")),
         )
         problems = []
         if not re.fullmatch(r"[a-z][a-z0-9_]*", d.id):
@@ -242,6 +246,8 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
             for e in ch.events:
                 if not isinstance(e.get("x"), (int, float)) or not e.get("label"):
                     problems.append(f"chart '{ch.id}' events 는 {{x: 숫자, label: 문자열}}")
+        if d.headline and d.headline not in {s.key for s in d.stats}:
+            problems.append(f"headline '{d.headline}' 는 stats 의 key 중 하나")
         # 3. 기준값 검사 필수 — 정답이 알려진 값과 한 번도 대조하지 않은 분석은 내보내지 않는다
         if not any(c.reference for c in d.checks):
             problems.append("reference: true 검사(알려진 값 대조)가 최소 1개 필요")
@@ -382,7 +388,7 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[AnalysisDef], out_dir: Pat
             })
         stats = compute_stats(con, d)
         manifest.append({
-            "id": d.id, "order": d.order, "title": d.title, "summary": d.summary, "description": d.description,
+            "id": d.id, "order": d.order, "topic": d.topic, "headline": d.headline or None, "title": d.title, "summary": d.summary, "description": d.description,
             "grain": d.grain, "keys": d.keys,
             "columns": [{"key": c.key, "label": c.label, "format": c.format, "description": c.description}
                         for c in d.columns],

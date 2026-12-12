@@ -101,6 +101,8 @@ data/lahman/*.csv
 - 기록표 `<table>`에 `stat-table`을 달면 숫자 글꼴과 **첫 열 고정**(sticky)이 붙는다. 규칙은 `@layer components`라
   행의 `bg-*` 유틸리티가 이기고, 고정 칸은 행 배경을 물려받는다 — 첫 열 셀에 따로 배경을 주지 말 것
 - 상단 내비는 `components/MainNav.tsx`(점수판 초록, 현재 위치 `aria-current="page"`, 홈 밖에서는 선수 검색). 사이트 이름은 `lib/site.ts`
+- 사이트맵 `/sitemap`(`app/sitemap/page.tsx`)은 분석 주제·팀·용어집 절을 데이터에서 읽어 그린다 — 새 최상위 화면을 만들면 여기에도 링크할 것.
+  분석 목록·홈·사이트맵은 정의의 `topic`(주제 묶음)과 `headline`(대표 수치)을 같이 쓴다
 - 선수 통산 요약 띠(`components/CareerSummary.tsx`)는 기록표 통산 행과 **같은 함수**로 값을 만든다 — 따로 계산하지 말 것
 - 홈(`/`)은 분석 결과를 읽어 `force-dynamic`이다(정적 페이지 아님)
 - 선수 페이지 수상·영예 줄(`components/PlayerHonors.tsx`)은 앱이 Lahman `AwardsPlayers`·`AllstarFull`·`HallOfFame`을 직접 읽는다(`lahman.ts`의 `getPlayerHonors`).

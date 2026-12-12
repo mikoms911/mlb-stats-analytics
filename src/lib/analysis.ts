@@ -43,6 +43,10 @@ export interface AnalysisDef {
   id: string;
   /** 목록 순서 (작을수록 앞) */
   order: number;
+  /** 주제 묶음 (분석 목록·사이트맵의 절). 옛 analyses.json 에는 없다 */
+  topic?: string;
+  /** 대표 수치로 쓸 요약 수치 key (정의의 headline) */
+  headline?: string | null;
   title: string;
   summary: string;
   description: string;
@@ -101,6 +105,27 @@ const manifest = once((): AnalysisDef[] => {
 export function getAnalyses(): AnalysisDef[] {
   return manifest();
 }
+
+/** 주제별 묶음. 절 순서 = 그 주제 분석들의 가장 작은 order (정의만 바꾸면 순서가 따라온다) */
+export function getAnalysisTopics(): { topic: string; analyses: AnalysisDef[] }[] {
+  const groups = new Map<string, AnalysisDef[]>();
+  for (const a of manifest()) {
+    const topic = a.topic ?? "기타";
+    groups.set(topic, [...(groups.get(topic) ?? []), a]);
+  }
+  return [...groups.entries()]
+    .map(([topic, analyses]) => ({ topic, analyses: [...analyses].sort((x, y) => x.order - y.order) }))
+    .sort((x, y) => x.analyses[0].order - y.analyses[0].order);
+}
+
+/** 카드·홈에 크게 보일 대표 수치: 첫 요약 값은 대개 표본 수(int)라 답이 되는 첫 비율·소수 값을 고른다 */
+export function getHeadlineStat(a: AnalysisDef): AnalysisStat | undefined {
+  const chosen = a.headline ? a.stats.find((s) => s.key === a.headline && s.value !== null) : undefined;
+  return chosen ?? a.stats.find((s) => s.format !== "int" && s.value !== null) ?? a.stats.find((s) => s.value !== null);
+}
+
+/** 주제 이름 → 페이지 안 앵커 id (한글은 그대로 두고 공백만 바꾼다) */
+export const topicAnchor = (topic: string) => `topic-${topic.replace(/\s+/g, "-")}`;
 
 export function getAnalysis(id: string): AnalysisDef | undefined {
   return manifest().find((a) => a.id === id);

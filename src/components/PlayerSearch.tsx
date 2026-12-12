@@ -9,7 +9,8 @@ interface SearchResult {
   debut: string;
 }
 
-export function PlayerSearch() {
+/** variant="nav": 상단 점수판 내비 안의 작은 검색칸 */
+export function PlayerSearch({ variant = "page" }: { variant?: "page" | "nav" }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [open, setOpen] = useState(false);
@@ -63,11 +64,16 @@ export function PlayerSearch() {
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        placeholder="선수 이름 검색 (예: Trout, Ruth, Bonds)"
-        className="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+        placeholder={variant === "nav" ? "선수 검색" : "선수 이름 검색 (예: Trout, Ruth, Bonds)"}
+        aria-label="선수 이름 검색"
+        className={
+          variant === "nav"
+            ? "w-full rounded px-3 py-1.5 text-sm bg-white/10 text-white placeholder:text-white/60 border border-white/20 focus:outline-none focus:bg-white focus:text-gray-900 focus:placeholder:text-gray-400"
+            : "w-full border border-gray-300 rounded px-4 py-3 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+        }
       />
       {open && results.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full bg-white border border-gray-300 rounded shadow-md max-h-72 overflow-y-auto">
+        <ul className="absolute z-30 mt-1 w-full min-w-64 right-0 text-gray-900 bg-white border border-gray-300 rounded shadow-md max-h-72 overflow-y-auto">
           {results.map((r) => (
             <li key={r.playerID}>
               <button
@@ -83,7 +89,7 @@ export function PlayerSearch() {
         </ul>
       )}
       {open && query.trim().length >= 2 && results.length === 0 && (
-        <div className="absolute z-10 mt-1 w-full bg-white border border-gray-300 rounded shadow-md px-3 py-2 text-sm text-gray-500">
+        <div className="absolute z-30 mt-1 w-full min-w-64 right-0 bg-white border border-gray-300 rounded shadow-md px-3 py-2 text-sm text-gray-500">
           검색 결과가 없습니다.
         </div>
       )}

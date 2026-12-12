@@ -191,6 +191,15 @@ const franchIDByTeamYear = lazy(
   () => new Map(teamSeasons().map((s) => [teamYearKey(s.teamID, s.year), s.franchID]))
 );
 
+const teamNameByTeamYear = lazy(
+  () => new Map(teamSeasons().map((s) => [teamYearKey(s.teamID, s.year), s.name]))
+);
+
+/** 그 시즌의 팀 이름 (예: 2016 TEX → "Texas Rangers"). 없으면 teamID. */
+export function getTeamSeasonName(teamID: string, year: number): string {
+  return teamNameByTeamYear().get(teamYearKey(teamID, year)) ?? teamID;
+}
+
 /**
  * 선수 기록의 팀 칸 → 그 시즌 구단 페이지(해당 연도 로스터) 링크.
  * 구단 페이지는 현존 프랜차이즈만 있으므로(해체 구단은 404) 그 외에는 null.
@@ -575,4 +584,99 @@ export function getPlayerPrimaryPosition(playerID: string): string | null {
     }
   }
   return bestPos;
+}
+
+// ---------------------------------------------------------------- 수상·올스타·명예의 전당
+// AwardsPlayers.csv · AllstarFull.csv(배포 파일 이름 대소문자 주의) · HallOfFame.csv
+// 파일이 없으면 빈 값 — 선수 페이지의 수상 칸만 안 보인다(파이프라인 fetch_lahman.py가 받는다)
+
+/** 선수 페이지에 보이는 주요 상. 키는 Lahman awardID, 값은 화면 이름 (순서 = 표시 순서) */
+export const MAJOR_AWARDS: Record<string, string> = {
+  "Most Valuable Player": "MVP",
+  "Cy Young Award": "사이영상",
+  "Rookie of the Year": "신인왕",
+  "Triple Crown": "타격 3관왕",
+  "Pitching Triple Crown": "투수 3관왕",
+  "World Series MVP": "월드시리즈 MVP",
+  "Gold Glove": "골드글러브",
+  "Silver Slugger": "실버슬러거",
+  "Hank Aaron Award": "행크 애런상",
+  "Reliever of the Year Award": "올해의 구원투수",
+  "Comeback Player of the Year": "재기상",
+  "Roberto Clemente Award": "로베르토 클레멘테상",
+};
+
+export interface PlayerHonors {
+  /** 주요 상: 화면 이름 → 수상 연도(오름차순). MAJOR_AWARDS 순서 */
+  awards: { label: string; years: number[] }[];
+  /** 올스타 선정 횟수 (경기 단위 — 1959–62년은 한 해 두 경기라 2번으로 센다. bbref·MLB 공식 집계와 같다) */
+  allStarCount: number;
+  allStarYears: number[];
+  /** 명예의 전당 입성 연도 (선수 부문). 없으면 null */
+  hallOfFameYear: number | null;
+}
+
+function readOptionalCsv(name: string) {
+  try {
+    return readCsv(csvPath(name));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
+  }
+}
+
+const awardsByPlayer = lazy(() => {
+  const t = readOptionalCsv("AwardsPlayers.csv");
+  const out = new Map<string, Map<string, number[]>>();
+  if (!t) return out;
+  const [iP, iA, iY] = [t.col("playerID"), t.col("awardID"), t.col("yearID")];
+  for (const r of t.rows) {
+    if (!(r[iA] in MAJOR_AWARDS)) continue;
+    let m = out.get(r[iP]);
+    if (!m) out.set(r[iP], (m = new Map()));
+    const years = m.get(r[iA]) ?? [];
+    years.push(toInt(r[iY]));
+    m.set(r[iA], years);
+  }
+  return out;
+});
+
+const allStarsByPlayer = lazy(() => {
+  const t = readOptionalCsv("AllstarFull.csv");
+  const out = new Map<string, number[]>();
+  if (!t) return out;
+  const [iP, iY] = [t.col("playerID"), t.col("yearID")];
+  for (const r of t.rows) {
+    const years = out.get(r[iP]) ?? [];
+    years.push(toInt(r[iY]));
+    out.set(r[iP], years);
+  }
+  return out;
+});
+
+const hallOfFameByPlayer = lazy(() => {
+  const t = readOptionalCsv("HallOfFame.csv");
+  const out = new Map<string, number>();
+  if (!t) return out;
+  // 이 파일만 연도 컬럼이 소문자(yearid)다
+  const [iP, iY, iI, iC] = [t.col("playerID"), t.col("yearid"), t.col("inducted"), t.col("category")];
+  for (const r of t.rows) {
+    if (r[iI] === "Y" && r[iC] === "Player") out.set(r[iP], toInt(r[iY]));
+  }
+  return out;
+});
+
+export function getPlayerHonors(playerID: string): PlayerHonors {
+  const byAward = awardsByPlayer().get(playerID);
+  const awards = Object.entries(MAJOR_AWARDS).flatMap(([id, label]) => {
+    const years = byAward?.get(id);
+    return years ? [{ label, years: [...years].sort((a, b) => a - b) }] : [];
+  });
+  const allStar = allStarsByPlayer().get(playerID) ?? [];
+  return {
+    awards,
+    allStarCount: allStar.length,
+    allStarYears: [...new Set(allStar)].sort((a, b) => a - b),
+    hallOfFameYear: hallOfFameByPlayer().get(playerID) ?? null,
+  };
 }

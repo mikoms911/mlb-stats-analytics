@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **baseball-stats-mockup**은 Lahman Baseball Database(1871–2025)의 실제 MLB·니그로리그 기록으로
 baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱이다.
 
-- **스택**: Next.js 16.4.3 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
+- **스택**: Next.js 16.5.0 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
 - **데이터**: `data/lahman/*.csv` — 서버에서 직접 파싱, DB·API 없음
 - **`AGENTS.md`도 함께 읽을 것**: 이 Next.js 16은 학습 데이터와 API가 다르다는 경고와
   `node_modules/next/dist/docs/` 참조 지침이 들어 있다.
@@ -27,13 +27,20 @@ baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱�
 ## 개발 명령어
 
 ```bash
+pipeline/.venv/Scripts/python -I pipeline/run_local.py  # 로컬에서 한 번에: 데이터 확인·수집 → 파이프라인 → 빌드 → 서버(:3000)
 npm run dev     # 개발 서버
 npm run build   # 프로덕션 빌드  ← 변경 후 반드시 실행
 npm start       # 프로덕션 서버 (성능 측정은 여기서)
-npx tsc --noEmit  # 타입 체크
+npx next typegen && npx tsc --noEmit  # 타입 체크 (typegen 먼저: LayoutProps 등 라우트 타입은 생성물이라
+                                         # 새로 받은 저장소에서 tsc만 돌리면 'Cannot find name' 에러가 난다)
 ```
 
 린트·테스트 스크립트는 없다. 검증은 `tsc --noEmit` + `next build` + 실제 HTTP 요청으로 한다.
+
+**서버는 반드시 이 폴더를 작업 폴더로 띄울 것.** 데이터 경로가 `process.cwd()` 기준(`data/lahman`, `data/derived`)이라
+워크스페이스 루트에서 `next start baseball-stats-mockup`처럼 띄우면 홈은 뜨지만 분석·파생 지표가 조용히 빈다
+(로그: `analyses.json 이 없습니다`). 데스크톱 앱 브라우저용 설정은 워크스페이스 루트 `.claude/launch.json`의
+`baseball-prod`(3001번, `npm --prefix baseball-stats-mockup start -- -p 3001` — npm 스크립트는 패키지 폴더에서 실행된다).
 
 ### ⚠️ `next dev`만 보고 끝내지 말 것
 
@@ -68,6 +75,8 @@ data/lahman/*.csv
 | `lib/similarity.ts` | 유사 선수 추천 (타자 HR·BA·OPS / 투수 ERA·WHIP·SV·등판당이닝) |
 | `lib/glossary.ts` | 용어집·표기 범례. **표시 규칙을 바꾸면 여기도 같이 고칠 것** |
 | `lib/derived.ts` | 분석 파이프라인 출력(`data/derived/`) 조회. OPS+·wOBA·wRC+·ERA+·FIP + 사용자 지표. 행 묶음 → 집계 범위 키 판정(`*ForStints`) |
+| `lib/analysis.ts` · `app/analysis/*` | 분석 결과 표(`data/derived/analysis/`) 조회와 `/analysis` 페이지. 분석 정의만 추가하면 페이지가 생긴다 |
+| `components/AnalysisLineChart.tsx` · `lib/analysisFormat.ts` | 분석 시계열 선 그래프(정의의 `charts[]`). 값 형식 함수는 `analysisFormat.ts`에 — `analysis.ts`는 fs를 읽어 클라이언트 컴포넌트가 가져올 수 없다 |
 | `lib/columnGroups.ts` · `components/ColumnGroupTabs.tsx` | 기록표 컬럼 묶음 탭(기본·세이버·Statcast·시대 보정·전체). 아래 '컬럼 묶음 탭' 참고 |
 
 ### 기록표 컬럼 묶음 탭
@@ -82,12 +91,35 @@ data/lahman/*.csv
 - `"use client"` 파일에서 내보낸 일반 함수는 서버 컴포넌트에서 호출할 수 없다(클라이언트 참조가 됨) → 탭 목록 계산은 `lib/columnGroups.ts`에
 - 새 코어 컬럼을 추가하면 `COLUMNS`에 `group`을 반드시 지정할 것 (없으면 탭 전환 때 항상 보이거나 어긋난다)
 
+### 화면 공통 규칙
+
+디자인 개선 진행 상황·결정 이유는 `docs/design.md`(개선안 원본 `docs/design-proposal.html`).
+
+- **라이트 고정**(`globals.css`의 `color-scheme: light`): 화면이 `bg-white`·`text-gray-*` 유틸리티로 짜여 있어
+  배경 변수만 어둡게 하면 글자가 묻힌다(실제 결함). 다크 모드는 색을 토큰으로 바꾼 뒤에 켤 것
+- 글꼴: 본문 Noto Sans KR, 기록표 숫자 칸(`text-right`)은 Barlow Condensed + `tabular-nums` (`next/font`, `layout.tsx`)
+- 기록표 `<table>`에 `stat-table`을 달면 숫자 글꼴과 **첫 열 고정**(sticky)이 붙는다. 규칙은 `@layer components`라
+  행의 `bg-*` 유틸리티가 이기고, 고정 칸은 행 배경을 물려받는다 — 첫 열 셀에 따로 배경을 주지 말 것
+- 상단 내비는 `components/MainNav.tsx`(점수판 초록, 현재 위치 `aria-current="page"`, 홈 밖에서는 선수 검색). 사이트 이름은 `lib/site.ts`
+- 사이트맵 `/sitemap`(`app/sitemap/page.tsx`)은 분석 주제·팀·용어집 절을 데이터에서 읽어 그린다 — 새 최상위 화면을 만들면 여기에도 링크할 것.
+  분석 목록·홈·사이트맵은 정의의 `topic`(주제 묶음)과 `headline`(대표 수치)을 같이 쓴다
+- 선수 통산 요약 띠(`components/CareerSummary.tsx`)는 기록표 통산 행과 **같은 함수**로 값을 만든다 — 따로 계산하지 말 것
+- 홈(`/`)은 분석 결과를 읽어 `force-dynamic`이다(정적 페이지 아님)
+- 선수 페이지 수상·영예 줄(`components/PlayerHonors.tsx`)은 앱이 Lahman `AwardsPlayers`·`AllstarFull`·`HallOfFame`을 직접 읽는다(`lahman.ts`의 `getPlayerHonors`).
+  표시할 상은 `MAJOR_AWARDS`. 올스타는 경기 단위로 센다(1959–62년 두 경기 → 애런 25회, 공식 집계와 같다). 파일이 없으면 줄만 안 보인다
+- 스플릿 표(`components/SplitsTable.tsx`, `lib/splits.ts`)는 1969년~ Chadwick retrosplits(Retrosheet 기반) → 파이프라인 `splits_*.csv`.
+  **Retrosheet 고지문을 화면에 눈에 띄게 달아야 한다**(이용 조건) — 표 아래와 `SiteFooter`. 1969년 전에도 뛴 선수가 있어 기본 범위는 '통산'이 아니라 '합계' 
+- 선수 페이지 기록표 순서는 주 포지션으로 정한다(투수면 투구표 먼저). 각 표의 `<table>`에 `data-stat-table`(batting·pitching·fielding)이 있고
+  `smoke_pages.py`는 순서가 아니라 이 속성으로 표를 찾는다 — 표를 새로 만들면 속성을 달 것
+
 ### 분석 파이프라인 (`pipeline/`)
 
 리그 평균·구장 보정·득점 가중치가 필요한 지표는 앱에서 계산하지 않고 Python + DuckDB 파이프라인이 미리 만든다.
 상세(계산식 근거, 시대 보정 정리, 사용자 지표 추가법, 데이터 함정)는 **`pipeline/README.md`**를 볼 것.
 
 ```bash
+# (Linux·macOS는 .venv/bin/python)
+pipeline/.venv/Scripts/python -I pipeline/fetch_lahman.py   # 빠진 Lahman CSV만 SABR 배포처에서 받기 (덮어쓰지 않음)
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py  # Savant 리더보드·Chadwick ID → data/raw (네트워크, 가끔만)
 pipeline/.venv/Scripts/python -I pipeline/run.py          # data/lahman(+raw) → data/derived (검증 실패 시 출력 안 함)
 pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 후 화면 스모크 검증
@@ -96,9 +128,18 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
 - 2TM·리그 통합·통산 행의 파생값은 **개별 행 값을 평균 내지 말고** 파이프라인 값(stint 0 / lgID TOT / career)을 쓴다
 - 리더보드 집계는 `get*DerivedForStints`로 같은 값을 찾는다 → 기록표 강조와 리더보드가 같은 값으로 판정된다
 - **외부 데이터**(Baseball Savant·Chadwick)는 수집(`fetch_external.py` → `data/raw`, git 제외)과 계산(`run.py`)이 분리돼 있다.
-  `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지
+  `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지.
+  MLB.com 이용약관은 개인적·비상업적 이용만 허용하고 자동 수집도 금지한다 → **사이트는 로컬 열람 전용, 공개 배포하지 않는다**(2026-12 결정).
+  공개는 **공개판**으로만 한다: `run.py --public` → `data/derived-public`, `npm run build:public` → `.next-public`
+  (Savant·Chadwick 미사용, WAR 수비는 전 기간 Total Zone). 상세·값 비교·라이선스는 `docs/public-edition.md`
+- **판**(`lib/edition.ts`): 환경 변수 `BASEBALL_EDITION`이 파생 데이터 폴더와 빌드 폴더를 함께 정한다. 빌드·실행에 같은 값을 줄 것
+  (`scripts/edition.mjs`). 데이터 폴더를 직접 `data/derived`로 적지 말고 `DERIVED_DIR`을 쓸 것
+- 수비 출처는 `fld_source.frv_from`(Savant FRV 있으면 2016, 없으면 9999)로 정한다 — SQL에 2016을 직접 쓰지 말 것
 - **사용자 지표**(현재: 시대 보정·압도도·Statcast·WAR, 타격·투구 각각)는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
   앱 코드를 고치지 말 것. 용어집은 정적 페이지라 지표 추가 후 **다시 빌드**해야 보인다
+- **분석**(`pipeline/analyses/<id>.json + .sql`)은 질문 하나에 결과 표 하나 → `/analysis/<id>`. 행 단위(grain: player_season·player_career·team_season·league_season·category)가
+  키 컬럼을 정하고, **알려진 값과 대조하는 `reference: true` 검사가 없으면 정의가 거부된다**. 앱 코드를 고치지 말 것.
+  시계열은 정의에 `charts[]`를 쓰면 표 위에 선 그래프가 붙는다(선 3개까지, 한 그래프 안 같은 단위만 — 이중 축 금지). 상세는 `pipeline/README.md` '그래프'
 - 파생값이 없으면 키마다 `null`을 돌려준다. `{}`(→ undefined)를 돌려주면 리더보드 정렬이 NaN 비교로 깨진다(실제 버그)
 - 파생 파일이 없으면 앱은 정상 동작하고 해당 칸만 `—`가 된다
 - 파생 CSV에는 ID·숫자만 넣는다(`csv.ts`가 따옴표를 해석하지 않음). 이름·설명은 `custom/metrics.json`에
@@ -189,10 +230,12 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 # 3) 쓰는 파일만 복사
 #    People / Batting / Pitching / Fielding / Teams / TeamsFranchises + readme
 #    + Appearances · FieldingOFsplit (파이프라인 WAR 포지션 보정·Total Zone 전용 — 앱은 읽지 않는다)
+#    + HallOfFame · AwardsSharePlayers · BattingPost · PitchingPost (파이프라인 분석 전용)
+#    + AwardsPlayers · AllstarFull (선수 페이지 수상·올스타 — 배포 파일 이름이 readme의 AllStarFull과 대소문자가 다르다)
 
 # 4) pipeline/.venv/Scripts/python -I pipeline/run.py   ← 파생 지표 재생성 + bbref 대조
 #    (01_staging.sql이 쓰는 컬럼이 사라졌으면 여기서 실패한다)
-#    npx tsc --noEmit && npx next build
+#    npx next typegen && npx tsc --noEmit && npx next build
 # 5) 과거 기록이 그대로인지 확인 (루스 714홈런, 로즈 4256안타 등)
 # 6) src/app/page.tsx·lib/lahman.ts의 연도 표기 갱신
 ```
@@ -207,7 +250,16 @@ head -1 <새경로>/Teams.csv | od -c | head -2
   FIP는 일치. wOBA 가중치는 타석별 기록이 없어 BaseRuns로 유도하므로 FanGraphs와 소수 셋째 자리에서 다를 수 있다.
   니그로리그는 구장 계수가 없어 중립으로 계산하고, 1~3팀 규모 리그 시즌은 `—`, 1871–73 NA는 wOBA·wRC+만 `—`
 - 투구 기록표는 파생 지표·사용자 지표도 1위 강조가 없다(코어 투구 부문과 같은 상태)
-- **통산 야수 WAR·수비 WAR은 시즌 값의 합이 아니다**: 2016년 이전 수비(Total Zone)는 통산에서 축소를 덜 한다(10시즌이면 약 2배, `06_total_zone.sql`의 통산 배율). 기록표 통산 행이 시즌 합과 다른 것은 의도된 동작
+- **구원 투수 레버리지(gmLI)는 Retrosheet 실측**(`pipeline/pbp.py`): 구원 등판의 90% 이상을 타석 기록에서 찾은 투수-팀-시즌만, 나머지(옛 시즌·미수집)는 세이브 근사.
+  세이브 근사가 모든 풀타임 마무리에게 1.8을 주던 것보다 낮아 리베라 통산 WAR이 55.2 → 51.4가 됐다(실측 gmLI 1.54, bbref 56.3). 에커슬리는 68.5 → 67.0으로 bbref 62.1에 가까워졌다.
+  LI 표는 Tango 기준 상태값과 맞는다(9회말 1점 뒤 무사 무주자 3.14·9회초 1점 앞 2.34). 되돌리려면 `war_pitching.json`의 `pbp_min_coverage`를 1보다 크게
+- **투수 WAR 대표값 = RA9 판(수비 보정)**: 실점에 뒤에 선 야수들의 수비 득점 몫(인플레이 타구 비율)을 되돌려 계산한다(bbref 구조).
+  예전의 FIP·RA9 평균은 팀 실점의 인플레이 타구 몫 절반을 아무에게도 배분하지 못했다(팀 승수 검증 `analyses/team_wins`).
+  `war_pitching.json`의 `fip_weight`(기본 0)로 되돌릴 수 있다. 투수의 타격은 타격 기록표 WAR(`bat_role = 'P'`, 투수 타격 평균 대비)에 있다
+- **WAR은 bbref와 수비 크기가 다르다**: 수비를 Savant FRV 눈금에 맞춰 bbref(TZ·DRS)보다 작다 → 명수비 야수는 bbref보다 낮고,
+  좋은 수비 뒤 투수는 덜 깎여 높다. `/analysis/war_check`(bbref 통산 315명 대조)가 이 차이를 상시 보여 준다
+- **통산 야수 WAR·수비 WAR은 시즌 값의 합이 아니다**: 2016년 이전 수비(Total Zone)는 통산에서 축소를 덜 한다(10시즌이면 약 2배, `06_total_zone.sql`의 통산 배율). 기록표 통산 행이 시즌 합과 다른 것은 의도된 동작. 대신 리그 시즌별로 되돌려(통산 리그 보정) 전체 합은 승리 풀과 같다.
+  리더보드 통산 집계는 행 모양이 아니라 범위로 통산 값을 고른다(`forStints`의 `career`) — 한 해만 뛴 선수도 통산 값을 쓴다
 - **데이터에 없어 못 만드는 부문**: 홀드(컬럼 없음), 피장타율·피OPS(투수가 허용한 2B·3B 없음)
 - 피안타율·피출루율은 BFP 기반. SH·SF가 1969년 이전 미기록이라 그 시기는 근사값, BFP가 빈 구간(1922–25 일부)이 섞이면 미기록 처리
   - BFP가 빈 칸 대신 `0`이거나 아웃보다 작은 행이 84개 있다(1914–15 FL 선발들, 1925 NNL·ECL).
@@ -226,7 +278,7 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 
 변경 후에는 아래를 돌린다. 과거 QA에서 실제로 잡힌 항목들이다.
 
-1. `npx tsc --noEmit` → `npx next build`
+1. `npx next typegen` → `npx tsc --noEmit` → `npx next build`
 2. `npm start` 후 주요 경로: 홈·`/teams`·`/glossary`·`/leaders`(전체/AL/NL/옛 시즌)·
    선수 상세(타격+투구+수비 모두 있는 `ruthba01`, 트레이드 시즌 `henderi01`,
    3팀 시즌 `piazzmi01`, 리그 이동 `machama01`, 투수 `riverma01`, 니그로리그 `gibsojo99`)
@@ -238,10 +290,11 @@ head -1 <새경로>/Teams.csv | od -c | head -2
    1884년 도루 `—` 미강조, 리더보드 리그 1위와 기록표 강조 일치
 7. **파생 지표 스모크**: `npx next start -p 3457` 후 `pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py`.
    상태 코드·기록표 값과 1위 강조(헨더슨 1989 팀별 행 미강조 포함)·리더보드 1위와 상위 순서·용어집 사용자 지표를 본다.
-   새 지표를 붙이면 여기에 기대값을 추가할 것.
+   새 지표·분석을 붙이면 여기에 기대값을 추가할 것(분석은 `ANALYSIS_CELLS`: 뷰의 n번째 행 값).
    스모크는 HTML만 보므로 **컬럼 탭의 실제 숨김(CSS·클라이언트 동작)은 못 본다** — 탭을 손댔으면 브라우저에서
-   탭마다 보이는 헤더 수와 행별 칸 수가 맞는지 확인할 것(2026-11-30: 타격 기본 21·세이버 10·Statcast 10·시대 보정 9·전체 38)
+   탭마다 보이는 헤더 수와 행별 칸 수가 맞는지 확인할 것(2026-12-11: 타격 기본 21·세이버 12(RE24·WPA 추가)·Statcast 10·시대 보정 9·전체 40, 공개판은 Statcast 없이 전체 34 — 탭마다 고정 4칸 포함)
 8. **리더보드 스팟 체크**: 2000 AL 페드로 ERA 1.74·WHIP 0.74·피안타율 .167·피출루율 .213,
    2023 타율 디아스 .330 / 아라에스 .354, 통산 리베라 652세이브·월시 ERA 1.82·윌리엄스 출루율 .482
 9. 테스트용 임시 파일·백그라운드 서버 정리 (Windows에서는 백그라운드 작업을 멈춰도 `next start`의
-   node 자식 프로세스가 포트를 잡고 남는 경우가 있다 — 포트가 비었는지 확인할 것)
+   node 자식 프로세스가 포트를 잡고 남는 경우가 있다 — 포트가 비었는지 확인할 것.
+   Linux도 같다: `next start`를 죽여도 `next-server` 프로세스가 남아 새 서버가 EADDRINUSE로 죽고 **옛 빌드가 계속 응답한다**)

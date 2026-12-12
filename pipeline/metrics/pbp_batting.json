@@ -1,0 +1,34 @@
+{
+  "id": "pbp_batting",
+  "group": "batting",
+  "title": "상황 기록 (타격)",
+  "description": "Retrosheet 타석 단위 기록으로 잰 상황 가치. RE24는 타석마다 '득점 기대값 변화 + 그 타석 득점'의 합으로, 같은 안타라도 주자·아웃 상황에 따라 가치가 다르다(평균 타자 = 0, 단위 득점). WPA는 타석마다 바뀐 팀 승리 확률의 합으로, 접전 끝판의 한 방이 크게 잡힌다(단위 승). 득점 기대값은 연도별, 승리 확률은 1969년 이후 전 경기의 실제 승률로 만든 표를 쓴다. 타석 기록이 그 팀-시즌 타석의 90% 이상 있는 시즌만 값을 두고, 통산은 모든 시즌이 그럴 때만 보인다. 도루·폭투처럼 타석 밖 플레이는 넣지 않는다. 자료: Retrosheet.",
+  "sql": "pbp_batting.sql",
+  "column_group": "advanced",
+  "requires": ["pbp"],
+  "params": { "min_coverage": 0.9 },
+  "outputs": [
+    {
+      "key": "re24", "label": "RE24", "format": "dec1",
+      "expr": "SUM(re24)",
+      "career_expr": "CASE WHEN SUM(uncovered) = 0 THEN SUM(re24) END",
+      "description": "상황별 득점 기대값 기준 타격 득점 (평균 타자 = 0)"
+    },
+    {
+      "key": "wpa", "label": "WPA", "format": "rate2",
+      "expr": "SUM(wpa)",
+      "career_expr": "CASE WHEN SUM(uncovered) = 0 THEN SUM(wpa) END",
+      "description": "타석으로 더한 승리 확률 (승 단위)"
+    }
+  ],
+  "checks": [
+    {
+      "description": "값이 있는 팀별 행은 타석 기록이 Lahman 타석의 90% 이상",
+      "sql": "SELECT * FROM pbp_batting_stint WHERE re24 IS NOT NULL AND cov < {min_coverage}"
+    },
+    {
+      "description": "본즈 2004 RE24가 리그 최상위(70점 이상) — 고의사구 120개 시즌, 상황 가치가 가장 큰 타자",
+      "sql": "SELECT * FROM (SELECT SUM(re24) AS r FROM pbp_batting_stint WHERE playerID = 'bondsba01' AND yearID = 2004) WHERE r IS NULL OR r < 70"
+    }
+  ]
+}

@@ -12,7 +12,8 @@ import { readCsv } from "./csv";
 //   통산   : playerID
 // 값이 없으면 null → 화면에 '—'. 파이프라인을 아직 안 돌렸거나, 리그 기준이 없는
 // 소규모 리그 시즌(1~3팀)이거나, 계산 불가(0타수·자책점 0 등)인 경우다.
-const DERIVED_DIR = path.join(process.cwd(), "data", "derived");
+// 폴더는 판(로컬 열람판·공개판)에 따라 다르다 — lib/edition.ts
+import { DERIVED_DIR } from "./edition";
 
 export type BattingMetric = "OPSplus" | "wOBA" | "wRCplus";
 export type PitchingMetric = "ERAplus" | "FIP";
@@ -119,14 +120,20 @@ const ALL_LEAGUES = "TOT";
  *   같은 해·같은 리그 여러 행 → 합계 행 (stint 0)
  *   같은 해·여러 리그       → 리그 통합 행 (lgID TOT, stint 0)
  *   여러 해               → 통산
+ *
+ * 통산 집계(career = true)는 행 모양과 상관없이 통산 값을 쓴다. 한 해만 뛴 선수도 통산 값이
+ * 시즌 값과 다를 수 있기 때문이다(예: 야수 WAR — 통산은 Total Zone 통산 배율, 시즌은 시즌 배율).
+ * 행 모양으로만 판정하면 통산 리더보드가 그 선수의 시즌 값을 써서 기록표 '통산' 행과 어긋난다.
  */
 function forStints<M extends string>(
   maps: MetricMaps<M>,
   empty: Record<M, number | null>,
   stints: StintRef[],
+  career = false,
 ): Record<M, number | null> {
   if (stints.length === 0) return empty;
   const first = stints[0];
+  if (career) return maps.career.get(first.playerID) ?? empty;
   if (stints.length === 1) {
     return maps.season.get(seasonKey(first.playerID, first.year, first.lgID, first.stint)) ?? empty;
   }
@@ -135,10 +142,10 @@ function forStints<M extends string>(
   return maps.season.get(seasonKey(first.playerID, first.year, lgID, 0)) ?? empty;
 }
 
-export const getBattingDerivedForStints = (stints: StintRef[]) =>
-  forStints(batting(), EMPTY_BATTING, stints);
-export const getPitchingDerivedForStints = (stints: StintRef[]) =>
-  forStints(pitching(), EMPTY_PITCHING, stints);
+export const getBattingDerivedForStints = (stints: StintRef[], career = false) =>
+  forStints(batting(), EMPTY_BATTING, stints, career);
+export const getPitchingDerivedForStints = (stints: StintRef[], career = false) =>
+  forStints(pitching(), EMPTY_PITCHING, stints, career);
 
 // ================================================================ 사용자 지표
 //
@@ -222,6 +229,6 @@ export function getCareerCustomValues(group: MetricGroup, playerID: string) {
   return mergeCustom(group, (m, empty) => m.career.get(playerID) ?? empty);
 }
 
-export function getCustomValuesForStints(group: MetricGroup, stints: StintRef[]) {
-  return mergeCustom(group, (m, empty) => forStints(m, empty, stints));
+export function getCustomValuesForStints(group: MetricGroup, stints: StintRef[], career = false) {
+  return mergeCustom(group, (m, empty) => forStints(m, empty, stints, career));
 }

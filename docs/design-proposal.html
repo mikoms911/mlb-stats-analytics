@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기록실 디자인 개선안</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 한 사람이 읽고 바로 손댈 개선안. 결론 먼저, 결함 다음, 제안과 순서
+   IDEA 구장 외야의 수동 점수판 — 짙은 초록 판, 흰 숫자판, 리그 1위는 기존 호박색
+   PICTURE 개선 후 선수 페이지 목업(베이브 루스, 실제 값) — 요약 띠 + 연도 고정 기록표
+   COLOUR 종이 흰색, 점수판 초록 #0f3d2e, 호박 #f5b301 강조, 링크 파랑은 그대로
+   TYPE Barlow Condensed(숫자·라틴) + Noto Sans KR(본문·제목)
+   LAYOUT 노트북: 제목·결론 위, 목업이 아래 가득 / 폰: 제목 → 목업 → 집계 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1310);--ink:light-dark(#14201b,#e8efe9);--mute:light-dark(#55635c,#9fb0a6);--line:light-dark(#dfe5e1,#26342d);--board:light-dark(#0f3d2e,#123f30);--board-ink:#f2f6f2;--amber:#f5b301;--amber-bg:light-dark(#fff4cc,#3a2f08);--amber-ink:light-dark(#6b4a00,#ffd968);--link:light-dark(#1d4ed8,#8fb4ff);--panel:light-dark(#f4f7f5,#121c17);--red:light-dark(#b42318,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+.band{padding-block:clamp(28px,4vw,60px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,48px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800;margin-bottom:14px}
+h3{font-size:18px;font-weight:700;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+.num{font-family:"Barlow Condensed","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.lede{font-size:18px;color:var(--ink);margin-top:14px}
+.mute{color:var(--mute)}
+a{color:var(--link)}
+code{font-size:.9em;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:end}
+.tally{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tally div{background:var(--board);color:var(--board-ink);border-radius:8px;padding:12px 14px}
+.tally b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:44px;line-height:1;font-weight:700}
+.tally span{font-size:14px;opacity:.85}
+.tally .hot b{color:var(--amber)}
+.jump{display:flex;gap:6px 14px;flex-wrap:wrap;margin-top:18px;font-size:15px}
+/* 목업 */
+.mock{margin-top:28px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 1px 0 var(--line)}
+.m-nav{display:flex;align-items:center;gap:18px;padding:10px 18px;background:var(--board);color:var(--board-ink);font-size:14px;flex-wrap:wrap}
+.m-nav .brand{font-weight:800;letter-spacing:-.01em;margin-right:6px}
+.m-nav span{opacity:.75}
+.m-nav .on{opacity:1;box-shadow:inset 0 -2px 0 var(--amber);padding-bottom:2px}
+.m-nav .q{margin-left:auto;background:rgba(255,255,255,.12);border-radius:6px;padding:4px 10px;opacity:.9}
+.m-body{padding:20px 18px 18px}
+.m-head{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.m-name{font-size:clamp(28px,3.6vw,40px);font-weight:800;letter-spacing:-.02em}
+.m-sub{color:var(--mute);font-size:14px}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.badge{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mute)}
+.badge.hof{border-color:var(--amber);color:var(--amber-ink);background:var(--amber-bg)}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:16px}
+.strip div{background:var(--panel);padding:10px 12px}
+.strip b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:30px;line-height:1.05;font-weight:700}
+.strip span{font-size:13px;color:var(--mute)}
+.tabs{display:flex;gap:6px;margin:18px 0 8px;flex-wrap:wrap;align-items:center}
+.tab{font-size:13px;border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+.tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.legend{margin-left:auto;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--amber-bg);border:1px solid var(--amber)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;color:var(--mute);background:var(--panel);text-align:right}
+.st td{text-align:right;font-family:"Barlow Condensed","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;font-size:16px}
+.st td.l,.st th.l{text-align:left}
+.st .pin{position:sticky;left:0;background:var(--bg);box-shadow:1px 0 0 var(--line)}
+.st th.pin{background:var(--panel)}
+.st .lead{background:var(--amber-bg);color:var(--amber-ink);font-weight:700}
+.st tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.st tr.tot .pin{background:var(--bg)}
+.st a{color:var(--link);text-decoration:none}
+.cap{font-size:13px;color:var(--mute);margin-top:8px}
+/* 본문 */
+.alt{background:var(--panel)}
+.defects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card .sev{font-size:13px;font-weight:700;color:var(--red)}
+.card .where{font-size:13px;color:var(--mute);margin-top:8px}
+.card p{font-size:15.5px;margin-bottom:8px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.pages{display:grid;gap:22px}
+.page{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:18px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+.page:last-child{border-bottom:0}
+.page h3{font-size:20px}
+.page ul{margin:0;padding-left:20px}
+.page li{margin-bottom:6px;max-width:72ch}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px;background:var(--board);border-radius:8px;margin-top:10px}
+.chips span{flex:none;font-size:13px;color:var(--board-ink);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:3px 10px}
+.chips span.on{background:var(--amber);color:#1b1400;border-color:var(--amber);font-weight:700}
+.sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sw div{border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13px}
+.sw i{display:block;height:46px}
+.sw p{margin:0;padding:8px 10px}
+.scale p{margin:0 0 8px}
+.phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;counter-reset:none}
+.phase{border-top:6px solid var(--board);background:var(--bg);border-radius:0 0 10px 10px;padding:14px 16px;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.phase.p1{border-top-color:var(--red)}
+.phase.p2{border-top-color:var(--amber)}
+.phase h3 .num{font-size:22px;margin-right:6px}
+.phase ul{margin:6px 0 0;padding-left:18px;font-size:15px}
+.phase li{margin-bottom:5px}
+.foot{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+@media(max-width:900px){.top,.split{grid-template-columns:minmax(0,1fr)}.phases{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.defects{grid-template-columns:minmax(0,1fr)}.page{grid-template-columns:minmax(0,1fr);gap:4px}.tally b{font-size:36px}table{font-size:13px}th,td{padding:6px 7px}.st td{font-size:15px}.m-nav .q{display:none}.legend{margin-left:0;width:100%}}
+@media(prefers-reduced-motion:no-preference){.chips span.on{transition:background .2s}}
+</style>
+</head>
+<body>
+
+<section class="band">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>기록실 디자인 개선안</h1>
+        <p class="lede">데이터와 계산은 이미 공개 사이트 수준인데, 화면이 그걸 받쳐 주지 못합니다. 다크 모드에서 선수 이름이 안 보이는 결함부터 고치고, 숫자를 읽기 쉽게 만든 뒤, 사이트의 얼굴(이름·내비·요약)을 세우는 순서를 제안합니다.</p>
+      </div>
+      <div class="tally" aria-label="개선안 집계">
+        <div class="hot"><b>6</b><span>먼저 고칠 결함</span></div>
+        <div><b>7</b><span>화면별 제안</span></div>
+        <div><b>3</b><span>진행 단계</span></div>
+      </div>
+    </div>
+    <nav class="jump" aria-label="이 문서의 절">
+      <a href="#defects">먼저 고칠 결함</a><a href="#pages">화면별 제안</a><a href="#tokens">색·글꼴 기준</a><a href="#order">진행 순서</a>
+    </nav>
+
+    <div class="mock" role="img" aria-label="개선 후 선수 페이지 목업: 점수판 초록 내비, 통산 요약 띠, 연도 열이 고정된 기록표">
+      <div class="m-nav"><span class="brand">기록실</span><span>리더보드</span><span>팀</span><span>분석</span><span>용어집</span><span class="q">선수 검색</span></div>
+      <div class="m-body">
+        <div class="m-head">
+          <div>
+            <div class="m-name">Babe Ruth</div>
+            <div class="m-sub">외야수 · 좌타/좌투 · 1914–1935 · NYA·BOS·BSN</div>
+            <div class="badges"><span class="badge hof">명예의 전당</span><span class="badge">통산 714 홈런</span></div>
+          </div>
+        </div>
+        <div class="strip">
+          <div><b class="num">183.9</b><span>WAR</span></div>
+          <div><b class="num">208</b><span>OPS+</span></div>
+          <div><b class="num">714</b><span>홈런</span></div>
+          <div><b class="num">.342</b><span>타율</span></div>
+          <div><b class="num">2,873</b><span>안타</span></div>
+          <div><b class="num">2,217</b><span>타점</span></div>
+        </div>
+        <div class="tabs"><span class="tab on">기본</span><span class="tab">세이버</span><span class="tab">시대 보정</span><span class="tab">전체</span><span class="legend"><i></i>리그 1위</span></div>
+        <div class="scroll">
+          <table class="st">
+            <thead><tr><th class="l pin">연도</th><th class="l">팀</th><th>G</th><th>AB</th><th>R</th><th>H</th><th>2B</th><th>3B</th><th>HR</th><th>RBI</th><th>BB</th><th>BA</th><th>OPS+</th><th>WAR</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="cap">목업 숫자는 이 프로젝트의 실제 값(Lahman 원본·파이프라인). 일부 시즌만 보였고, 강조는 홈런 열만 예시로 칠했습니다.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="defects">
+  <div class="wrap">
+    <h2>먼저 고칠 결함 6건</h2>
+    <p class="mute">2026-12-06, Next.js 16.5.0 프로덕션 빌드를 1366px·375px·다크 모드로 보고 코드에서 확인한 것입니다.</p>
+    <div class="defects">
+      <div class="card"><div class="sev">읽을 수 없음</div><h3>다크 모드에서 이름·제목이 사라짐</h3>
+        <p>OS가 다크 모드면 <code>globals.css</code>가 배경만 <code>#0a0a0a</code>로 바꾸고, 컴포넌트는 <code>text-gray-900</code> 같은 고정색을 그대로 씁니다. 선수 이름, 절 제목, 인물 정보가 검은 바탕 위 검은 글자가 됩니다.</p>
+        <p>바로 할 일: 라이트로 고정(<code>color-scheme: light</code>, 다크 배경 변수 삭제). 다크 모드는 색을 변수로 옮긴 뒤 3단계에서 정식 지원.</p>
+        <div class="where">src/app/globals.css · 전 컴포넌트의 gray·white 고정색</div></div>
+      <div class="card"><div class="sev">접근성</div><h3>문서 언어가 영어로 선언됨</h3>
+        <p>모든 화면이 한국어인데 <code>&lt;html lang="en"&gt;</code>입니다. 화면 낭독기가 한글을 영어로 읽으려 하고, 브라우저 한국어 줄바꿈·자동 번역 판단도 틀립니다.</p>
+        <div class="where">src/app/layout.tsx — <code>lang="ko"</code></div></div>
+      <div class="card"><div class="sev">글꼴</div><h3>내려받은 글꼴을 쓰지 않음</h3>
+        <p>Geist와 Geist Mono를 불러오지만 <code>body</code>가 <code>Arial</code>로 덮어씁니다. 내려받기만 하고 안 쓰는 상태이고, 한글은 운영체제 기본 글꼴로 떨어집니다.</p>
+        <div class="where">globals.css body · layout.tsx next/font — 한글 글꼴(Pretendard 또는 Noto Sans KR) + 숫자용 글꼴로 교체</div></div>
+      <div class="card"><div class="sev">숫자 읽기</div><h3>기록표 숫자 폭이 들쭉날쭉</h3>
+        <p>분석 표에만 <code>tabular-nums</code>가 있고 타격·투구·수비·팀 기록표에는 없습니다. 자릿수마다 폭이 달라 .342와 .393처럼 같은 자리를 세로로 비교할 때 줄이 흔들립니다.</p>
+        <div class="where">BattingStatsTable·PitchingStatsTable·FieldingStatsTable·TeamStatsTable·RosterTable</div></div>
+      <div class="card"><div class="sev">모바일</div><h3>가로로 밀면 몇 년도인지 잃음</h3>
+        <p>375px에서 기록표는 AB 열까지만 보이고, 가로로 밀면 연도 열도 함께 사라집니다. 위 목업처럼 연도 열을 <code>position: sticky; left: 0</code>로 고정합니다. 기록표는 길어야 수십 행이라 성능 문제는 없습니다.</p>
+        <div class="where">기록표 컴포넌트의 연도 th·td</div></div>
+      <div class="card"><div class="sev">탐색</div><h3>지금 어느 메뉴인지 표시가 없음</h3>
+        <p>상단 내비 다섯 개가 모두 같은 회색이고 <code>aria-current</code>도 없습니다. 지금 위치를 눈으로도, 화면 낭독기로도 알 수 없습니다.</p>
+        <div class="where">layout.tsx 내비 → 작은 클라이언트 컴포넌트(usePathname)로 분리</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="pages">
+  <div class="wrap">
+    <h2>화면별 제안</h2>
+    <div class="pages">
+      <div class="page"><h3>이름과 홈</h3><ul>
+        <li>사이트 이름이 아직 "야구 기록 목업"입니다. 실제 데이터와 WAR·분석까지 갖췄으니 이름을 정합니다(예: <b>기록실</b>). <code>&lt;title&gt;</code>·홈 제목·내비 왼쪽 이름을 함께 바꿉니다.</li>
+        <li>홈 카드가 팀·리더보드·용어집 셋뿐이고 <b>분석</b>이 빠져 있습니다. 분석 다섯 개 중 하나의 핵심 결과(예: 명예의 전당 JAWS)를 홈 첫 화면에 한 줄 띄웁니다.</li>
+        <li>검색을 홈 가운데의 큰 입력칸으로 두고, 내비에도 작은 검색을 둬 어느 화면에서든 선수로 건너가게 합니다.</li></ul></div>
+      <div class="page"><h3>선수 페이지</h3><ul>
+        <li>이름 아래 <b>통산 요약 띠</b>(WAR·OPS+·홈런·타율·안타·타점, 투수는 WAR·ERA+·승·이닝·삼진·FIP). 지금은 통산 값을 보려면 표 맨 아래까지 내려가야 합니다.</li>
+        <li>명예의 전당 입성 배지. 앱은 아직 HallOfFame을 읽지 않으니 파이프라인 분석 결과(<code>hof_jaws</code>)를 내보내 쓰는 쪽이 규칙에 맞습니다.</li>
+        <li>인물 정보 네 칸(타/투·체격·생년월일·사망)은 한 줄 요약으로 접고, 상세는 그 아래 작게 둡니다.</li></ul></div>
+      <div class="page"><h3>기록표</h3><ul>
+        <li>리그 1위 호박색 칸의 뜻을 용어집까지 가야 알 수 있습니다. 묶음 탭 오른쪽에 범례 한 칸을 둡니다(목업의 "리그 1위").</li>
+        <li>통산 행은 지금 파란 바탕입니다. 굵은 윗줄만 두고 배경은 빼서 리그 1위 강조와 겹쳐 보이지 않게 합니다.</li>
+        <li>숫자 열은 좁은 숫자 글꼴(Barlow Condensed 등)로 바꾸면 같은 폭에 열이 더 들어가 가로 스크롤이 줄어듭니다.</li></ul></div>
+      <div class="page"><h3>리더보드</h3><ul>
+        <li>모바일에서 부문 카드가 한 줄로 길게 이어집니다. 위쪽에 부문 칩 줄을 고정하고 누르면 그 카드로 건너가게 합니다.</li>
+        <li>WAR을 첫 카드로 올립니다. 이 사이트에서 가장 공들인 지표인데 지금은 뒤쪽에 있습니다.</li></ul>
+        <div class="chips" aria-label="부문 칩 예시"><span class="on">WAR</span><span>홈런</span><span>안타</span><span>타율</span><span>OPS+</span><span>wRC+</span><span>타점</span><span>도루</span><span>2루타</span></div></div>
+      <div class="page"><h3>분석</h3><ul>
+        <li>결과 표에서 비교의 중심이 되는 숫자 열(예: JAWS, 피타고라스 차이)에 칸 안 막대를 그려 순위의 간격이 보이게 합니다.</li>
+        <li>목록 카드의 숫자 세 개는 좋습니다. 카드 제목을 질문형 그대로 두고, 숫자 하나를 크게 키워 답을 먼저 보이게 합니다.</li></ul></div>
+      <div class="page"><h3>용어집</h3><ul>
+        <li>절마다 id는 이미 있는데 그리로 건너갈 색인이 없고 검색도 없어, 긴 페이지를 내려가며 찾아야 합니다. 맨 위에 절 색인 한 줄과 즉시 거르는 검색칸을 둡니다.</li>
+        <li>기록표 머리글(OPS+, WAR 등)에서 해당 용어로 바로 가는 링크를 겁니다.</li></ul></div>
+      <div class="page"><h3>팀</h3><ul>
+        <li>시즌 표 위에 연도별 승률 띠(작은 막대 그래프)를 두면 120년 흐름이 한눈에 보입니다. 우승 시즌 표시는 지금 방식을 유지합니다.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="tokens">
+  <div class="wrap split">
+    <div>
+      <h2>색·글꼴 기준</h2>
+      <p>구장 외야 점수판에서 가져옵니다. 지금 리그 1위 강조에 쓰는 호박색은 그대로 살려 정체성의 중심으로 씁니다. 파란 링크도 기록 사이트의 관례라 유지합니다.</p>
+      <div class="sw">
+        <div><i style="background:#0f3d2e"></i><p><b>점수판 초록</b><br>#0f3d2e · 내비, 강조 판</p></div>
+        <div><i style="background:#f5b301"></i><p><b>호박</b><br>#f5b301 · 리그 1위, 현재 위치</p></div>
+        <div><i style="background:#fff4cc"></i><p><b>호박 옅게</b><br>#fff4cc · 1위 칸 바탕</p></div>
+        <div><i style="background:#1d4ed8"></i><p><b>링크 파랑</b><br>#1d4ed8 · 선수·팀 링크</p></div>
+      </div>
+    </div>
+    <div class="scale">
+      <h3>글자 크기 네 단계</h3>
+      <p><span style="font-size:40px;font-weight:800;letter-spacing:-.02em">선수 이름 40</span></p>
+      <p><span style="font-size:24px;font-weight:700">절 제목 24</span></p>
+      <p><span style="font-size:16px">본문 16 · 한글 줄바꿈은 낱말 단위(keep-all)</span></p>
+      <p><span class="num" style="font-size:16px">표 숫자 16 · 0.342 · 2,873 · 183.9</span> <span class="mute" style="font-size:13px">(고정폭 숫자)</span></p>
+      <p class="mute" style="font-size:14px">다크 모드는 같은 색을 밤 버전으로: 바탕 #0c1310, 글자 #e8efe9, 1위 칸 #3a2f08. 이 문서가 그 예입니다.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="order">
+  <div class="wrap">
+    <h2>진행 순서</h2>
+    <div class="phases">
+      <div class="phase p1"><h3><span class="num">1</span>결함 고치기</h3><p class="mute">반나절. 화면 구조는 그대로.</p><ul>
+        <li>다크 모드: 라이트 고정</li><li><code>lang="ko"</code>, 한글 줄바꿈</li><li>글꼴 교체(한글 + 숫자)</li><li>기록표 <code>tabular-nums</code></li><li>연도 열 고정</li><li>내비 현재 위치</li></ul></div>
+      <div class="phase p2"><h3><span class="num">2</span>얼굴 세우기</h3><p class="mute">하루 남짓.</p><ul>
+        <li>사이트 이름, 점수판 내비, 내비 검색</li><li>홈에 분석 카드와 결과 한 줄</li><li>선수 통산 요약 띠</li><li>기록표 범례, 통산 행 정리</li><li>리더보드 부문 칩, WAR 맨 앞</li></ul></div>
+      <div class="phase"><h3><span class="num">3</span>깊이 더하기</h3><p class="mute">필요할 때 하나씩.</p><ul>
+        <li>색을 변수로 옮기고 다크 모드 정식 지원</li><li>명예의 전당 배지(파이프라인 출력)</li><li>분석 표 칸 안 막대</li><li>용어집 색인·검색, 머리글 링크</li><li>팀 승률 띠</li></ul></div>
+    </div>
+    <p class="mute" style="margin-top:16px">단계마다 <code>next typegen</code> → <code>tsc</code> → <code>next build</code> → <code>smoke_pages.py</code>. 스모크는 HTML만 보므로 고정 열·다크 모드·칩 이동은 브라우저에서 375px·1366px·다크로 직접 확인합니다.</p>
+  </div>
+</section>
+
+<footer class="band foot"><div class="wrap">baseball-stats-mockup · 2026-12-06 점검 기준 · 로컬 열람 전용 사이트(Savant 데이터 공개 배포 금지 결정)에 대한 내부 개선안</div></footer>
+
+<script>
+{
+  const seasons = [
+    [1920, "NYA", 142, 457, 158, 172, 36, 9, 54, 137, 150, ".376", 261, 14.1],
+    [1921, "NYA", 152, 540, 177, 204, 44, 16, 59, 171, 145, ".378", 242, 14.8],
+    [1923, "NYA", 152, 522, 151, 205, 45, 13, 41, 131, 170, ".393", 237, 15.4],
+    [1927, "NYA", 151, 540, 158, 192, 29, 8, 60, 164, 137, ".356", 226, 13.4]
+  ];
+  const career = ["통산", "", "2,503", "8,398", "2,174", "2,873", "506", "136", "714", "2,217", "2,062", ".342", "208", "183.9"];
+  const fmt = v => typeof v === "number" && v >= 1000 ? v.toLocaleString("en-US") : String(v);
+  const row = (r, isTot) => "<tr" + (isTot ? ' class="tot"' : "") + ">" + r.map((v, i) => {
+    if (i === 0) return '<td class="l pin">' + v + "</td>";
+    if (i === 1) return '<td class="l">' + (v ? "<a>" + v + "</a>" : "") + "</td>";
+    const lead = !isTot && i === 8 ? ' class="lead"' : "";
+    return "<td" + lead + ">" + fmt(v) + "</td>";
+  }).join("") + "</tr>";
+  document.getElementById("rows").innerHTML = seasons.map(r => row(r, false)).join("") + row(career, true);
+}
+</script>
+</body>
+</html>

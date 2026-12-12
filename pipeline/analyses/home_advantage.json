@@ -1,0 +1,142 @@
+{
+  "id": "home_advantage",
+  "order": 80,
+  "topic": "시대의 흐름",
+  "title": "홈 어드밴티지는 줄고 있나",
+  "summary": "홈 팀 승률과 경기당 득점 차의 100년 추이, 그리고 무관중이던 2020년",
+  "description": "Lahman에는 홈·원정 성적이 없어 Retrosheet 타석 기록의 경기별 최종 점수로 셌다. 홈 팀 = 말 공격 팀, 경기의 리그는 홈 팀 리그. 무승부는 승률에서 뺀다. 그 리그 시즌 경기의 95% 이상을 타석 기록에서 찾은 시즌만 값을 낸다(메이저리그 1908년~). 2020년은 무관중이었고, 일부 경기는 원정 구장에서 '홈'으로 치렀다(토론토는 버펄로에서) — 이 경기도 기록상 홈 팀 그대로 센다.",
+  "grain": "league_season",
+  "sql": "home_advantage.sql",
+  "params": {
+    "min_coverage": 0.95
+  },
+  "columns": [
+    {
+      "key": "games",
+      "label": "경기",
+      "format": "int",
+      "description": "팀 경기 합 ÷ 2"
+    },
+    {
+      "key": "home_wpct",
+      "label": "홈 승률",
+      "format": "avg",
+      "description": "홈 팀 승 ÷ (승 + 패), 무승부 제외"
+    },
+    {
+      "key": "home_w",
+      "label": "홈 승",
+      "format": "int"
+    },
+    {
+      "key": "home_l",
+      "label": "홈 패",
+      "format": "int"
+    },
+    {
+      "key": "home_run_diff",
+      "label": "홈 득점 차",
+      "format": "rate2",
+      "description": "경기당 (홈 득점 − 원정 득점)"
+    },
+    {
+      "key": "pbp_coverage",
+      "label": "타석 기록 경기",
+      "format": "pct",
+      "description": "Retrosheet 타석 기록에서 찾은 경기의 비율. 95% 미만이면 값을 내지 않는다"
+    }
+  ],
+  "charts": [
+    {
+      "id": "wpct",
+      "title": "메이저리그 홈 팀 승률",
+      "x": "yearID",
+      "series": [
+        "home_wpct"
+      ],
+      "where": "lgID = 'MLB' AND yearID >= 1901",
+      "y_min": 0.45,
+      "baseline": {
+        "y": 0.5,
+        "label": ".500 = 홈·원정 같음"
+      },
+      "events": [
+        {
+          "x": 2020,
+          "label": "무관중"
+        }
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "mlb",
+      "label": "메이저리그 연도별",
+      "where": "lgID = 'MLB' AND home_wpct IS NOT NULL",
+      "order_by": "yearID DESC",
+      "limit": 200
+    },
+    {
+      "id": "high",
+      "label": "홈 승률 높은 시즌",
+      "where": "lgID = 'MLB' AND home_wpct IS NOT NULL",
+      "order_by": "home_wpct DESC",
+      "limit": 20
+    },
+    {
+      "id": "low",
+      "label": "홈 승률 낮은 시즌",
+      "where": "lgID = 'MLB' AND home_wpct IS NOT NULL",
+      "order_by": "home_wpct",
+      "limit": 20
+    }
+  ],
+  "stats": [
+    {
+      "key": "all",
+      "label": "홈 승률 (1908–최근)",
+      "format": "avg",
+      "sql": "SELECT SUM(home_w)::DOUBLE / SUM(home_w + home_l) FROM analysis_home_advantage WHERE lgID = 'MLB'"
+    },
+    {
+      "key": "early",
+      "label": "홈 승률 (1908–1959)",
+      "format": "avg",
+      "sql": "SELECT SUM(home_w)::DOUBLE / SUM(home_w + home_l) FROM analysis_home_advantage WHERE lgID = 'MLB' AND yearID <= 1959"
+    },
+    {
+      "key": "late",
+      "label": "홈 승률 (2000–최근)",
+      "format": "avg",
+      "sql": "SELECT SUM(home_w)::DOUBLE / SUM(home_w + home_l) FROM analysis_home_advantage WHERE lgID = 'MLB' AND yearID >= 2000"
+    },
+    {
+      "key": "y2020",
+      "label": "홈 승률 (2020 무관중)",
+      "format": "avg",
+      "sql": "SELECT home_wpct FROM analysis_home_advantage WHERE lgID = 'MLB' AND yearID = 2020"
+    },
+    {
+      "key": "slope",
+      "label": "10년당 변화 (1908–, 1/1000)",
+      "format": "signed1",
+      "description": "홈 승률 직선 추세 기울기 × 10년, 1000분의 1 단위(−0.8 = 10년마다 .0008 감소)",
+      "sql": "SELECT 10000 * REGR_SLOPE(home_wpct, yearID) FROM analysis_home_advantage WHERE lgID = 'MLB' AND home_wpct IS NOT NULL"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "팀 홈·원정 성적 — 1998 양키스 홈 62승 19패·원정 52승 29패, 2001 매리너스 홈 57승 24패·원정 59승 22패 (타석 기록이 없으면 건너뜀)",
+      "sql": "WITH t AS (SELECT r.yearID, x.team, SUM(CASE WHEN x.home THEN (r.final_h > r.final_v)::INT ELSE (r.final_v > r.final_h)::INT END) AS w, SUM(CASE WHEN x.home THEN (r.final_h < r.final_v)::INT ELSE (r.final_v < r.final_h)::INT END) AS l, x.home FROM pbp_game_results r, LATERAL (VALUES (r.home_team, true), (r.away_team, false)) x(team, home) GROUP BY ALL) SELECT * FROM (VALUES (1998, 'NYA', true, 62, 19), (1998, 'NYA', false, 52, 29), (2001, 'SEA', true, 57, 24), (2001, 'SEA', false, 59, 22)) r(y, team, home, w, l) WHERE (SELECT COUNT(*) FROM pbp_game_results) > 0 AND NOT EXISTS (SELECT 1 FROM t WHERE t.yearID = r.y AND t.team = r.team AND t.home = r.home AND t.w = r.w AND t.l = r.l)"
+    },
+    {
+      "description": "값을 낸 메이저리그 시즌의 팀별 (타석 기록 승) = Lahman 승: 98% 이상 정확히 같고 차이는 2승 이하 — Lahman은 동률 결정전(1946·51·59·62 NL 3전 시리즈 등)을 정규 시즌에 넣고 Retrosheet는 따로 센다",
+      "sql": "WITH w AS (SELECT r.yearID, x.team AS teamID, SUM(x.win) AS w FROM pbp_game_results r, LATERAL (VALUES (r.home_team, (r.final_h > r.final_v)::INT), (r.away_team, (r.final_v > r.final_h)::INT)) x(team, win) GROUP BY ALL), c AS (SELECT t.yearID, t.teamID, t.W, w.w FROM teams t JOIN w USING (yearID, teamID) JOIN analysis_home_advantage a ON a.yearID = t.yearID AND a.lgID = 'MLB' JOIN league_group g ON g.yearID = t.yearID AND g.lgID = t.lgID AND g.env = 'MLB' WHERE a.home_wpct IS NOT NULL) SELECT yearID, teamID, W, w FROM c WHERE ABS(W - w) > 2 UNION ALL SELECT NULL, 'exact share', AVG((W = w)::INT), NULL FROM c HAVING AVG((W = w)::INT) < 0.98"
+    },
+    {
+      "description": "메이저리그 1908–최근 시즌은 모두 값이 있고 .450–.600 안",
+      "sql": "SELECT yearID, home_wpct FROM analysis_home_advantage WHERE lgID = 'MLB' AND yearID >= 1908 AND (home_wpct IS NULL OR home_wpct NOT BETWEEN 0.45 AND 0.6)"
+    }
+  ]
+}

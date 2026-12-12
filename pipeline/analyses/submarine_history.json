@@ -1,0 +1,126 @@
+{
+  "id": "submarine_history",
+  "order": 123,
+  "topic": "사이드암·언더핸드",
+  "title": "언더핸드 투수 100년: 선발에서 불펜으로",
+  "summary": "위키백과에 이름이 오른 메이저리그 언더핸드(잠수함) 투수 27명 — 시대별로 어떻게 쓰였나",
+  "description": "2020년 전에는 투수의 팔 각도 기록이 없다. 그래서 위키백과 'Submarine (baseball)' 문서가 언더핸드로 꼽은 메이저리그 투수 27명(pipeline/reference/submarine_pitchers.csv, CC BY-SA)의 Lahman 기록을 본다. 이름이 알려진 투수만 실려 있어 시대별 '몇 명이었나'는 알 수 없다 — 대신 '어떻게 쓰였나'(선발 비율, 시즌당 이닝)를 본다. 시대는 데뷔 연도로 나눴다. 팔 각도는 2020년 이후 뛴 투수만 Savant 실측(로컬판).",
+  "grain": "player_career",
+  "sql": "submarine_history.sql",
+  "columns": [
+    {
+      "key": "era",
+      "label": "데뷔 시대",
+      "format": "text"
+    },
+    {
+      "key": "first_year",
+      "label": "데뷔",
+      "format": "year"
+    },
+    {
+      "key": "last_year",
+      "label": "마지막",
+      "format": "year"
+    },
+    {
+      "key": "g",
+      "label": "등판",
+      "format": "int"
+    },
+    {
+      "key": "gs",
+      "label": "선발",
+      "format": "int"
+    },
+    {
+      "key": "gs_share",
+      "label": "선발 비율",
+      "format": "pct"
+    },
+    {
+      "key": "sv",
+      "label": "세이브",
+      "format": "int"
+    },
+    {
+      "key": "ip",
+      "label": "이닝",
+      "format": "dec1"
+    },
+    {
+      "key": "ip_per_year",
+      "label": "시즌당 이닝",
+      "format": "dec1",
+      "description": "통산 이닝 ÷ (마지막 − 데뷔 + 1)"
+    },
+    {
+      "key": "eraplus",
+      "label": "통산 ERA+",
+      "format": "int"
+    },
+    {
+      "key": "arm_angle",
+      "label": "팔 각도",
+      "format": "dec1",
+      "description": "2020년 이후 Savant 평균 (로컬판)"
+    }
+  ],
+  "views": [
+    {
+      "id": "all",
+      "label": "데뷔 순",
+      "order_by": "first_year, playerID",
+      "limit": 50
+    }
+  ],
+  "stats": [
+    {
+      "key": "gs_early",
+      "label": "선발 비율 (1908–1949 데뷔)",
+      "format": "pct",
+      "sql": "SELECT SUM(gs)::DOUBLE / SUM(g) FROM analysis_submarine_history WHERE first_year < 1950"
+    },
+    {
+      "key": "gs_mid",
+      "label": "선발 비율 (1950–1989 데뷔)",
+      "format": "pct",
+      "sql": "SELECT SUM(gs)::DOUBLE / SUM(g) FROM analysis_submarine_history WHERE first_year BETWEEN 1950 AND 1989"
+    },
+    {
+      "key": "gs_late",
+      "label": "선발 비율 (1990– 데뷔)",
+      "format": "pct",
+      "sql": "SELECT SUM(gs)::DOUBLE / SUM(g) FROM analysis_submarine_history WHERE first_year >= 1990"
+    },
+    {
+      "key": "ipy_early",
+      "label": "시즌당 이닝 (1908–1949)",
+      "format": "dec1",
+      "sql": "SELECT SUM(ip) / SUM(last_year - first_year + 1) FROM analysis_submarine_history WHERE first_year < 1950"
+    },
+    {
+      "key": "ipy_late",
+      "label": "시즌당 이닝 (1990–)",
+      "format": "dec1",
+      "sql": "SELECT SUM(ip) / SUM(last_year - first_year + 1) FROM analysis_submarine_history WHERE first_year >= 1990"
+    },
+    {
+      "key": "eraplus",
+      "label": "통산 ERA+ (이닝 가중)",
+      "format": "int",
+      "sql": "SELECT SUM(eraplus * ip) / SUM(CASE WHEN eraplus IS NOT NULL THEN ip END) FROM analysis_submarine_history"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "명단 투수 통산 기록 — 켄트 테쿨비 1,050경기·184세이브·선발 0, 댄 퀴즌베리 244세이브·674경기, 칼 메이스 325선발",
+      "sql": "SELECT * FROM (VALUES ('tekulke01', 1050, 184, 0), ('quiseda01', 674, 244, NULL), ('maysca01', NULL, NULL, 325)) r(p, g, sv, gs) WHERE NOT EXISTS (SELECT 1 FROM analysis_submarine_history a WHERE a.playerID = r.p AND (r.g IS NULL OR a.g = r.g) AND (r.sv IS NULL OR a.sv = r.sv) AND (r.gs IS NULL OR a.gs = r.gs))"
+    },
+    {
+      "description": "명단 27명이 모두 Lahman 투구 기록과 연결됐다",
+      "sql": "SELECT r.playerID FROM read_csv('{reference_dir}/submarine_pitchers.csv', header = true, all_varchar = true) r ANTI JOIN analysis_submarine_history USING (playerID) UNION ALL SELECT 'count' FROM analysis_submarine_history HAVING COUNT(*) <> 27"
+    }
+  ]
+}

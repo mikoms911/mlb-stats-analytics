@@ -37,7 +37,7 @@ export default async function TeamPage({
     : [];
 
   return (
-    <main className="max-w-5xl mx-auto px-4 py-8">
+    <main className="w-full max-w-5xl mx-auto px-4 py-8">
       <header className="border-b border-gray-300 pb-4 mb-6">
         <h1 className="text-3xl font-bold text-gray-900">{currentName}</h1>
         <p className="text-gray-600 mt-1">

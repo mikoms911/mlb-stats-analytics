@@ -27,6 +27,7 @@ SELECT
     HBP::INTEGER     AS HBP,   -- 1884년 이전 미기록
     SF::INTEGER      AS SF,    -- 1954년 이전 대부분 미기록
     SH::INTEGER      AS SH,
+    SO::INTEGER      AS SO,    -- 삼진. 1910년 전 일부 리그 미기록 (분석 contact_rebound)
     SB::INTEGER      AS SB,    -- WAR 주루 성분
     CS::INTEGER      AS CS     -- 도루 실패. 리그마다 기록 시작 시점이 달라 비어 있으면 주루 성분 0
 FROM read_csv('{lahman}/Batting.csv', header = true, nullstr = '');
@@ -40,6 +41,7 @@ SELECT
     lgID,
     G::INTEGER       AS G,
     GS::INTEGER      AS GS,    -- WAR 대체 수준(선발/구원 비율)
+    CG::INTEGER      AS CG,    -- 완투 (분석 starter_workload)
     SV::INTEGER      AS SV,    -- WAR 구원 레버리지 근사 (Lahman은 1969년 이전도 소급 세이브)
     R::INTEGER       AS R,     -- WAR RA9 판(실점 기준)
     H::INTEGER       AS H,     -- Total Zone: 팀 인플레이 타구 = 아웃 − 삼진 + 안타 − 홈런
@@ -58,10 +60,79 @@ SELECT
     yearID::INTEGER  AS yearID,
     lgID,
     teamID,
+    franchID,
     G::INTEGER       AS G,     -- 팀 경기 수 (규정타석·규정이닝 기준, 앱 leaders.ts와 같은 규칙)
+    W::INTEGER       AS W,     -- 분석(팀 승수 · 피타고라스)
+    L::INTEGER       AS L,
+    R::INTEGER       AS R,     -- 팀 득점·실점 (Teams.csv 공식 팀 합계 — 선수 합계와 27개 연도·리그에서 조금 다르다)
+    RA::INTEGER      AS RA,
     BPF::INTEGER     AS BPF,   -- 타자용 3년 구장 계수(100 = 중립). 니그로리그 등은 없음
     PPF::INTEGER     AS PPF    -- 투수용
 FROM read_csv('{lahman}/Teams.csv', header = true, nullstr = '');
+
+-- ---------------------------------------------------------------- 분석용 (analyses/)
+-- 인물: 이름은 넣지 않는다 — 파생 CSV에 문자열(쉼표 가능)을 쓰지 않는 원칙. 이름은 앱이 People.csv에서 찾는다
+CREATE OR REPLACE TABLE people AS
+SELECT
+    playerID,
+    birthYear::INTEGER  AS birthYear,
+    birthMonth::INTEGER AS birthMonth,
+    birthDay::INTEGER   AS birthDay,
+    TRY_CAST(debut AS DATE)     AS debut,
+    TRY_CAST(finalGame AS DATE) AS finalGame
+FROM read_csv('{lahman}/People.csv', header = true, nullstr = '', all_varchar = true);
+
+-- 시즌 나이: bbref 기준 그해 6월 30일 현재 만 나이 (앱 src/lib/age.ts 와 같은 규칙).
+-- 생월·생일이 없으면 연도 차이로 어림
+CREATE OR REPLACE MACRO season_age(b_year, b_month, b_day, yr) AS
+    CASE WHEN b_year IS NULL THEN NULL
+         WHEN b_month IS NULL OR b_day IS NULL THEN yr - b_year
+         ELSE yr - b_year - CASE WHEN b_month > 6 OR (b_month = 6 AND b_day > 30) THEN 1 ELSE 0 END END;
+
+-- 명예의 전당 투표. 선수 부문만. 한 선수가 여러 해 투표에 오르고 입성은 한 번(inducted)
+CREATE OR REPLACE TABLE hall_of_fame AS
+SELECT
+    playerID,
+    yearid::INTEGER  AS yearID,
+    votedBy,
+    ballots::INTEGER AS ballots,
+    needed::INTEGER  AS needed,
+    votes::INTEGER   AS votes,
+    inducted = 'Y'   AS inducted
+FROM read_csv('{lahman}/HallOfFame.csv', header = true, nullstr = '', all_varchar = true)
+WHERE category = 'Player';
+
+-- 수상 투표 (MVP · 사이영 · 신인왕). awardID를 짧은 코드로 바꿔 둔다
+CREATE OR REPLACE TABLE awards_share AS
+SELECT
+    CASE awardID WHEN 'Most Valuable Player' THEN 'MVP'
+                 WHEN 'Cy Young Award'       THEN 'CYA'
+                 WHEN 'Rookie of the Year'   THEN 'ROY' END AS award,
+    yearID::INTEGER     AS yearID,
+    lgID,                                   -- 사이영 1956–66은 'ML'(양 리그 통합 1명)
+    playerID,
+    pointsWon::DOUBLE   AS pointsWon,
+    pointsMax::DOUBLE   AS pointsMax,
+    votesFirst::DOUBLE  AS votesFirst
+FROM read_csv('{lahman}/AwardsSharePlayers.csv', header = true, nullstr = '', all_varchar = true);
+
+-- 포스트시즌 (라운드별 행: WS · ALCS · NLDS1 ...)
+CREATE OR REPLACE TABLE batting_post AS
+SELECT
+    yearID::INTEGER AS yearID, round, playerID, teamID, lgID,
+    G::INTEGER AS G, AB::INTEGER AS AB, R::INTEGER AS R, H::INTEGER AS H,
+    "2B"::INTEGER AS b2, "3B"::INTEGER AS b3, HR::INTEGER AS HR,
+    BB::INTEGER AS BB, IBB::INTEGER AS IBB, HBP::INTEGER AS HBP, SF::INTEGER AS SF, SH::INTEGER AS SH,
+    SO::INTEGER AS SO
+FROM read_csv('{lahman}/BattingPost.csv', header = true, nullstr = '');
+
+CREATE OR REPLACE TABLE pitching_post AS
+SELECT
+    playerID, yearID::INTEGER AS yearID, round, teamID, lgID,
+    G::INTEGER AS G, GS::INTEGER AS GS, IPouts::INTEGER AS IPouts, H::INTEGER AS H,
+    ER::INTEGER AS ER, R::INTEGER AS R, HR::INTEGER AS HR, BB::INTEGER AS BB, SO::INTEGER AS SO,
+    HBP::INTEGER AS HBP, BFP::INTEGER AS BFP
+FROM read_csv('{lahman}/PitchingPost.csv', header = true, nullstr = '');
 
 -- 수비 집계 (Total Zone 근사). 외야는 OF 하나로 합쳐져 있다. 포수 행의 SB·CS·PB는 포수가 허용한 도루·저지·포일
 -- InnOuts는 1900–1959년 절반가량 비어 있다 → 출전 비율은 InnOuts가 다 있으면 InnOuts, 아니면 경기 수

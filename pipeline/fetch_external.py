@@ -58,6 +58,10 @@ BOARDS = [
           "outs_above_average", first_year=2016),
     Board("frv", SAVANT + "/fielding-run-value?gameType=Regular&seasonStart={year}&seasonEnd={year}&type=fielder&position=&minInnings=1&minResults=1&csv=true",
           "total_runs", first_year=2016),
+    # 팔 각도: 어깨 → 공 놓는 점 선의 각도(0° = 완전 사이드암, 90° = 정 오버핸드, 음수 = 언더핸드). 2020년~
+    Board("arm_angle", SAVANT + "/pitcher-arm-angles?season={year}&min=1&csv=true", "ball_angle", first_year=2020),
+    # 구종별 평균 구속(포심·싱커 등) — 팔 각도 분석에서 '구속 시대' 가설을 본다
+    Board("pitch_speed", SAVANT + "/pitch-arsenals?year={year}&min=1&type=avg_speed&hand=&csv=true", "ff_avg_speed", first_year=2020),
 ]
 
 

@@ -5,10 +5,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "build:public": "node scripts/edition.mjs public build",
+    "start:public": "node scripts/edition.mjs public start"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

@@ -187,7 +187,9 @@ primary_of AS (
     JOIN lgg gg ON gg.yearID = ap.yearID AND gg.lgID = tl.lgID
     GROUP BY ALL
 ), of_d AS (
-    SELECT o.playerID, o.yearID, o.teamID, o.lgID, 'OF' AS component, o.po - COALESCE(e.expected, 0) AS d
+    -- 기대 자살을 못 구한 행(포지션 몫·출전 비율이 없음)은 d를 NULL로 둔다 → 아래 WHERE d IS NOT NULL에서 빠진다.
+    -- 예전엔 COALESCE(expected, 0)이라 자살 전부가 수비 플러스로 들어갔다(1905–07 니그로리그 36행, 최대 +41플레이)
+    SELECT o.playerID, o.yearID, o.teamID, o.lgID, 'OF' AS component, o.po - e.expected AS d
     FROM of_po o LEFT JOIN of_exp e USING (playerID, yearID, teamID)
 ),
 -- ---------------------------------------------------------------- 포수 (도루저지·포일)
@@ -220,8 +222,11 @@ WITH yrs AS (
         CASE WHEN component LIKE 'C_%' THEN 'C' ELSE component END AS pos
     FROM total_zone_parts WHERE d IS NOT NULL
 ), outs AS (
+    -- 플레이 차(total_zone_parts)와 같은 행 범위로 센다: league_seasons에 든 리그만(team_lg와 같은 필터).
+    -- 빼면 같은 해 1~3팀 규모 리그에서도 뛴 선수는 TZ 표본에 없는 아웃까지 X에 들어가 배율이 부푼다
     SELECT playerID, yearID, POS AS pos, SUM(COALESCE(InnOuts, G * 27))::DOUBLE AS x
-    FROM fielding WHERE POS IN ('1B', '2B', '3B', 'SS', 'OF', 'C') GROUP BY ALL
+    FROM fielding SEMI JOIN league_seasons USING (yearID, lgID)
+    WHERE POS IN ('1B', '2B', '3B', 'SS', 'OF', 'C') GROUP BY ALL
 )
 SELECT y.playerID, y.yearID, y.component, o.x AS season_outs_player,
     CASE WHEN s.season_k = 0 THEN 1.0
@@ -230,7 +235,8 @@ FROM yrs y
 JOIN outs o USING (playerID, yearID, pos)
 JOIN tz_slope s USING (component);
 
--- 선수 × 성분 통산 배율 (2016년 이전 — WAR에서 TZ를 쓰는 범위만 센다)
+-- 선수 × 성분 통산 배율 (WAR에서 TZ를 쓰는 범위만 센다 — fld_source.frv_from 전. Savant가 있으면 2016년 전,
+-- 없으면(공개판) 전 기간. fld_source는 run.py가 외부 데이터 적재 후 만든다)
 CREATE OR REPLACE TABLE total_zone_career AS
 SELECT t.playerID, t.component, SUM(t.season_outs_player) AS career_outs,
     CASE WHEN MAX(s.career_k) = 0 THEN 1.0
@@ -238,17 +244,19 @@ SELECT t.playerID, t.component, SUM(t.season_outs_player) AS career_outs,
               / (SUM(t.season_outs_player) + MAX(s.career_k) * MAX(s.season_outs)) END AS career_mult
 FROM total_zone_season t
 JOIN tz_slope s USING (component)
-WHERE t.yearID < 2016
+WHERE t.yearID < (SELECT frv_from FROM fld_source)
 GROUP BY ALL;
 
 -- 선수 × 연도 수비 득점 (WAR 입력)
 --   tz_runs        시즌 축소 × 시즌 배율 (기록표·시즌 리더보드)
 --   tz_runs_career 통산 축소 — 그 시즌 몫(플레이 차 × 계수)에 선수의 통산 배율을 곱한 값. 통산 범위에서 합칠 때만 쓴다
 --                  (시즌 배율 대신 통산 배율 — 둘을 곱하면 출전량 보정이 두 번 들어간다)
+-- 배율 행이 없을 때 1배로 메우지 않는다(COALESCE 금지) — 스키마가 바뀌어 조인이 깨지면 축소 없는 값이 조용히 들어간다.
+-- 누락은 war_batting.json 검사가 잡는다. 통산 배율은 TZ를 쓰는 범위(frv_from 전)에만 있으므로 그 뒤는 NULL(WAR은 FRV를 쓴다)
 CREATE OR REPLACE TABLE total_zone AS
 SELECT p.playerID, p.yearID,
-    SUM(p.d * s.runs_per_play * COALESCE(ts.season_mult, 1)) AS tz_runs,
-    SUM(p.d * s.runs_per_play * COALESCE(c.career_mult, 1))  AS tz_runs_career
+    SUM(p.d * s.runs_per_play * ts.season_mult) AS tz_runs,
+    SUM(p.d * s.runs_per_play * c.career_mult)  AS tz_runs_career
 FROM total_zone_parts p
 JOIN tz_slope s USING (component)
 LEFT JOIN total_zone_season ts USING (playerID, yearID, component)

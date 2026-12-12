@@ -5,24 +5,65 @@
   --foreground: #171717;
 }
 
+/*
+ * 라이트 고정. 화면 전체가 bg-white·text-gray-* 같은 밝은 색 유틸리티로 짜여 있어,
+ * 배경 변수만 어둡게 바꾸면 글자가 배경에 묻힌다(예전 다크 모드 결함).
+ * 다크 모드를 하려면 색을 토큰으로 바꾼 뒤 다시 켤 것.
+ */
+:root {
+  color-scheme: light;
+}
+
+/* 색 기준 (docs/design.md): 구장 외야 점수판 초록 + 리그 1위 호박색 */
+@theme {
+  --color-board: #0f3d2e;
+  --color-amber-board: #f5b301;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-noto-sans-kr), system-ui, sans-serif;
+  --font-num: var(--font-barlow-condensed), var(--font-noto-sans-kr), sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  /* 한글은 어절 단위로 줄바꿈 (긴 영문·숫자만 넘칠 때 끊음) */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/*
+ * 기록표 공통 (components/*StatsTable·RosterTable의 table.stat-table).
+ * - 숫자 칸(text-right)은 좁은 숫자 글꼴 + 고정폭 숫자 → 세로 비교 시 자릿수가 흔들리지 않는다
+ * - 첫 열(연도·선수)은 가로 스크롤해도 왼쪽에 고정. 고정 칸은 불투명해야 하므로
+ *   행 배경을 물려받는다(행에 배경 유틸리티가 없으면 흰색).
+ * components 레이어에 둬서 행의 bg-* 유틸리티가 이긴다.
+ */
+@layer components {
+  .stat-table {
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-table :is(td, th).text-right {
+    font-family: var(--font-num);
+    font-size: 0.9375rem;
+  }
+  .stat-table thead tr {
+    background-color: inherit;
+  }
+  .stat-table tbody tr {
+    background-color: #fff;
+  }
+  .stat-table tr > :first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background-color: inherit;
+    box-shadow: inset -1px 0 0 var(--color-gray-300);
+  }
 }
 
 /*

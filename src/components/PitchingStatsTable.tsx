@@ -81,7 +81,7 @@ function Row({
   const isCareer = variant === "career";
   const rowClass =
     variant === "career"
-      ? "bg-blue-50 font-bold border-t-2 border-gray-400"
+      ? "font-bold border-t-2 border-gray-800"
       : variant === "total"
         ? "bg-gray-100 font-semibold"
         : undefined;
@@ -143,7 +143,7 @@ export function PitchingStatsTable({ seasons }: { seasons: PitchingSeason[] }) {
   return (
     <ColumnGroupTabs tabs={buildTabs(customColumns)} defaultTab="standard" label="투구 기록 컬럼 묶음">
     <div className="overflow-x-auto border border-gray-300 rounded">
-      <table className="min-w-full text-sm">
+      <table data-stat-table="pitching" className="stat-table min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
           <tr>
             {COLUMNS.map((col) => (

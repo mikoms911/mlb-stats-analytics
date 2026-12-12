@@ -1,0 +1,237 @@
+{
+  "id": "contact_rebound",
+  "order": 110,
+  "topic": "타자 유형",
+  "headline": "rebound_obp",
+  "title": "베테랑 고컨택 타자의 컨택 부진, 성적은 돌아오나 — 타자 유형별",
+  "summary": "30세 이상 · 컨택 좋은 타자가 한 시즌 컨택률이 꺾였을 때 전체 성적(wRC+)이 버텼는지, 떨어졌다면 다음 해 돌아왔는지를 출루형·단타형·장타형·장타·출루형으로 나눠 본다",
+  "description": "계기는 컨택 부진, 결과는 전체 성적이다. 컨택률 = (타수 − 삼진) ÷ 타수 — 헛스윙률은 투구 기록이 있어야 해서 전 기간에 낼 수 있는 이 지표를 쓰고, 리그 평균과의 차(%p)로 비교한다. 대상은 기준 시즌(부진 전해)에 컨택률이 리그 평균보다 높은 타자. 유형은 기준 시즌으로 정한다 — 장타: ISO가 리그 평균보다 높음, 출루: 순출루율(출루율 − 타율) .080 이상이거나 볼넷%가 리그 평균의 1.2배 이상. 출루형 = 장타 아님·출루, 단타형 = 장타 아님·출루 아님, 장타형 = 장타·출루 아님, 장타·출루형 = 둘 다. 30세 이상 시즌에 리그 대비 컨택률이 3%p 이상 떨어지면 부진. 결과는 wRC+(리그·구장 보정, 100 = 평균)로 가른다 — 유지: 부진 시즌 wRC+ 하락이 10 미만, 반등: 10 이상 떨어졌다가 다음 해에 떨어진 폭의 2/3 이상 회복, 미회복: 그 밖. 세 시즌 모두 300타석(짧은 시즌은 경기 수 비율만큼) 이상이어야 한다 — 부진 뒤 출전이 줄어 기준에 못 미친 선수는 빠지므로 반등률은 실제보다 높게 나올 수 있다. 메이저리그 시즌만(니그로리그는 삼진 기록이 없다). 기준값은 모두 정의 파일 params에서 바꾼다.",
+  "grain": "player_season",
+  "sql": "contact_rebound.sql",
+  "params": {
+    "min_age": 30,
+    "min_pa": 300,
+    "min_isod": 0.08,
+    "min_bb_ratio": 1.2,
+    "min_drop": 0.03,
+    "min_wrc_drop": 10,
+    "recover_share": 0.667
+  },
+  "columns": [
+    {
+      "key": "hitter_type",
+      "label": "유형",
+      "format": "text",
+      "description": "기준 시즌(부진 전해) 기준"
+    },
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "int",
+      "description": "부진 시즌 나이 (그해 6월 30일 만 나이)"
+    },
+    {
+      "key": "con_prev",
+      "label": "컨택 전해",
+      "format": "pct",
+      "description": "기준 시즌 컨택률 (타수 − 삼진) ÷ 타수"
+    },
+    {
+      "key": "con_slump",
+      "label": "컨택 부진",
+      "format": "pct"
+    },
+    {
+      "key": "drop_pp",
+      "label": "컨택 하락 (%p)",
+      "format": "signed1",
+      "description": "리그 대비 컨택률의 변화, 전해 → 부진 시즌"
+    },
+    {
+      "key": "wrc_prev",
+      "label": "wRC+ 전해",
+      "format": "int"
+    },
+    {
+      "key": "wrc_slump",
+      "label": "wRC+ 부진",
+      "format": "int"
+    },
+    {
+      "key": "wrc_next",
+      "label": "wRC+ 다음 해",
+      "format": "int"
+    },
+    {
+      "key": "outcome",
+      "label": "결과",
+      "format": "text",
+      "description": "유지: 부진 시즌 wRC+ 하락 10 미만 · 반등: 떨어진 폭의 2/3 이상 회복 · 미회복: 그 밖"
+    },
+    {
+      "key": "regained",
+      "label": "wRC+ 회복 몫",
+      "format": "pct",
+      "description": "부진 시즌에 떨어진 wRC+ 중 다음 해 되찾은 비율 (유지는 빈칸)"
+    },
+    {
+      "key": "iso_prev",
+      "label": "ISO",
+      "format": "avg",
+      "description": "기준 시즌 장타율 − 타율"
+    },
+    {
+      "key": "isod_prev",
+      "label": "순출루율",
+      "format": "avg",
+      "description": "기준 시즌 출루율 − 타율"
+    },
+    {
+      "key": "bb_ratio_prev",
+      "label": "볼넷 배율",
+      "format": "rate2",
+      "description": "기준 시즌 볼넷% ÷ 리그 볼넷%"
+    }
+  ],
+  "views": [
+    {
+      "id": "obp",
+      "label": "출루형",
+      "where": "hitter_type = '출루형'",
+      "order_by": "CASE outcome WHEN '반등' THEN 0 WHEN '미회복' THEN 1 ELSE 2 END, drop_pp",
+      "limit": 200,
+      "description": "반등 → 미회복 → 유지 순, 같은 결과 안에서는 컨택 하락 폭이 큰 순"
+    },
+    {
+      "id": "singles",
+      "label": "단타형",
+      "where": "hitter_type = '단타형'",
+      "order_by": "CASE outcome WHEN '반등' THEN 0 WHEN '미회복' THEN 1 ELSE 2 END, drop_pp",
+      "limit": 200,
+      "description": "반등 → 미회복 → 유지 순, 같은 결과 안에서는 컨택 하락 폭이 큰 순"
+    },
+    {
+      "id": "power",
+      "label": "장타형",
+      "where": "hitter_type = '장타형'",
+      "order_by": "CASE outcome WHEN '반등' THEN 0 WHEN '미회복' THEN 1 ELSE 2 END, drop_pp",
+      "limit": 200,
+      "description": "반등 → 미회복 → 유지 순, 같은 결과 안에서는 컨택 하락 폭이 큰 순"
+    },
+    {
+      "id": "power_obp",
+      "label": "장타·출루형",
+      "where": "hitter_type = '장타·출루형'",
+      "order_by": "CASE outcome WHEN '반등' THEN 0 WHEN '미회복' THEN 1 ELSE 2 END, drop_pp",
+      "limit": 200,
+      "description": "반등 → 미회복 → 유지 순, 같은 결과 안에서는 컨택 하락 폭이 큰 순"
+    },
+    {
+      "id": "rebound",
+      "label": "반등 사례 (전 유형)",
+      "where": "outcome = '반등'",
+      "order_by": "wrc_next - wrc_slump DESC",
+      "limit": 200
+    },
+    {
+      "id": "recent",
+      "label": "최근 (2000–)",
+      "where": "yearID >= 2000",
+      "order_by": "yearID DESC",
+      "limit": 200
+    }
+  ],
+  "stats": [
+    {
+      "key": "hold_obp",
+      "label": "성적 유지 (출루형)",
+      "format": "pct",
+      "description": "컨택은 꺾였지만 wRC+ 하락이 10 미만이던 비율",
+      "sql": "SELECT AVG((outcome = '유지')::INTEGER) FROM analysis_contact_rebound WHERE hitter_type = '출루형'"
+    },
+    {
+      "key": "hold_singles",
+      "label": "성적 유지 (단타형)",
+      "format": "pct",
+      "description": "컨택은 꺾였지만 wRC+ 하락이 10 미만이던 비율",
+      "sql": "SELECT AVG((outcome = '유지')::INTEGER) FROM analysis_contact_rebound WHERE hitter_type = '단타형'"
+    },
+    {
+      "key": "hold_power",
+      "label": "성적 유지 (장타형)",
+      "format": "pct",
+      "description": "컨택은 꺾였지만 wRC+ 하락이 10 미만이던 비율",
+      "sql": "SELECT AVG((outcome = '유지')::INTEGER) FROM analysis_contact_rebound WHERE hitter_type = '장타형'"
+    },
+    {
+      "key": "hold_power_obp",
+      "label": "성적 유지 (장타·출루형)",
+      "format": "pct",
+      "description": "컨택은 꺾였지만 wRC+ 하락이 10 미만이던 비율",
+      "sql": "SELECT AVG((outcome = '유지')::INTEGER) FROM analysis_contact_rebound WHERE hitter_type = '장타·출루형'"
+    },
+    {
+      "key": "rebound_obp",
+      "label": "반등률 (출루형)",
+      "format": "pct",
+      "description": "성적이 떨어진 사례(반등 + 미회복) 중 다음 해 반등한 비율",
+      "sql": "SELECT AVG((outcome = '반등')::INTEGER) FROM analysis_contact_rebound WHERE hitter_type = '출루형' AND outcome <> '유지'"
+    },
+    {
+      "key": "rebound_singles",
+      "label": "반등률 (단타형)",
+      "format": "pct",
+      "description": "성적이 떨어진 사례(반등 + 미회복) 중 다음 해 반등한 비율",
+      "sql": "SELECT AVG((outcome = '반등')::INTEGER) FROM analysis_contact_rebound WHERE hitter_type = '단타형' AND outcome <> '유지'"
+    },
+    {
+      "key": "rebound_power",
+      "label": "반등률 (장타형)",
+      "format": "pct",
+      "description": "성적이 떨어진 사례(반등 + 미회복) 중 다음 해 반등한 비율",
+      "sql": "SELECT AVG((outcome = '반등')::INTEGER) FROM analysis_contact_rebound WHERE hitter_type = '장타형' AND outcome <> '유지'"
+    },
+    {
+      "key": "rebound_power_obp",
+      "label": "반등률 (장타·출루형)",
+      "format": "pct",
+      "description": "성적이 떨어진 사례(반등 + 미회복) 중 다음 해 반등한 비율",
+      "sql": "SELECT AVG((outcome = '반등')::INTEGER) FROM analysis_contact_rebound WHERE hitter_type = '장타·출루형' AND outcome <> '유지'"
+    },
+    {
+      "key": "n_obp",
+      "label": "사례 (출루형)",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_contact_rebound WHERE hitter_type = '출루형'"
+    },
+    {
+      "key": "n_singles",
+      "label": "사례 (단타형)",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_contact_rebound WHERE hitter_type = '단타형'"
+    },
+    {
+      "key": "n_power",
+      "label": "사례 (장타형)",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_contact_rebound WHERE hitter_type = '장타형'"
+    },
+    {
+      "key": "n_power_obp",
+      "label": "사례 (장타·출루형)",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_contact_rebound WHERE hitter_type = '장타·출루형'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "삼진 기록 적재 — 1941 조 디마지오 13삼진(30홈런), 1932 조 수얼 3삼진, 1941 테드 윌리엄스 볼넷 147개·시즌 나이 22",
+      "sql": "SELECT 'dimagjo01' WHERE (SELECT SUM(SO) FROM batting WHERE playerID = 'dimagjo01' AND yearID = 1941) IS DISTINCT FROM 13 UNION ALL SELECT 'seweljo01' WHERE (SELECT SUM(SO) FROM batting WHERE playerID = 'seweljo01' AND yearID = 1932) IS DISTINCT FROM 3 UNION ALL SELECT 'willite01 bb' WHERE (SELECT SUM(BB) FROM batting WHERE playerID = 'willite01' AND yearID = 1941) IS DISTINCT FROM 147 UNION ALL SELECT 'willite01 age' FROM people WHERE playerID = 'willite01' AND season_age(birthYear, birthMonth, birthDay, 1941) <> 22"
+    },
+    {
+      "description": "정의 지키기 — 나이 ≥ {min_age}, 컨택 하락 ≥ {min_drop}·100 %p, 기준 시즌 고컨택, 유형·결과가 정의대로 매겨짐",
+      "sql": "SELECT playerID, yearID FROM analysis_contact_rebound WHERE age < {min_age} OR drop_pp > -100 * {min_drop} + 1e-9 OR rel_prev <= 0 OR hitter_type <> CASE WHEN iso_prev <= lg_iso_prev AND (isod_prev >= {min_isod} OR bb_ratio_prev >= {min_bb_ratio}) THEN '출루형' WHEN iso_prev <= lg_iso_prev THEN '단타형' WHEN (isod_prev >= {min_isod} OR bb_ratio_prev >= {min_bb_ratio}) THEN '장타·출루형' ELSE '장타형' END OR outcome <> CASE WHEN wrc_prev - wrc_slump < {min_wrc_drop} THEN '유지' WHEN wrc_next - wrc_slump >= {recover_share} * (wrc_prev - wrc_slump) THEN '반등' ELSE '미회복' END"
+    }
+  ]
+}

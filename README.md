@@ -13,6 +13,7 @@
 | 선수 기록표 (`/players/[id]`) | 타격·투구·수비 시즌별 기록, 기본 · 세이버 · Statcast · 시대 보정 탭, 리그 1위 강조, 유사 선수 |
 | 리더보드 (`/leaders`) | 시즌·통산 부문별 순위 (규정타석·규정이닝 적용, 리그 선택) |
 | 팀 (`/teams`, `/teams/[franchID]`) | 프랜차이즈별 연도 기록 |
+| 분석 (`/analysis`) | 질문 하나에 결과 표 하나 — 득실점·WAR로 본 팀 승수, 명예의 전당 JAWS, MVP·사이영 투표 vs WAR 1위 |
 | 용어집 (`/glossary`) | 지표 정의·계산식·표기 범례 |
 
 ## 구조
@@ -25,6 +26,7 @@
    │     02_league        리그 평균 · 득점 환경 · wOBA 가중치 · FIP 상수
    │     03~06            OPS+ · wOBA · wRC+ · ERA+ · FIP · WAR 성분
    │     metrics/*.json+.sql  사용자 지표 (시대 보정 · 압도도 · WAR …)
+   │     analyses/*.json+.sql 분석 (팀 승수 · 명예의 전당 · 수상 투표) — 알려진 값 대조 검사 필수
    │     checks           공개 사이트 대조 · 매핑 검사 — 실패하면 출력하지 않음
    │     ▼
    │   data/derived/*.csv
@@ -46,11 +48,16 @@
 | wOBA | FanGraphs | 3건, 평균 +0.007 |
 | wRC+ | FanGraphs | 4건, 평균 절대오차 2.5 |
 | FIP | FanGraphs | 5건, **오차 0** |
+| WAR (통산) | bbref | 50 WAR 이상 315명, 상관 야수 .935 · 투수 .960 (`/analysis/war_check`) |
+| WAR (팀 합) | 득실점 피타고라스 승수 | 2,722 팀-시즌, 상관 .979 · 평균 오차 2.2승 (`/analysis/team_wins`) |
 
 - **OPS+**: 리그 평균에 투수 타격을 넣느냐, 구장 계수를 어떻게 쓰느냐에 따라 오차가 8.2~9.5 → 1.4까지 달라졌습니다.
   투수 타격 제외 + √BPF 조합을 택했습니다 (득점은 대략 OPS²에 비례하므로 OBP·SLG에는 제곱근).
 - **wOBA 가중치**: Lahman에는 타석별 기록이 없어 연도마다 BaseRuns 득점 추정식의 편미분으로 유도했습니다.
   아웃 가치에 이닝 비용을 더하는 보정 전에는 홈런 가중치가 2.26으로 FanGraphs(2.00)보다 컸고, 보정 후 ±0.02 안으로 들어왔습니다.
+- **WAR 검증**: 팀 WAR 합을 득실점 기대 승수와 맞춰 보니 1960년 이전 팀 WAR이 덜 퍼져 있었습니다(기울기 1.12~1.26).
+  투수 WAR을 FIP·RA9 평균으로 두면 팀 실점의 인플레이 타구 몫 절반이 아무에게도 배분되지 않는 것이 원인이어서,
+  bbref처럼 야수 수비 몫을 보정한 RA9 기반으로 바꾸고 투수의 타격도 넣었습니다(기울기 0.93~1.05, 오차 3.18 → 2.23승).
 - **시대 보정**: "그 시즌을 2025년에 쳤다면"을 비율법·차이법·z점수법으로 비교해, 타격은 차이법, ERA는 비율법을 택했습니다
   (근거와 예시는 [`pipeline/README.md`](pipeline/README.md)).
 
@@ -79,22 +86,25 @@
 
 ## 실행
 
-데이터는 저장소에 포함하지 않습니다.
-
-1. [SABR Lahman Baseball Database](https://sabr.org/lahman-database/)에서 2025년판 CSV를 받아 `data/lahman/`에 둡니다
-   (People · Batting · Pitching · Fielding · Teams · TeamsFranchises · Appearances · FieldingOFsplit)
-2. 파이프라인과 앱:
+데이터는 저장소에 포함하지 않습니다. 로컬 열람 전용이며 공개 배포는 하지 않습니다(아래 데이터 출처의 이용 조건).
+필요한 것: Python 3.11+, Node.js LTS.
 
 ```bash
+# 최초 1회
 python -m venv pipeline/.venv
+# (Linux·macOS에서는 .venv/Scripts/python 대신 .venv/bin/python)
 pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt
-pipeline/.venv/Scripts/python -I pipeline/run.py      # data/derived 생성 (검증 실패 시 출력 안 함)
 
-npm install
-npm run build && npm start                             # http://localhost:3000
+# 한 번에 띄우기: 데이터 확인·수집 → 파이프라인 → npm install → 빌드 → 서버 (http://localhost:3000)
+pipeline/.venv/Scripts/python -I pipeline/run_local.py
 ```
 
-- Statcast 지표는 Baseball Savant 데이터를 따로 받아야 합니다(`pipeline/fetch_external.py`). MLB 소유 데이터라 저장소에 넣지 않으며, 없어도 나머지는 동작합니다.
+`run_local.py`가 하는 일과 옵션:
+- 빠진 Lahman CSV(12개)는 [SABR 배포처](https://sabr.org/lahman-database/)에서 받습니다(`pipeline/fetch_lahman.py`). 이미 있는 파일은 건드리지 않습니다
+- Baseball Savant·Chadwick 데이터는 `data/raw`가 없을 때만 받습니다(처음 약 4분). 최신 시즌을 다시 받으려면 `--refresh-savant`, 건너뛰려면 `--no-savant`
+- 파이프라인 검증이 실패하면 거기서 멈춥니다. 매번 다시 빌드하므로 파이프라인 결과가 화면에 그대로 반영됩니다
+- 포트가 이미 쓰이고 있으면(예전 서버가 남아 있으면 옛 빌드가 응답합니다) 띄우지 않고 확인 방법을 알려 줍니다. 다른 포트는 `--port 3001`
+- 빌드까지만: `--no-start` · 파이프라인 생략: `--skip-pipeline`
 
 ## 스택
 
@@ -102,5 +112,8 @@ Python · DuckDB · SQL · Next.js 16 (App Router) · React 19 · TypeScript · 
 
 ## 데이터 출처
 
-- 기록: SABR Lahman Baseball Database (1871–2025) — 이용 조건은 원 배포처를 따릅니다
+- 기록: SABR Lahman Baseball Database (1871–2025) — CC BY-SA 3.0 (출처 표시·동일조건 변경허락)
+- 선수 ID 연결: Chadwick Baseball Bureau Register — ODC-By 1.0
+- Statcast: Baseball Savant (MLB Advanced Media) — MLB.com 이용약관상 개인적·비상업적 이용만 허용되고 자동 수집도 금지돼 있어,
+  이 저장소는 Savant 데이터와 그 파생 파일을 커밋하지 않고 로컬 열람에만 씁니다
 - 대조 기준: Baseball-Reference, FanGraphs 공개 수치

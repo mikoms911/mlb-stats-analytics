@@ -155,7 +155,7 @@ type PitchingAggregate = Aggregate<PitchingLeaderKey>;
 const add = (acc: Stat, v: Stat): Stat => (v === null ? acc : (acc ?? 0) + v);
 const z = (v: Stat): number => v ?? 0;
 
-function aggregateBatting(playerID: string, stints: BattingStint[]): BattingAggregate {
+function aggregateBatting(playerID: string, stints: BattingStint[], career: boolean): BattingAggregate {
   let AB = 0, H = 0, doubles = 0, triples = 0, HR = 0, BB = 0, R = 0, PA = 0, teamGames = 0;
   // 미기록 구간이 섞이면 합계도 미기록으로 두기 위해 따로 센다.
   let RBI: Stat = null, SB: Stat = null, HBP: Stat = null, SF: Stat = null;
@@ -188,13 +188,13 @@ function aggregateBatting(playerID: string, stints: BattingStint[]): BattingAggr
     values: {
       H, doubles, triples, HR, RBI, R, BB, SB, BA, OBP, SLG, OPS,
       // 묶음 범위(리그 시즌/리그 통합 시즌/통산)에 맞는 파이프라인 값을 찾는다 — 기록표 값과 같다
-      ...getBattingDerivedForStints(stints),
-      ...getCustomValuesForStints("batting", stints),
+      ...getBattingDerivedForStints(stints, career),
+      ...getCustomValuesForStints("batting", stints, career),
     },
   };
 }
 
-function aggregatePitching(playerID: string, stints: PitchingStint[]): PitchingAggregate {
+function aggregatePitching(playerID: string, stints: PitchingStint[], career: boolean): PitchingAggregate {
   let W = 0, SV = 0, SO = 0, IPouts = 0, SHO = 0, H = 0, ER = 0, BB = 0, teamGames = 0;
   let HBP: Stat = null, SH: Stat = null, SF: Stat = null;
   // 상대 타자 수(BFP)가 한 구간이라도 비면 피안타율·피출루율의 분모를 알 수 없어 미기록으로 둔다.
@@ -232,8 +232,8 @@ function aggregatePitching(playerID: string, stints: PitchingStint[]): PitchingA
     playerID, team, volume: IPouts, teamGames,
     values: {
       W, SV, SO, IPouts, SHO, ERA, WHIP,
-      ...getPitchingDerivedForStints(stints),
-      ...getCustomValuesForStints("pitching", stints),
+      ...getPitchingDerivedForStints(stints, career),
+      ...getCustomValuesForStints("pitching", stints, career),
       oppBA: oppAB > 0 ? H / oppAB : null,
       oppOBP: oppOBPDenom > 0 ? (H + BB + z(HBP)) / oppOBPDenom : null,
     },
@@ -268,13 +268,14 @@ export const seasonLeagueKey = (year: number, lgID: string) => `${year}|${lgID}`
 /** 범위별 합계를 한 번만 만들어 두는 저장소 — 셀마다 재집계하지 않기 위함. */
 function aggregateStore<S extends { playerID: string; year: number; lgID: string }, A>(
   stints: () => S[],
-  aggregate: (playerID: string, stints: S[]) => A
+  // career: 통산 범위인지 — 파생값을 행 모양이 아니라 범위로 고르게 한다(derived.ts forStints)
+  aggregate: (playerID: string, stints: S[], career: boolean) => A
 ) {
   const build = (keyOf: (s: S) => string | number) =>
     new Map(
       [...groupBy(stints(), keyOf)].map(([key, list]) => [
         key,
-        [...groupBy(list, (s) => s.playerID)].map(([id, own]) => aggregate(id, own)),
+        [...groupBy(list, (s) => s.playerID)].map(([id, own]) => aggregate(id, own, false)),
       ])
     );
   return {
@@ -282,7 +283,7 @@ function aggregateStore<S extends { playerID: string; year: number; lgID: string
     byYearLeague: lazy(() => build((s) => seasonLeagueKey(s.year, s.lgID)) as Map<string, A[]>),
     /** 시즌 전체(리그 통합) */
     byYear: lazy(() => build((s) => s.year) as Map<number, A[]>),
-    career: lazy(() => [...groupBy(stints(), (s) => s.playerID)].map(([id, own]) => aggregate(id, own))),
+    career: lazy(() => [...groupBy(stints(), (s) => s.playerID)].map(([id, own]) => aggregate(id, own, true))),
   };
 }
 

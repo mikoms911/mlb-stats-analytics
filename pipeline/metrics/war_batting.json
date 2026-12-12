@@ -2,7 +2,7 @@
   "id": "war_batting",
   "group": "batting",
   "title": "야수 WAR",
-  "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록과 Savant 수비 지표로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비 + 포지션 보정(좌·중·우익수 구분) + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 수비는 2016년부터 Savant Fielding Run Value(실측), 그 전은 Lahman 수비 집계로 만든 Total Zone 근사(FRV에 맞춰 보정, 잡음이 커서 0 쪽으로 줄어 있고 출전이 적은 시즌일수록 더 줄인다)다. 통산은 여러 시즌이 합쳐져 잡음이 상쇄되므로 이 축소를 덜 한다(10시즌이면 약 2배) — 그래서 통산 WAR은 시즌 WAR의 합과 다를 수 있다. 투수의 타격은 포함하지 않는다.",
+  "description": "대체 선수 대비 승리 기여. FanGraphs·Baseball-Reference의 통합 틀(2,430경기당 1,000승, 타자 57%)을 Lahman 기록(로컬 열람판은 Savant 수비 지표 포함)으로 재현했다. 타격(구장 보정 wRC) + 주루(도루·도루실패) + 수비 + 포지션 보정(좌·중·우익수 구분) + 리그 보정 + 대체 수준, 이를 승리당 득점으로 나눈다. 수비는 Savant 자료가 있으면 2016년부터 Savant Fielding Run Value(실측), 그 전(공개판은 전 기간)은 Lahman 수비 집계로 만든 Total Zone 근사(계수는 2016–25 FRV에 맞춰 정한 상수, 잡음이 커서 0 쪽으로 줄어 있고 출전이 적은 시즌일수록 더 줄인다)다. 통산은 여러 시즌이 합쳐져 잡음이 상쇄되므로 이 축소를 덜 한다(10시즌이면 약 2배) — 그래서 통산 WAR은 시즌 WAR의 합과 다를 수 있다. 투수의 타격 행은 같은 해·같은 리그 투수 타격 평균 대비 득점만 센다(평균적으로 친 투수 = 0, 대체 수준·포지션 보정 없음) — 잘 친 투수(월터 존슨·웨스 페럴)는 플러스가 된다.",
   "sql": "war_batting.sql",
   "column_group": "advanced",
   "outputs": [
@@ -12,14 +12,14 @@
       "format": "dec1",
       "expr": "SUM(war)",
       "description": "야수 WAR (대체 선수 대비 승리). 2 이상 주전, 5 이상 올스타, 8 이상 MVP급",
-      "career_expr": "SUM(war + war_fld_career_adj)"
+      "career_expr": "SUM(war + war_fld_career_adj + war_lg_career_adj)"
     },
     {
       "key": "warFld",
       "label": "수비 WAR",
       "format": "dec1",
       "expr": "CASE WHEN BOOL_OR(fld_measured) THEN SUM(war_fld) END",
-      "description": "WAR 중 수비 몫 — 2016년~ Savant Fielding Run Value, 그 전 Total Zone 근사 (÷ 승리당 득점). 통산은 2016년 이전 몫을 통산 축소로 다시 계산한다",
+      "description": "WAR 중 수비 몫 — Savant 자료가 있으면 2016년~ Fielding Run Value, 그 전(공개판은 전 기간) Total Zone 근사 (÷ 승리당 득점). 통산은 Total Zone 몫을 통산 축소로 다시 계산한다",
       "career_expr": "CASE WHEN BOOL_OR(fld_measured) THEN SUM(war_fld + war_fld_career_adj) END"
     }
   ],
@@ -41,12 +41,32 @@
       "sql": "SELECT c.* FROM total_zone_career c JOIN tz_slope s USING (component) WHERE c.career_mult IS NULL OR c.career_mult < 0 OR (c.career_mult = 0 AND c.career_outs > 0) OR c.career_mult > 1 + s.career_k + 1e-9 OR (s.career_k = 0 AND c.career_mult <> 1)"
     },
     {
-      "description": "통산 보정은 2016년 이전 TZ 행에만 — Savant FRV 시대·수비 없는 행은 0",
+      "description": "통산 보정은 TZ 행에만 — Savant FRV 시대·수비 없는 행은 0",
       "sql": "SELECT playerID, yearID, stint FROM war_batting_stint WHERE COALESCE(fld_src, '') <> 'tz' AND ABS(war_fld_career_adj) > 1e-9"
     },
     {
       "description": "Total Zone 시즌 배율이 0과 1 + k 사이 (k = 0인 성분은 정확히 1, 수비 아웃 0이면 0)",
       "sql": "SELECT t.* FROM total_zone_season t JOIN tz_slope s USING (component) WHERE t.season_mult IS NULL OR t.season_mult < 0 OR (t.season_mult = 0 AND t.season_outs_player > 0) OR t.season_mult > 1 + s.season_k + 1e-9 OR (s.season_k = 0 AND t.season_mult <> 1)"
+    },
+    {
+      "description": "투수 타격 행은 연도·리그마다 합이 0 (승리 풀을 바꾸지 않는다)",
+      "sql": "SELECT yearID, lgID, SUM(bat_r + lg_r) FROM war_batting_stint WHERE bat_role = 'P' GROUP BY ALL HAVING ABS(SUM(bat_r + lg_r)) > 0.01"
+    },
+    {
+      "description": "투수 타격 행은 대체 수준·포지션·수비·주루가 0",
+      "sql": "SELECT playerID, yearID, stint FROM war_batting_stint WHERE bat_role = 'P' AND (rep_r <> 0 OR pos_r <> 0 OR fld_r <> 0 OR bsr_r <> 0)"
+    },
+    {
+      "description": "통산 보정(수비 + 리그 보정)의 연도·리그 합이 0 — 통산 WAR 합이 시즌 WAR 합(= 승리 풀)과 같게",
+      "sql": "SELECT yearID, lgID, SUM((war_fld_career_adj + war_lg_career_adj) * rpw) AS runs FROM war_batting_stint GROUP BY ALL HAVING ABS(SUM((war_fld_career_adj + war_lg_career_adj) * rpw)) > 0.01"
+    },
+    {
+      "description": "TZ 플레이 차가 있는 선수-시즌-성분마다 시즌 배율 행이 있다 (빠지면 tz_runs에서 조용히 빠진다 — 데이터셋 교체로 POS 표기가 바뀌는 경우 등)",
+      "sql": "SELECT DISTINCT p.playerID, p.yearID, p.component FROM total_zone_parts p ANTI JOIN total_zone_season t USING (playerID, yearID, component) WHERE p.d IS NOT NULL"
+    },
+    {
+      "description": "TZ를 쓰는 범위(fld_source.frv_from 전)의 성분마다 통산 배율 행이 있다",
+      "sql": "SELECT DISTINCT p.playerID, p.component FROM total_zone_parts p ANTI JOIN total_zone_career c USING (playerID, component) WHERE p.d IS NOT NULL AND p.yearID < (SELECT frv_from FROM fld_source)"
     }
   ]
 }

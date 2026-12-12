@@ -19,19 +19,23 @@ export function ColumnGroupTabs({
   tabs,
   defaultTab,
   label,
+  aside,
   children,
 }: {
   tabs: TabDef[];
   defaultTab: TabDef["id"];
   /** 탭 목록의 접근성 이름 (예: "타격 기록 보기") */
   label: string;
+  /** 탭 줄 오른쪽에 둘 것 (표기 범례 등) */
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   const [active, setActive] = useState<TabDef["id"]>(defaultTab);
 
   return (
     <div data-col-active={active}>
-      <div role="tablist" aria-label={label} className="flex flex-wrap gap-1 mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div role="tablist" aria-label={label} className="flex flex-wrap gap-1">
         {tabs.map((tab) => {
           const selected = tab.id === active;
           return (
@@ -51,6 +55,8 @@ export function ColumnGroupTabs({
             </button>
           );
         })}
+      </div>
+      {aside}
       </div>
       {children}
     </div>

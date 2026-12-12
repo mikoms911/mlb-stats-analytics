@@ -1,0 +1,142 @@
+{
+  "id": "war_check",
+  "order": 20,
+  "topic": "평가와 검증",
+  "title": "WAR 검증: Baseball-Reference 통산 WAR과 비교",
+  "summary": "통산 50 WAR 이상 315명 — 이 사이트 WAR이 bbref와 어디서 얼마나 다른가",
+  "description": "이 사이트의 WAR은 Lahman 기록으로 FanGraphs·Baseball-Reference의 틀을 재현한 값이다. bbref 통산 WAR(Wikipedia 목록, 2026년 9월 기준 — 현역은 2025년까지로 맞춤) 315명과 나란히 놓는다. 차이의 큰 줄기는 둘이다. (1) 수비 크기: 2016년 이전 수비(Total Zone 근사)는 Savant FRV에 맞춰 보정해 bbref(TZ·DRS)보다 작다 — 명수비 유격수·3루수가 낮게 나오고, 그 반대로 좋은 수비 뒤에서 던진 투수는 bbref보다 덜 깎인다(투수 차이와 '수비 덕'의 상관 약 0.5). (2) Savant 자료가 없는 판(공개판)은 2016년 이후 수비도 Total Zone 근사라 현역 수비 평가의 잡음이 크다. 팀 단위 정합성(팀 WAR 합 ↔ 득실점 기대 승수)은 '팀 승수' 분석에서 본다.",
+  "grain": "player_career",
+  "sql": "war_check.sql",
+  "columns": [
+    {
+      "key": "role",
+      "label": "구분",
+      "format": "text"
+    },
+    {
+      "key": "first_year",
+      "label": "데뷔",
+      "format": "year"
+    },
+    {
+      "key": "final_year",
+      "label": "마지막",
+      "format": "year"
+    },
+    {
+      "key": "bwar",
+      "label": "bbref WAR",
+      "format": "dec1"
+    },
+    {
+      "key": "our_war",
+      "label": "이 사이트 WAR",
+      "format": "dec1"
+    },
+    {
+      "key": "diff",
+      "label": "차이",
+      "format": "signed1",
+      "description": "이 사이트 − bbref"
+    },
+    {
+      "key": "fld_war",
+      "label": "수비 WAR",
+      "format": "dec1",
+      "description": "이 사이트의 통산 수비 WAR (야수)"
+    },
+    {
+      "key": "pit_bat_war",
+      "label": "투수 타격 WAR",
+      "format": "dec1",
+      "description": "투수 시즌 타격 (투수 타격 평균 대비)"
+    },
+    {
+      "key": "def_support",
+      "label": "수비 덕(승)",
+      "format": "dec1",
+      "description": "투수 뒤 야수들이 막아 준 실점 ÷ 10 — RA9 판 투수 WAR이 투수에게서 되돌린 몫"
+    }
+  ],
+  "views": [
+    {
+      "id": "under",
+      "label": "bbref보다 낮은 선수",
+      "order_by": "diff ASC",
+      "limit": 40,
+      "description": "대부분 명수비 야수 — 수비 크기 차이(FRV 눈금)"
+    },
+    {
+      "id": "over",
+      "label": "bbref보다 높은 선수",
+      "order_by": "diff DESC",
+      "limit": 40,
+      "description": "좋은 수비 뒤 투수, 19세기·데드볼 시대 강타자"
+    },
+    {
+      "id": "top",
+      "label": "bbref 상위 100",
+      "order_by": "bwar DESC",
+      "limit": 100
+    }
+  ],
+  "stats": [
+    {
+      "key": "n",
+      "label": "비교 선수",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_war_check"
+    },
+    {
+      "key": "corr_all",
+      "label": "상관 (전체)",
+      "format": "avg",
+      "sql": "SELECT CORR(our_war, bwar) FROM analysis_war_check"
+    },
+    {
+      "key": "corr_h",
+      "label": "상관 (야수)",
+      "format": "avg",
+      "sql": "SELECT CORR(our_war, bwar) FROM analysis_war_check WHERE role = '야수'"
+    },
+    {
+      "key": "corr_p",
+      "label": "상관 (투수)",
+      "format": "avg",
+      "sql": "SELECT CORR(our_war, bwar) FROM analysis_war_check WHERE role = '투수'"
+    },
+    {
+      "key": "bias_h",
+      "label": "평균 차 (야수)",
+      "format": "signed1",
+      "sql": "SELECT AVG(diff) FROM analysis_war_check WHERE role = '야수'"
+    },
+    {
+      "key": "bias_p",
+      "label": "평균 차 (투수)",
+      "format": "signed1",
+      "sql": "SELECT AVG(diff) FROM analysis_war_check WHERE role = '투수'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "bbref 통산 WAR과 상관 0.90 이상 (야수·투수 각각)",
+      "sql": "SELECT role, CORR(our_war, bwar) FROM analysis_war_check GROUP BY ALL HAVING CORR(our_war, bwar) < 0.90"
+    },
+    {
+      "reference": true,
+      "description": "bbref 통산 WAR과 평균 절대 차 야수 9승 · 투수 12승 이하 (현재 약 7.3 · 10.0)",
+      "sql": "SELECT role, AVG(ABS(diff)) FROM analysis_war_check GROUP BY ALL HAVING AVG(ABS(diff)) > CASE role WHEN '야수' THEN 9 ELSE 12 END"
+    },
+    {
+      "reference": true,
+      "description": "bbref 통산 1~5위(루스·W.존슨·사이 영·본즈·메이스)가 이 사이트에서도 통산 상위 10 안",
+      "sql": "WITH r AS (SELECT playerID, RANK() OVER (ORDER BY our_war DESC) AS rk FROM analysis_war_check) SELECT * FROM (VALUES ('ruthba01'), ('johnswa01'), ('youngcy01'), ('bondsba01'), ('mayswi01')) AS t(playerID) LEFT JOIN r USING (playerID) WHERE r.rk IS NULL OR r.rk > 10"
+    },
+    {
+      "description": "기준값 315명이 모두 붙는다 (ID 매핑 누락 방지)",
+      "sql": "SELECT COUNT(*) FROM analysis_war_check HAVING COUNT(*) <> 315"
+    }
+  ]
+}

@@ -63,3 +63,10 @@ SELECT
 FROM agg
 WHERE (grp <> 1 OR n_rows > 1)
   AND (grp <> 3 OR n_leagues > 1);
+
+-- 선수 시즌 대표값 (분석이 쓴다): 우선순위·NULL 동작은 03_batting_plus.sql 의 batting_plus_season 과 같다
+CREATE OR REPLACE TABLE pitching_plus_season AS
+SELECT playerID, yearID, ARG_MAX(ERAplus, pr) AS ERAplus, ARG_MAX(FIP, pr) AS FIP
+FROM (SELECT *, CASE scope WHEN 'season_all' THEN 3 WHEN 'season_total' THEN 2 ELSE 1 END AS pr
+      FROM pitching_plus WHERE scope <> 'career')
+GROUP BY ALL;

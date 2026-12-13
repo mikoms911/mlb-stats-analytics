@@ -329,7 +329,9 @@ def check(con: duckdb.DuckDBPyConnection, d: AnalysisDef) -> bool:
 def _view_query(d: AnalysisDef, v: View) -> str:
     cols = ", ".join(d.keys + [c.key for c in d.columns])
     where = f"WHERE {_apply_params(v.where, d.params)}" if v.where else ""
-    return f"SELECT {cols} FROM {d.table} {where} ORDER BY {_apply_params(v.order_by, d.params)} LIMIT {v.limit}"
+    # 키 컬럼을 마지막 정렬 기준으로 덧붙인다 — 동점 행(예: 같은 승수의 두 팀)의 순서가 실행마다 바뀌지 않게
+    return (f"SELECT {cols} FROM {d.table} {where} "
+            f"ORDER BY {_apply_params(v.order_by, d.params)}, {', '.join(d.keys)} LIMIT {v.limit}")
 
 
 def _chart_query(d: AnalysisDef, ch: Chart) -> str:

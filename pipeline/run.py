@@ -126,6 +126,8 @@ def main() -> int:
     parser.add_argument("--no-export", action="store_true", help="검증까지만 하고 파일을 쓰지 않음")
     parser.add_argument("--public", action="store_true",
                         help="공개판: 외부 데이터(Savant·Chadwick)를 읽지 않고 data/derived-public 에 쓴다")
+    parser.add_argument("--rebuild-pbp", action="store_true",
+                        help="Retrosheet 계산 캐시(pipeline/build/pbp_cache)를 무시하고 다시 계산")
     args = parser.parse_args()
 
     # 공개판은 출력 폴더를 따로 둔다 — 로컬 열람판(Savant 포함) 결과를 덮어쓰지 않도록
@@ -163,11 +165,11 @@ def main() -> int:
 
     # Retrosheet 타석 단위 기록 → RE24·WPA·레버리지 (공개판에도 쓴다). 사용자 지표(WAR 레버리지)보다 먼저
     started = time.perf_counter()
-    has_pbp = pbp.load(con)
+    has_pbp = pbp.load(con, rebuild=args.rebuild_pbp)
     if has_pbp:
         available = available | {"pbp"}
     print(f"  {'✓ Retrosheet plays: RE24·WPA·LI' if has_pbp else '· Retrosheet plays 없음 (fetch_retrosheet.py 미실행)'}"
-          + (f"  ({time.perf_counter() - started:.1f}s)" if has_pbp else ""))
+          + (f"  ({pbp.last_source} {time.perf_counter() - started:.1f}s)" if has_pbp else ""))
 
     defs = []
     for d in metrics.load_defs():

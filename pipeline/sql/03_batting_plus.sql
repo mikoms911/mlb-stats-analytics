@@ -110,3 +110,13 @@ FROM agg
 -- 리그 통합은 2개 리그 이상 뛴 경우만 (아니면 시즌 합계/개별 행과 같은 값)
 WHERE (grp <> 1 OR n_rows > 1)
   AND (grp <> 3 OR n_leagues > 1);
+
+-- 선수 시즌 대표값 (분석이 쓴다): 리그 통합(season_all) > 같은 리그 여러 팀(season_total) > 단일 팀 행 — 기록표 시즌 행과 같은 우선순위.
+-- 분석마다 이 고르는 식을 따로 쓰던 것을 한 곳으로 모았다(2026-12-14).
+-- ARG_MAX는 값이 빈(NULL) 행을 건너뛴다 → 우선순위 높은 행의 값이 비면 다음 행의 값을 쓴다(예전 분석 SQL과 같은 동작)
+CREATE OR REPLACE TABLE batting_plus_season AS
+SELECT playerID, yearID,
+       ARG_MAX(OPSplus, pr) AS OPSplus, ARG_MAX(wOBA, pr) AS wOBA, ARG_MAX(wRCplus, pr) AS wRCplus
+FROM (SELECT *, CASE scope WHEN 'season_all' THEN 3 WHEN 'season_total' THEN 2 ELSE 1 END AS pr
+      FROM batting_plus WHERE scope <> 'career')
+GROUP BY ALL;

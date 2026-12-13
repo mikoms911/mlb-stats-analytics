@@ -16,12 +16,8 @@ WITH a AS (
            SUM(SO) AS so, SUM(BB) AS bb, SUM(BFP) AS bfp, SUM(ER) AS er
     FROM pitching GROUP BY ALL
 ), plus AS (
-    -- 시즌 ERA+·FIP: 리그 통합 > 같은 리그 여러 팀 > 단일 팀 행 (기록표·리더보드와 같은 값)
-    SELECT playerID, yearID,
-           ARG_MAX(ERAplus, CASE scope WHEN 'season_all' THEN 3 WHEN 'season_total' THEN 2 ELSE 1 END) AS eraplus,
-           ARG_MAX(FIP, CASE scope WHEN 'season_all' THEN 3 WHEN 'season_total' THEN 2 ELSE 1 END) AS fip
-    FROM pitching_plus WHERE scope <> 'career'
-    GROUP BY ALL
+    -- 시즌 ERA+·FIP: 코어 표 pitching_plus_season(리그 통합 > 같은 리그 합계 > 단일 팀 — 기록표 시즌 행과 같은 값)
+    SELECT playerID, yearID, ERAplus AS eraplus, FIP AS fip FROM pitching_plus_season
 ), sp AS (
     -- 상대 타자 좌우별 허용 OPS (Chadwick retrosplits, 투수 기준)
     SELECT playerID, yearID,

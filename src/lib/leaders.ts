@@ -345,6 +345,18 @@ function rank(
     }));
 }
 
+// 순위 결과 캐시: 데이터는 서버가 떠 있는 동안 바뀌지 않는다(파이프라인을 다시 돌리면 서버를 재시작한다).
+// 통산 타격은 선수 약 2만 3천 명을 부문 40여 개마다 전부 정렬해 요청마다 55ms가 들었다 → 한 번만 계산한다.
+// 크기 상한: 연도 155 × 리그(전체 포함) 3~4 × 부문 약 45 × 타격·투구 2 — 수만 개, 각 10행
+const rankCache = new Map<string, readonly LeaderEntry[]>();
+
+function cachedRank(cacheKey: string, compute: () => LeaderEntry[]): LeaderEntry[] {
+  let hit = rankCache.get(cacheKey);
+  if (!hit) rankCache.set(cacheKey, (hit = Object.freeze(compute())));
+  // 호출 측이 배열을 고쳐도 캐시가 오염되지 않게 복사본을 준다(10행이라 비용이 없다)
+  return [...hit];
+}
+
 /** lgID를 주면 그 리그 안에서만, 주지 않으면 시즌 전체(리그 통합)에서 순위를 낸다. */
 export function getSeasonLeaders(
   group: LeaderGroup,
@@ -353,15 +365,19 @@ export function getSeasonLeaders(
   limit = 10,
   lgID?: string
 ): LeaderEntry[] {
-  const store = stores[group];
-  const aggregates = lgID
-    ? (store.byYearLeague().get(seasonLeagueKey(year, lgID)) ?? [])
-    : (store.byYear().get(year) ?? []);
-  return rank(aggregates, category, group, "season", limit);
+  return cachedRank(`${group}|season|${year}|${lgID ?? "*"}|${category.key}|${limit}`, () => {
+    const store = stores[group];
+    const aggregates = lgID
+      ? (store.byYearLeague().get(seasonLeagueKey(year, lgID)) ?? [])
+      : (store.byYear().get(year) ?? []);
+    return rank(aggregates, category, group, "season", limit);
+  });
 }
 
 export function getCareerLeaders(group: LeaderGroup, category: LeaderCategory, limit = 10): LeaderEntry[] {
-  return rank(stores[group].career(), category, group, "career", limit);
+  return cachedRank(`${group}|career|${category.key}|${limit}`, () =>
+    rank(stores[group].career(), category, group, "career", limit),
+  );
 }
 
 // ================================================================ 기록표 1위 강조

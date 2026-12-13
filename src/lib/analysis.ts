@@ -147,8 +147,19 @@ export function getViewRows(analysis: AnalysisDef, view: AnalysisView): Analysis
   return rows;
 }
 
-/** 그래프 CSV를 선 목록으로 바꾼다. group_by가 있으면 그 값마다 선, 없으면 series마다 선 */
+const chartCache = new Map<string, ChartData>();
+
+/** 그래프 CSV를 선 목록으로 바꾼다. group_by가 있으면 그 값마다 선, 없으면 series마다 선.
+ *  뷰 CSV(getViewRows)처럼 파일마다 한 번만 읽는다 — 파이프라인을 다시 돌리면 서버를 재시작한다 */
 export function getChartData(chart: AnalysisChart): ChartData {
+  const cached = chartCache.get(chart.file);
+  if (cached) return cached;
+  const data = readChartData(chart);
+  if (data.xs.length > 0) chartCache.set(chart.file, data); // 파일이 아직 없을 때의 빈 결과는 담아 두지 않는다
+  return data;
+}
+
+function readChartData(chart: AnalysisChart): ChartData {
   const file = path.join(ANALYSIS_DIR, chart.file);
   const format = chart.series[0]?.format ?? "dec1";
   if (!fs.existsSync(file)) return { xs: [], lines: [], format };

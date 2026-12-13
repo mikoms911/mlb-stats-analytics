@@ -41,11 +41,8 @@ WITH lg AS (
     WHERE g.env = 'MLB'
     GROUP BY ALL
 ), wrc AS (
-    -- 시즌 wRC+: 리그 통합(season_all) > 같은 리그 여러 팀(season_total) > 단일 팀 행 — 기록표·리더보드와 같은 값
-    SELECT playerID, yearID,
-           ARG_MAX(wRCplus, CASE scope WHEN 'season_all' THEN 3 WHEN 'season_total' THEN 2 ELSE 1 END) AS wrc
-    FROM batting_plus WHERE scope <> 'career'
-    GROUP BY ALL
+    -- 시즌 wRC+: 코어 표 batting_plus_season(리그 통합 > 같은 리그 합계 > 단일 팀 — 기록표 시즌 행과 같은 값)
+    SELECT playerID, yearID, wRCplus AS wrc FROM batting_plus_season
 ), s AS (
     SELECT ps.playerID, ps.yearID, ps.pa,
            (ps.ab - ps.so)::DOUBLE / ps.ab                                                AS con,

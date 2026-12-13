@@ -16,10 +16,20 @@ pbp_pitcher_gmli 는 빈 테이블로 둔다(war_pitching.sql이 늘 조인하�
               FanGraphs WAR은 구원 몫에 (1 + gmLI) / 2 를 곱한다 → war_pitching.sql이 근사 대신 이 값을 쓴다
 
 라이선스: Retrosheet 고지문(공개판에도 사용 가능, 화면에 눈에 띄게) — components/SiteFooter.tsx
+
+캐시 (2026-12-14)
+  계산이 파이프라인 시간의 대부분(약 20초, 2026-12-14 정렬 제거 전에는 약 59초)이라, 바깥(지표·분석·검사)에서 쓰는 작은 표(CACHED_TABLES)만
+  pipeline/build/pbp_cache/<키>/*.parquet 로 저장해 두고 다음 실행에 그대로 읽는다.
+  키 = 원본 타석 파일(이름·크기·수정 시각) + 쓰는 Lahman 파일 4개(People·Teams·Batting·Pitching) + 이 파일과 01_staging.sql 의 내용.
+  하나라도 바뀌면 새 키가 되어 다시 계산한다(옛 캐시는 지운다). 강제로 다시 계산: run.py --rebuild-pbp
+  Parquet 왕복은 DOUBLE 값을 그대로 보존한다 → 캐시에서 읽은 결과와 새로 계산한 결과가 같다
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
+import shutil
 from pathlib import Path
 
 import duckdb
@@ -27,6 +37,15 @@ import duckdb
 APP_DIR = Path(__file__).resolve().parent.parent
 PLAYS_DIR = APP_DIR / "data" / "raw" / "retrosheet" / "plays"
 LAHMAN_DIR = APP_DIR / "data" / "lahman"
+CACHE_DIR = APP_DIR / "pipeline" / "build" / "pbp_cache"
+# 캐시에 넣는 표: 지표(pbp_batting·pbp_pitching·war_pitching)·분석·check()가 쓰는 것만.
+# 큰 중간 표(pbp_plays 1,500만 행·pbp_pa·pbp_wpa)는 넣지 않는다 — check()는 연도별 요약(pbp_pa_year)을 쓴다
+CACHED_TABLES = [
+    "pbp_re", "pbp_li", "pbp_pa_year", "pbp_batting", "pbp_pitching", "pbp_pitcher_gmli",
+    "pbp_game_starters", "pbp_team_starters", "pbp_game_results", "pbp_hand_batting",
+]
+# 이번 실행에서 표를 어디서 얻었나 ("캐시" / "계산") — run.py 로그용
+last_source = ""
 
 WE_FROM_YEAR = 1969    # 승리 확률 표를 세는 범위 (전 경기 타석 기록이 있는 시대)
 SHRINK_GAMES = 50      # 표본이 적은 WE·LI 칸을 거친 칸 쪽으로 당기는 가중
@@ -53,19 +72,56 @@ def _placeholder(con: duckdb.DuckDBPyConnection) -> None:
         pa INTEGER, ab INTEGER, h INTEGER, hr INTEGER, k INTEGER, sf INTEGER)""")
 
 
-def load(con: duckdb.DuckDBPyConnection) -> bool:
-    """pbp_* 테이블을 만든다. 코어 SQL 단계(batting·pitching·teams) 뒤, 사용자 지표 앞에 부른다"""
+def _cache_key() -> str:
+    """원본·Lahman 입력 파일의 이름·크기·수정 시각과 계산 코드(이 파일·01_staging.sql)의 내용으로 만든 키"""
+    files = sorted(PLAYS_DIR.glob("*.parquet")) + [LAHMAN_DIR / n for n in ("People.csv", "Teams.csv", "Batting.csv", "Pitching.csv")]
+    parts = [[f.name, f.stat().st_size, f.stat().st_mtime_ns] for f in files]
+    code = [Path(__file__).read_text(encoding="utf-8"),
+            (Path(__file__).resolve().parent / "sql" / "01_staging.sql").read_text(encoding="utf-8")]
+    return hashlib.sha256(json.dumps([parts, code]).encode("utf-8")).hexdigest()[:16]
+
+
+def load(con: duckdb.DuckDBPyConnection, rebuild: bool = False) -> bool:
+    """pbp_* 테이블을 만든다. 코어 SQL 단계(batting·pitching·teams) 뒤, 사용자 지표 앞에 부른다.
+    입력이 그대로면 캐시에서 읽는다(rebuild=True면 무시하고 다시 계산)."""
+    global last_source
     _placeholder(con)
     if not available():
+        last_source = ""
         return False
+    cache = CACHE_DIR / _cache_key()
+    if not rebuild and (cache / "done").exists():
+        for t in CACHED_TABLES:
+            con.execute(f"CREATE OR REPLACE TABLE {t} AS SELECT * FROM read_parquet('{(cache / f'{t}.parquet').as_posix()}')")
+        last_source = "캐시"
+        return True
+    _compute(con)
+    # 원자적으로 쓴다: 임시 폴더에 다 쓴 뒤 이름을 바꾸고, 다 썼다는 표시(done)를 마지막에 둔다
+    tmp = cache.with_name(cache.name + ".tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    for t in CACHED_TABLES:
+        con.execute(f"COPY {t} TO '{(tmp / f'{t}.parquet').as_posix()}' (FORMAT parquet)")
+    (tmp / "done").write_text("ok", encoding="utf-8")
+    for old in CACHE_DIR.iterdir():       # 옛 키의 캐시는 지운다 (입력이 바뀐 것)
+        if old != tmp:
+            shutil.rmtree(old, ignore_errors=True)
+    tmp.rename(cache)
+    last_source = "계산"
+    return True
+
+
+def _compute(con: duckdb.DuckDBPyConnection) -> None:
     plays = (PLAYS_DIR / "*.parquet").as_posix()
     people = (LAHMAN_DIR / "People.csv").as_posix()
     teams_csv = (LAHMAN_DIR / "Teams.csv").as_posix()
     con.execute(f"""
         -- 플레이 (정규 시즌). 순서 = 파일 이름(연도) + 파일 안 행 번호 (Retrosheet가 경기·플레이 순으로 적어 둔다)
+        -- seq는 정렬·같음 비교에만 쓴다(창 함수는 모두 경기·반 이닝 안). 예전엔 ROW_NUMBER로 1,500만 행 전체를
+        -- 정렬해 이 단계만 17초였다 → 정렬 없이 '연도 × 1억 + 파일 행 번호'(파일당 행 수는 수십만)로 같은 순서를 낸다
         CREATE OR REPLACE TABLE pbp_plays AS
         SELECT
-            ROW_NUMBER() OVER (ORDER BY filename, file_row_number) AS seq,
+            regexp_extract(filename, '([0-9]+)[.]parquet$', 1)::BIGINT * 100000000 + file_row_number AS seq,
             SUBSTR(gid, 4, 4)::INTEGER AS yearID, gid,
             inning::INTEGER AS inning, top_bot::INTEGER AS tb,          -- tb 0 = 초(원정 공격) · 1 = 말(홈 공격)
             batteam, pitteam, batter, pitcher,
@@ -79,7 +135,13 @@ def load(con: duckdb.DuckDBPyConnection) -> bool:
             outs_pre::INTEGER AS o0, outs_post::INTEGER AS o1,
             (br1_pre IS NOT NULL)::INTEGER + 2 * (br2_pre IS NOT NULL)::INTEGER + 4 * (br3_pre IS NOT NULL)::INTEGER AS b0,
             (br1_post IS NOT NULL)::INTEGER + 2 * (br2_post IS NOT NULL)::INTEGER + 4 * (br3_post IS NOT NULL)::INTEGER AS b1,
-            COALESCE(runs::INTEGER, 0) AS r
+            COALESCE(runs::INTEGER, 0) AS r,
+            -- 타자 좌우별 집계(pbp_hand_batting)용 — 원본 파일을 두 번 읽지 않도록 여기서 같이 남긴다
+            bathand, pithand,
+            COALESCE(ab::INTEGER, 0) AS ab,
+            COALESCE(single::INTEGER, 0) + COALESCE(double::INTEGER, 0)
+                + COALESCE(triple::INTEGER, 0) + COALESCE(hr::INTEGER, 0) AS h,
+            COALESCE(hr::INTEGER, 0) AS hr, COALESCE(k::INTEGER, 0) AS k, COALESCE(sf::INTEGER, 0) AS sf
         FROM (
             SELECT *, MAX(CASE WHEN top_bot = '1' THEN batteam END) OVER (PARTITION BY gid) AS bot_team
             FROM read_parquet('{plays}', filename = true, file_row_number = true)
@@ -187,6 +249,10 @@ def load(con: duckdb.DuckDBPyConnection) -> bool:
         LEFT JOIN pbp_re ra ON ra.yearID = p.yearID AND ra.outs = p.o1 AND ra.bases = p.b1
         WHERE w.pa = 1 AND p.o0 < 3;
 
+        -- check() 용 연도별 요약 (pbp_pa 자체는 캐시하지 않는다)
+        CREATE OR REPLACE TABLE pbp_pa_year AS
+        SELECT yearID, COUNT(*) AS n, SUM(re24) AS re24, SUM(wpa) AS wpa FROM pbp_pa GROUP BY ALL;
+
         -- 선수 × 연도 × 팀 (Lahman 팀으로) 합계
         CREATE OR REPLACE TABLE pbp_batting AS
         SELECT m.playerID, a.yearID, t.teamID, SUM(a.re24) AS re24, SUM(a.wpa) AS wpa, COUNT(*) AS pa
@@ -268,16 +334,12 @@ def load(con: duckdb.DuckDBPyConnection) -> bool:
         -- 타자 좌우(그 타석에 선 쪽)별 타격 합계. BABIP 등에 쓴다
         CREATE OR REPLACE TABLE pbp_hand_batting AS
         WITH r AS (
-            SELECT SUBSTR(gid, 4, 4)::INTEGER AS yearID, batteam,
+            SELECT yearID, batteam,
                    -- 스위치 타자는 Retrosheet가 'B'로만 적는다(타석의 약 10%) → 투수 반대쪽에 섰다고 본다
                    CASE WHEN bathand = 'B' THEN CASE pithand WHEN 'R' THEN 'L' WHEN 'L' THEN 'R' END ELSE bathand END AS bathand,
-                   SUM(COALESCE(pa::INTEGER, 0)) AS pa, SUM(COALESCE(ab::INTEGER, 0)) AS ab,
-                   SUM(COALESCE(single::INTEGER, 0) + COALESCE(double::INTEGER, 0)
-                       + COALESCE(triple::INTEGER, 0) + COALESCE(hr::INTEGER, 0)) AS h,
-                   SUM(COALESCE(hr::INTEGER, 0)) AS hr, SUM(COALESCE(k::INTEGER, 0)) AS k,
-                   SUM(COALESCE(sf::INTEGER, 0)) AS sf
-            FROM read_parquet('{plays}')
-            WHERE gametype = 'regular' AND (bathand IN ('L', 'R') OR (bathand = 'B' AND pithand IN ('L', 'R')))
+                   SUM(pa) AS pa, SUM(ab) AS ab, SUM(h) AS h, SUM(hr) AS hr, SUM(k) AS k, SUM(sf) AS sf
+            FROM pbp_plays   -- 정규 시즌만 담겨 있다
+            WHERE bathand IN ('L', 'R') OR (bathand = 'B' AND pithand IN ('L', 'R'))
             GROUP BY ALL
         )
         SELECT r.yearID, t.teamID, tm.lgID, r.bathand,
@@ -287,7 +349,6 @@ def load(con: duckdb.DuckDBPyConnection) -> bool:
         JOIN teams tm ON tm.yearID = r.yearID AND tm.teamID = t.teamID
         GROUP BY ALL;
     """)
-    return True
 
 
 def check(con: duckdb.DuckDBPyConnection) -> bool:
@@ -301,7 +362,7 @@ def check(con: duckdb.DuckDBPyConnection) -> bool:
     re_ok = bad_order == 0 and 0.3 <= lo and hi <= 0.7
     # 2) 타석 RE24 합 ≈ 0 (연도별): 평균 상태에서 낸 득점이 곧 RE이므로 합은 0 근처여야 한다
     worst = con.execute("""
-        SELECT MAX(ABS(s / n)) FROM (SELECT yearID, SUM(re24) AS s, COUNT(*) AS n FROM pbp_pa GROUP BY ALL HAVING n >= 50000)
+        SELECT MAX(ABS(re24 / n)) FROM pbp_pa_year WHERE n >= 50000
     """).fetchone()[0] or 0
     # 3) 타자 타석당 RE24 ↔ 우리 wOBA 상관 (같은 '타석의 득점 가치'를 다른 길로 잰 것 — 400타석+ 시즌)
     corr = con.execute("""
@@ -310,7 +371,7 @@ def check(con: duckdb.DuckDBPyConnection) -> bool:
               QUALIFY ROW_NUMBER() OVER (PARTITION BY playerID, yearID ORDER BY CASE scope WHEN 'season_total' THEN 0 ELSE 1 END) = 1)
         SELECT CORR(r.re24 / r.pa, w.wOBA) FROM r JOIN w USING (playerID, yearID) WHERE r.yearID >= 1969""").fetchone()[0]
     # 4) WPA: 경기마다 홈팀 타자 WPA 합 − 원정 타자 WPA 합 ≈ 결과 − 첫 WE (타석 밖 플레이 몫만큼 어긋남) → 리그 전체 평균은 0 근처
-    wpa_mean = con.execute("""SELECT AVG(wpa) FROM pbp_pa WHERE yearID >= 1969""").fetchone()[0]
+    wpa_mean = con.execute("""SELECT SUM(wpa) / SUM(n) FROM pbp_pa_year WHERE yearID >= 1969""").fetchone()[0]
     # 5) 레버리지: 타석 평균 1, 구원 등판 평균은 1 근처(0.8–1.3), 30세이브 이상 투수의 gmLI 중앙값 > 1.4
     li_mean = con.execute("""
         SELECT SUM(li * n) / SUM(n) FROM pbp_li""").fetchone()[0]

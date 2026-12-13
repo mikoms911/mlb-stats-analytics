@@ -39,9 +39,11 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_lahman.py
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py --refresh   # 최신 시즌만 다시 받기
 
-# 파이프라인 (앱 루트에서, 약 8초 — 단계별 시간과 검증 시간을 출력한다)
+# 파이프라인 (앱 루트에서 — 단계별 시간과 검증 시간을 출력한다)
+#   Retrosheet 타석 기록이 있으면 첫 실행 약 35초(그중 Retrosheet 계산 약 20초), 이후 약 11초(계산 결과 캐시)
 pipeline/.venv/Scripts/python -I pipeline/run.py
-pipeline/.venv/Scripts/python -I pipeline/run.py --no-export   # 검증만
+pipeline/.venv/Scripts/python -I pipeline/run.py --no-export     # 검증만
+pipeline/.venv/Scripts/python -I pipeline/run.py --rebuild-pbp   # Retrosheet 캐시를 무시하고 다시 계산
 
 # 앱까지 확인
 npx next typegen && npx tsc --noEmit && npx next build
@@ -595,6 +597,7 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py   # data/raw/retro
 
 - 원본: Retrosheet가 이벤트 파일을 풀어 둔 시즌별 `plays.csv`(한 행 = 한 플레이, 177컬럼, 시즌당 약 100MB).
   이벤트 파일 파서는 필요 없다. 37컬럼만 Parquet으로 남기고 zip·CSV는 지운다. 1969년 전은 경기 일부만 있다
+- 계산 결과는 캐시한다(아래 '성능 정리' 1번) — 입력 파일이나 `pbp.py`·`01_staging.sql`이 바뀌면 자동으로 다시 계산, 강제는 `run.py --rebuild-pbp`
 - `pbp.py`(코어 SQL 뒤·사용자 지표 앞)가 만드는 것
   - `pbp_re` 연도별 득점 기대값 24상태 (타석 시점, 3아웃까지 간 이닝만)
   - `pbp_we` 홈팀 승리 확률 — 1969년~ 실제 승률, 이닝(9+→9)·초말·아웃·주자·점수 차(±7). 표본 적은 칸은 (이닝·초말·점수 차) 칸 쪽으로 50경기 가중
@@ -610,6 +613,29 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py   # data/raw/retro
 - WAR 영향: 리베라 55.2 → 51.4(실측 1.54 < 근사 1.8, bbref 56.3) · 에커슬리 68.5 → 67.0(bbref 62.1) · 고시지 35.1 → 39.9.
   bbref 대조 목록(50 WAR+)에 구원 투수가 셋뿐이라 정확도가 나아졌는지는 판단 못 한다. 팀 WAR 정합성·bbref 상관은 거의 그대로
 - 라이선스: Retrosheet 고지문(상업 이용까지 허용) → 공개판에도 쓴다
+
+## 성능 정리 (2026-12-14)
+
+코드 전체를 훑고 실제로 재서 고른 6가지. **결과 값은 하나도 바뀌지 않았다** — 바꾸기 전 출력을 통째로 떠 두고,
+바꾼 뒤 출력과 값으로 비교했다(로컬판 87개·공개판 74개 파일, 숫자 상대 오차 1e-9, 행 순서 무관).
+화면은 리더보드·선수 페이지 8개의 글자 내용을 옛 빌드와 비교했다(완전히 같음). 두 판 빌드·스모크 통과.
+
+| # | 무엇 | 전 → 후 | 어디 |
+|---|---|---|---|
+| 1 | Retrosheet 계산 결과 캐시: 바깥에서 쓰는 작은 표 10개를 `pipeline/build/pbp_cache/<키>/*.parquet`(11MB)로 저장. 키 = 원본 타석 파일·Lahman 4개 파일의 이름·크기·수정 시각 + `pbp.py`·`01_staging.sql` 내용 | 파이프라인 78초 → 11초(두 번째 실행부터, 공개판도 같은 캐시) | `pbp.py` `load`·`_cache_key`, `run.py --rebuild-pbp` |
+| 3 | 리더보드 순위 캐시: (타격/투구, 시즌·통산, 연도·리그, 부문, 개수)마다 한 번만 정렬 | 통산 타격 55ms → 10ms | `src/lib/leaders.ts` `cachedRank` |
+| 2 | `pbp_plays` 순번을 전체 정렬(ROW_NUMBER) 대신 '연도 × 1억 + 파일 행 번호'로 | Retrosheet 계산 59초 → 약 20초(`pbp_plays` 17초 → 0.6초, 뒤 단계의 경기 안 정렬도 가벼워짐) | `pbp.py` |
+| 4 | 좌우 타자 집계가 원본 Parquet을 한 번 더 읽던 것을 `pbp_plays`에서 | 0.8초 → 0.4초 미만 | `pbp.py` `pbp_hand_batting` |
+| 5 | 분석 그래프 데이터를 파일마다 한 번만 읽기(뷰 표와 같은 방식) | 요청마다 CSV 읽기 → 첫 요청만 | `src/lib/analysis.ts` `getChartData` |
+| 6 | 시즌 ERA+·FIP·wRC+ 대표값을 고르는 식(리그 통합 > 같은 리그 합계 > 단일 팀)이 분석 SQL 두 곳에 따로 있던 것을 코어 표로 | 유지보수 | `sql/03`·`04` `batting_plus_season`·`pitching_plus_season` |
+
+- **검사용 요약**: 검사(`pbp.check`)가 타석 1,200만 행(`pbp_pa`)을 직접 읽던 것을 연도별 요약 `pbp_pa_year`로 바꿨다 — 그래야 큰 표를 캐시하지 않아도 캐시만으로 검사가 돈다
+- **분석 뷰 동점 순서 고정**: 바꾸기 전 출력을 같은 코드로 두 번 돌려 보니 분석 CSV 6개에서 동점 행(예: 2025 TOR·NYA 둘 다 94승)의 순서가 실행마다 달랐다.
+  틀(`analyses.py`)이 뷰의 정렬 기준 뒤에 키 컬럼을 덧붙여 순서를 고정한다. 스모크의 'n번째 행' 기대값도 이제 흔들리지 않는다
+- **분석 CSV는 끝자리가 실행마다 다를 수 있다**: 반올림하지 않은 소수는 DuckDB 병렬 합산 순서에 따라 마지막 자리(1e-15 수준)가 바뀐다. 출력 비교는 바이트가 아니라 값으로 할 것
+- **NULL 동작(그대로 옮김)**: `ARG_MAX`는 값이 빈 행을 건너뛴다 → 리그 통합 행의 wRC+ 등이 비면 우선순위가 낮은 한 팀 행의 값을 쓴다(시즌 집계 행 1,480개가 빈 값).
+  예전 분석 SQL과 같은 동작이라 바꾸지 않았다. 의도와 다르면 `batting_plus_season`에서 `ARG_MAX_NULL`로 바꾸면 된다
+- 측정 근거: Retrosheet 문장별 시간은 `pbp._compute`를 문장 단위로 재서(일회성), 화면은 `next start` 프로덕션에서 4회씩
 
 ## 외부 데이터 조사 (2026-11-30 확인)
 

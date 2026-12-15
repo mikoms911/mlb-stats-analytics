@@ -1,16 +1,8 @@
 import { BattingSeason } from "@/lib/types";
 import { computeBattingTotals, formatAvg, formatCustom } from "@/lib/stats";
-import { isSeasonBattingLeader, isBattingLeaderKey } from "@/lib/leaders";
 import { withLeagueTotals } from "@/lib/seasonRows";
-import {
-  getBattingDerived,
-  getCareerBattingDerived,
-  getCustomOutputs,
-  getCustomValues,
-  getCareerCustomValues,
-  CustomOutputDef,
-  ColumnGroup,
-} from "@/lib/derived";
+import type { CustomOutputDef, ColumnGroup } from "@/lib/derived";
+import { requireLeague, type League, type LeagueId } from "@/lib/leagues";
 import { buildTabs, sortByGroup } from "@/lib/columnGroups";
 import { ColumnGroupTabs } from "./ColumnGroupTabs";
 import { TeamLink } from "./TeamLink";
@@ -55,7 +47,7 @@ function renderCell(key: ColumnKey, value: BattingSeason[ColumnKey]): string {
   return String(value);
 }
 
-function toLeagueTotal(group: BattingSeason[]): BattingSeason {
+function toLeagueTotal(L: League, group: BattingSeason[]): BattingSeason {
   const first = group[0];
   return {
     ...computeBattingTotals(group),
@@ -67,8 +59,8 @@ function toLeagueTotal(group: BattingSeason[]): BattingSeason {
     teamID: `${group.length}TM`,
     lgID: first.lgID,
     // OPS+·wOBA·wRC+는 팀별 값을 평균 내면 틀린다(구장이 다름). 파이프라인의 합계 행(stint 0) 값을 쓴다.
-    ...getBattingDerived(first.playerID, first.year, first.lgID, 0),
-    custom: getCustomValues("batting", first.playerID, first.year, first.lgID, 0),
+    ...L.derived.getBattingDerived(first.playerID, first.year, first.lgID, 0),
+    custom: L.derived.getCustomValues("batting", first.playerID, first.year, first.lgID, 0),
   };
 }
 
@@ -86,11 +78,15 @@ function LeaderLegend() {
 }
 
 function Row({
+  L,
+  columns,
   season,
   variant,
   highlightable,
   customColumns,
 }: {
+  L: League;
+  columns: typeof COLUMNS;
   season: BattingSeason;
   variant: "stint" | "total" | "career";
   highlightable: boolean;
@@ -106,7 +102,7 @@ function Row({
 
   return (
     <tr className={rowClass}>
-      {COLUMNS.map((col) => {
+      {columns.map((col) => {
         if (isCareer && col.key === "year") {
           return (
             <td key={col.key} data-col-group={col.group} className="px-2 py-2 text-left whitespace-nowrap">
@@ -121,8 +117,8 @@ function Row({
         const value = season[col.key];
         const isLeader =
           highlightable &&
-          isBattingLeaderKey(col.key) &&
-          isSeasonBattingLeader(season.year, season.lgID, col.key, season.playerID, value as number | null);
+          L.leaders.isBattingLeaderKey(col.key) &&
+          L.leaders.isSeasonBattingLeader(season.year, season.lgID, col.key, season.playerID, value as number | null);
 
         return (
           <td
@@ -133,7 +129,7 @@ function Row({
             } ${isLeader ? LEADER_CLASS : ""}`}
           >
             {col.key === "teamID" && variant === "stint" ? (
-              <TeamLink teamID={season.teamID} year={season.year} />
+              <TeamLink teamID={season.teamID} year={season.year} league={L.id} />
             ) : (
               renderCell(col.key, value)
             )}
@@ -144,7 +140,7 @@ function Row({
       {customColumns.map((col) => {
         const value = season.custom[col.key] ?? null;
         const isLeader =
-          highlightable && isSeasonBattingLeader(season.year, season.lgID, col.key, season.playerID, value);
+          highlightable && L.leaders.isSeasonBattingLeader(season.year, season.lgID, col.key, season.playerID, value);
         return (
           <td
             key={`custom-${col.key}`}
@@ -159,9 +155,12 @@ function Row({
   );
 }
 
-export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
-  const rows = withLeagueTotals(seasons, (s) => s.lgID, toLeagueTotal);
-  const customColumns = sortByGroup(getCustomOutputs("batting"));
+export function BattingStatsTable({ seasons, league = "mlb" }: { seasons: BattingSeason[]; league?: LeagueId }) {
+  const L = requireLeague(league);
+  // 리그가 하나뿐인 리그(KBO)는 Lg 칸이 늘 같은 값이라 뺀다
+  const columns = COLUMNS.filter((c) => c.key !== "lgID" || L.features.leagueFilter);
+  const rows = withLeagueTotals(seasons, (s) => s.lgID, (group) => toLeagueTotal(L, group));
+  const customColumns = sortByGroup(L.derived.getCustomOutputs("batting"));
   const playerID = seasons[0]?.playerID ?? "";
 
   const careerRow: BattingSeason = {
@@ -172,8 +171,8 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
     age: null,
     teamID: "",
     lgID: "",
-    ...getCareerBattingDerived(playerID),
-    custom: getCareerCustomValues("batting", playerID),
+    ...L.derived.getCareerBattingDerived(playerID),
+    custom: L.derived.getCareerCustomValues("batting", playerID),
   };
 
   return (
@@ -187,7 +186,7 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
       <table data-stat-table="batting" className="stat-table min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
           <tr>
-            {COLUMNS.map((col) => (
+            {columns.map((col) => (
               <th
                 key={col.key}
                 data-col-group={col.group}
@@ -214,13 +213,15 @@ export function BattingStatsTable({ seasons }: { seasons: BattingSeason[] }) {
           {rows.map((row) => (
             <Row
               key={`${row.value.year}-${row.value.lgID}-${row.isTotal ? "T" : row.value.stint}`}
+              L={L}
+              columns={columns}
               season={row.value}
               variant={row.isTotal ? "total" : "stint"}
               highlightable={row.isGroupTotal}
               customColumns={customColumns}
             />
           ))}
-          <Row season={careerRow} variant="career" highlightable={false} customColumns={customColumns} />
+          <Row L={L} columns={columns} season={careerRow} variant="career" highlightable={false} customColumns={customColumns} />
         </tbody>
       </table>
     </div>

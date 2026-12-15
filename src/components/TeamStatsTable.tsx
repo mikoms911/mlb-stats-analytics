@@ -7,6 +7,7 @@ import {
   formatSigned,
 } from "@/lib/teamStats";
 import { formatAvg } from "@/lib/stats";
+import type { LeagueId } from "@/lib/leagues";
 
 interface TeamRow {
   year: number | "통산";
@@ -17,14 +18,18 @@ interface TeamRow {
   G: number;
   W: number;
   L: number;
+  /** 무승부 (KBO) */
+  T: number | null;
   winPct: number;
-  runDiff: number;
-  pythWinPct: number;
+  runDiff: number | null;
+  pythWinPct: number | null;
   attendance: number | null;
   divWin: boolean;
   wcWin: boolean;
   lgWin: boolean;
   wsWin: boolean;
+  /** 팀 성적을 믿을 수 있는 시즌인지 (KBO 일부 시즌은 false → 성적 칸 '—') */
+  complete: boolean;
 }
 
 type ColumnKey = keyof TeamRow;
@@ -38,6 +43,7 @@ const COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: "G", label: "G" },
   { key: "W", label: "W" },
   { key: "L", label: "L" },
+  { key: "T", label: "T" },
   { key: "winPct", label: "W-L%" },
   { key: "runDiff", label: "득실마진" },
   { key: "pythWinPct", label: "피타고리안 승률" },
@@ -45,6 +51,19 @@ const COLUMNS: { key: ColumnKey; label: string }[] = [
 ];
 
 const LEFT_ALIGN: Set<ColumnKey> = new Set(["teamID", "lgID", "divID"]);
+
+/** 리그마다 있는 칸: KBO는 리그·지구·관중 기록이 없고 무승부가 있다 */
+function columnsFor(league: LeagueId) {
+  // KBO: 리그·지구·관중 자료가 없고, 팀 득실점을 내지 않는다(원본이 이적 선수를 한 팀에 몰아 실어 팀별 합이 틀린다 — pipeline/kbo.py)
+  return COLUMNS.filter((c) =>
+    league === "kbo"
+      ? !["lgID", "divID", "attendance", "runDiff", "pythWinPct"].includes(c.key)
+      : c.key !== "T",
+  );
+}
+
+/** 성적 칸 — 팀 성적을 믿을 수 없는 시즌(KBO 일부 시즌)은 '—' */
+const RESULT_KEYS: Set<ColumnKey> = new Set(["rank", "G", "W", "L", "T", "winPct", "runDiff", "pythWinPct"]);
 
 function renderCell(key: ColumnKey, value: TeamRow[ColumnKey]): string {
   if (value === null || value === undefined || value === "") return "—";
@@ -71,14 +90,16 @@ function hasUnclaimedBestRecord(row: TeamRow): boolean {
   return row.rank === 1 && !row.wsWin && !row.lgWin && !row.divWin && !row.wcWin;
 }
 
-function renderCellContent(col: ColumnKey, row: TeamRow, isCareer: boolean) {
+function renderCellContent(col: ColumnKey, row: TeamRow, isCareer: boolean, league: LeagueId) {
+  if (!row.complete && RESULT_KEYS.has(col)) return "—";
   const text = renderCell(col, row[col]);
 
   if (col === "year" && !isCareer && row.wsWin) {
     return `${text} 🏆`;
   }
 
-  if (col === "rank" && !isCareer && hasUnclaimedBestRecord(row)) {
+  // KBO는 포스트시즌 기록이 없어 이 표시를 하지 않는다
+  if (col === "rank" && !isCareer && league === "mlb" && hasUnclaimedBestRecord(row)) {
     return (
       <span title={UNCLAIMED_BEST_RECORD_NOTE} className="cursor-help">
         {text}
@@ -90,30 +111,43 @@ function renderCellContent(col: ColumnKey, row: TeamRow, isCareer: boolean) {
   return text;
 }
 
-function RowView({ row, isCareer }: { row: TeamRow; isCareer: boolean }) {
+function RowView({
+  row,
+  isCareer,
+  columns,
+  league,
+}: {
+  row: TeamRow;
+  isCareer: boolean;
+  columns: typeof COLUMNS;
+  league: LeagueId;
+}) {
   const rowClass = isCareer
     ? "font-bold border-t-2 border-gray-800"
     : getPostseasonRowClass(row) || undefined;
 
   return (
     <tr className={rowClass}>
-      {COLUMNS.map((col) => (
+      {columns.map((col) => (
         <td
           key={col.key}
           className={`px-2 py-1.5 whitespace-nowrap ${
             LEFT_ALIGN.has(col.key) ? "text-left" : "text-right"
           }`}
         >
-          {renderCellContent(col.key, row, isCareer)}
+          {renderCellContent(col.key, row, isCareer, league)}
         </td>
       ))}
     </tr>
   );
 }
 
-export function TeamStatsTable({ seasons }: { seasons: TeamSeason[] }) {
+export function TeamStatsTable({ seasons, league = "mlb" }: { seasons: TeamSeason[]; league?: LeagueId }) {
+  const columns = columnsFor(league);
   // 최근 시즌이 먼저 보이도록 내림차순
   const sorted = [...seasons].sort((a, b) => b.year - a.year);
+  // 통산은 팀 성적을 믿을 수 있는 시즌만 더한다(KBO 일부 시즌 제외)
+  const counted = sorted.filter((s) => s.complete);
 
   const rows: TeamRow[] = sorted.map((s) => ({
     year: s.year,
@@ -124,6 +158,7 @@ export function TeamStatsTable({ seasons }: { seasons: TeamSeason[] }) {
     G: s.G,
     W: s.W,
     L: s.L,
+    T: s.T,
     winPct: computeWinPct(s.W, s.L),
     runDiff: computeRunDiff(s.R, s.RA),
     pythWinPct: computePythagoreanWinPct(s.R, s.RA),
@@ -132,9 +167,11 @@ export function TeamStatsTable({ seasons }: { seasons: TeamSeason[] }) {
     wcWin: s.wcWin,
     lgWin: s.lgWin,
     wsWin: s.wsWin,
+    complete: s.complete,
   }));
 
-  const careerTotals = computeTeamCareerTotals(sorted);
+  const careerTotals = computeTeamCareerTotals(counted);
+  const careerTies = counted.some((s) => s.T !== null) ? counted.reduce((acc, s) => acc + (s.T ?? 0), 0) : null;
   const careerRow: TeamRow = {
     year: "통산",
     teamID: "",
@@ -144,6 +181,7 @@ export function TeamStatsTable({ seasons }: { seasons: TeamSeason[] }) {
     G: careerTotals.G,
     W: careerTotals.W,
     L: careerTotals.L,
+    T: careerTies,
     winPct: careerTotals.winPct,
     runDiff: careerTotals.runDiff,
     pythWinPct: careerTotals.pythWinPct,
@@ -152,6 +190,7 @@ export function TeamStatsTable({ seasons }: { seasons: TeamSeason[] }) {
     wcWin: false,
     lgWin: false,
     wsWin: false,
+    complete: true,
   };
 
   return (
@@ -159,7 +198,7 @@ export function TeamStatsTable({ seasons }: { seasons: TeamSeason[] }) {
       <table className="stat-table min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
           <tr>
-            {COLUMNS.map((col) => (
+            {columns.map((col) => (
               <th
                 key={col.key}
                 className={`px-2 py-2 font-semibold whitespace-nowrap ${
@@ -173,9 +212,9 @@ export function TeamStatsTable({ seasons }: { seasons: TeamSeason[] }) {
         </thead>
         <tbody>
           {rows.map((row) => (
-            <RowView key={row.year} row={row} isCareer={false} />
+            <RowView key={`${row.year}-${row.teamID}`} row={row} isCareer={false} columns={columns} league={league} />
           ))}
-          <RowView row={careerRow} isCareer />
+          <RowView row={careerRow} isCareer columns={columns} league={league} />
         </tbody>
       </table>
     </div>

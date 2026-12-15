@@ -13,6 +13,8 @@ import { readCsv } from "./csv";
 // 값이 없으면 null → 화면에 '—'. 파이프라인을 아직 안 돌렸거나, 리그 기준이 없는
 // 소규모 리그 시즌(1~3팀)이거나, 계산 불가(0타수·자책점 0 등)인 경우다.
 // 폴더는 판(로컬 열람판·공개판)에 따라 다르다 — lib/edition.ts
+// 리그마다 폴더가 따로다(MLB = DERIVED_DIR, KBO = DERIVED_DIR/kbo) → createDerivedSource(폴더)로 한 벌씩 만든다(lib/leagues.ts).
+// 아래의 이름 붙은 함수들(getBattingDerived 등)은 MLB 한 벌을 그대로 내보낸 것이다.
 import { DERIVED_DIR } from "./edition";
 
 export type BattingMetric = "OPSplus" | "wOBA" | "wRCplus";
@@ -36,15 +38,15 @@ function readMetrics<M extends string>(row: string[], idx: Record<M, number>) {
   return out;
 }
 
-function loadMetrics<M extends string>(fileStem: string, metrics: readonly M[]): MetricMaps<M> {
+function loadMetrics<M extends string>(dir: string, fileStem: string, metrics: readonly M[]): MetricMaps<M> {
   const season = new Map<string, Record<M, number | null>>();
   const career = new Map<string, Record<M, number | null>>();
-  const seasonFile = path.join(DERIVED_DIR, `${fileStem}.csv`);
-  const careerFile = path.join(DERIVED_DIR, `${fileStem}_career.csv`);
+  const seasonFile = path.join(dir, `${fileStem}.csv`);
+  const careerFile = path.join(dir, `${fileStem}_career.csv`);
 
   // 파이프라인 결과가 없어도 앱은 떠야 한다. 그때는 전부 '—'로 보인다.
   if (!fs.existsSync(seasonFile) || !fs.existsSync(careerFile)) {
-    console.warn(`[derived] ${fileStem} 파생 파일이 없습니다. pipeline/run.py 를 실행하세요.`);
+    console.warn(`[derived] ${path.relative(process.cwd(), dir)}/${fileStem} 파생 파일이 없습니다. pipeline/run.py 를 실행하세요.`);
     return { season, career };
   }
 
@@ -76,31 +78,8 @@ function once<T>(create: () => T): () => T {
 const BATTING_METRICS = ["OPSplus", "wOBA", "wRCplus"] as const satisfies readonly BattingMetric[];
 const PITCHING_METRICS = ["ERAplus", "FIP"] as const satisfies readonly PitchingMetric[];
 
-const batting = once(() => loadMetrics<BattingMetric>("batting_plus", BATTING_METRICS));
-const pitching = once(() => loadMetrics<PitchingMetric>("pitching_plus", PITCHING_METRICS));
-
 const EMPTY_BATTING: Record<BattingMetric, null> = { OPSplus: null, wOBA: null, wRCplus: null };
 const EMPTY_PITCHING: Record<PitchingMetric, null> = { ERAplus: null, FIP: null };
-
-// ---------------------------------------------------------------- 단건 조회
-
-export function getBattingDerived(playerID: string, year: number, lgID: string, stint: number) {
-  return batting().season.get(seasonKey(playerID, year, lgID, stint)) ?? EMPTY_BATTING;
-}
-
-export function getCareerBattingDerived(playerID: string) {
-  return batting().career.get(playerID) ?? EMPTY_BATTING;
-}
-
-export function getPitchingDerived(playerID: string, year: number, lgID: string, stint: number) {
-  return pitching().season.get(seasonKey(playerID, year, lgID, stint)) ?? EMPTY_PITCHING;
-}
-
-export function getCareerPitchingDerived(playerID: string) {
-  return pitching().career.get(playerID) ?? EMPTY_PITCHING;
-}
-
-// ---------------------------------------------------------------- 행 묶음 → 키
 
 interface StintRef {
   playerID: string;
@@ -142,11 +121,6 @@ function forStints<M extends string>(
   return maps.season.get(seasonKey(first.playerID, first.year, lgID, 0)) ?? empty;
 }
 
-export const getBattingDerivedForStints = (stints: StintRef[], career = false) =>
-  forStints(batting(), EMPTY_BATTING, stints, career);
-export const getPitchingDerivedForStints = (stints: StintRef[], career = false) =>
-  forStints(pitching(), EMPTY_PITCHING, stints, career);
-
 // ================================================================ 사용자 지표
 //
 // pipeline/metrics/*.json 으로 정의한 지표. 파이프라인이 data/derived/custom/ 에
@@ -182,53 +156,102 @@ export interface CustomMetricDef {
 }
 
 type CustomValues = Record<string, number | null>;
-const CUSTOM_DIR = path.join(DERIVED_DIR, "custom");
 
-const customStore = once(() => {
-  const manifestFile = path.join(CUSTOM_DIR, "metrics.json");
-  const defs: CustomMetricDef[] = fs.existsSync(manifestFile)
-    ? // CSV가 아니라 파이프라인이 쓴 JSON 목록이므로 csv.ts를 거치지 않는다
-      (JSON.parse(fs.readFileSync(manifestFile, "utf-8")) as CustomMetricDef[])
-    : [];
-  const maps = new Map<string, MetricMaps<string>>();
-  // 값이 없는 선수에게 돌려줄 '키는 있고 값은 null'인 객체.
-  // {}를 돌려주면 값이 undefined가 되어 리더보드 정렬이 NaN 비교로 깨진다(실제로 발생했던 버그:
-  // 통산 보정 HR 1위가 루스가 아니라 애런으로 나옴).
-  const empties = new Map<string, CustomValues>();
-  for (const d of defs) {
-    const keys = d.outputs.map((o) => o.key);
-    maps.set(d.id, loadMetrics(`custom/${d.id}`, keys));
-    empties.set(d.id, Object.fromEntries(keys.map((k) => [k, null])));
+// ================================================================ 한 리그(파생 폴더 하나)의 조회 함수 묶음
+
+/** 파생 폴더 하나(dir)를 읽는 조회 함수 묶음. 파일은 첫 호출에서 한 번만 읽는다. */
+export function createDerivedSource(dir: string) {
+  const batting = once(() => loadMetrics<BattingMetric>(dir, "batting_plus", BATTING_METRICS));
+  const pitching = once(() => loadMetrics<PitchingMetric>(dir, "pitching_plus", PITCHING_METRICS));
+  const customDir = path.join(dir, "custom");
+
+  const customStore = once(() => {
+    const manifestFile = path.join(customDir, "metrics.json");
+    const defs: CustomMetricDef[] = fs.existsSync(manifestFile)
+      ? // CSV가 아니라 파이프라인이 쓴 JSON 목록이므로 csv.ts를 거치지 않는다
+        (JSON.parse(fs.readFileSync(manifestFile, "utf-8")) as CustomMetricDef[])
+      : [];
+    const maps = new Map<string, MetricMaps<string>>();
+    // 값이 없는 선수에게 돌려줄 '키는 있고 값은 null'인 객체.
+    // {}를 돌려주면 값이 undefined가 되어 리더보드 정렬이 NaN 비교로 깨진다(실제로 발생했던 버그:
+    // 통산 보정 HR 1위가 루스가 아니라 애런으로 나옴).
+    const empties = new Map<string, CustomValues>();
+    for (const d of defs) {
+      const keys = d.outputs.map((o) => o.key);
+      maps.set(d.id, loadMetrics(dir, `custom/${d.id}`, keys));
+      empties.set(d.id, Object.fromEntries(keys.map((k) => [k, null])));
+    }
+    return { defs, maps, empties };
+  });
+
+  function getCustomMetricDefs(group: MetricGroup): CustomMetricDef[] {
+    return customStore().defs.filter((d) => d.group === group);
   }
-  return { defs, maps, empties };
-});
 
-export function getCustomMetricDefs(group: MetricGroup): CustomMetricDef[] {
-  return customStore().defs.filter((d) => d.group === group);
+  /** 같은 그룹의 모든 사용자 지표 값을 한 객체로 합친다(출력 키는 파이프라인이 중복을 막는다). */
+  function mergeCustom(group: MetricGroup, pick: (maps: MetricMaps<string>, empty: CustomValues) => CustomValues) {
+    const { maps, empties } = customStore();
+    const out: CustomValues = {};
+    for (const d of getCustomMetricDefs(group)) Object.assign(out, pick(maps.get(d.id)!, empties.get(d.id)!));
+    return out;
+  }
+
+  return {
+    // ---------------------------------------------------------------- 단건 조회
+    getBattingDerived(playerID: string, year: number, lgID: string, stint: number) {
+      return batting().season.get(seasonKey(playerID, year, lgID, stint)) ?? EMPTY_BATTING;
+    },
+    getCareerBattingDerived(playerID: string) {
+      return batting().career.get(playerID) ?? EMPTY_BATTING;
+    },
+    getPitchingDerived(playerID: string, year: number, lgID: string, stint: number) {
+      return pitching().season.get(seasonKey(playerID, year, lgID, stint)) ?? EMPTY_PITCHING;
+    },
+    getCareerPitchingDerived(playerID: string) {
+      return pitching().career.get(playerID) ?? EMPTY_PITCHING;
+    },
+
+    // ---------------------------------------------------------------- 행 묶음 → 키
+    getBattingDerivedForStints: (stints: StintRef[], career = false) =>
+      forStints(batting(), EMPTY_BATTING, stints, career),
+    getPitchingDerivedForStints: (stints: StintRef[], career = false) =>
+      forStints(pitching(), EMPTY_PITCHING, stints, career),
+
+    // ---------------------------------------------------------------- 사용자 지표
+    getCustomMetricDefs,
+    getCustomOutputs(group: MetricGroup): CustomOutputDef[] {
+      return getCustomMetricDefs(group).flatMap((d) =>
+        d.outputs.map((o) => ({ ...o, columnGroup: d.columnGroup ?? "custom" })),
+      );
+    },
+    getCustomValues(group: MetricGroup, playerID: string, year: number, lgID: string, stint: number) {
+      return mergeCustom(group, (m, empty) => m.season.get(seasonKey(playerID, year, lgID, stint)) ?? empty);
+    },
+    getCareerCustomValues(group: MetricGroup, playerID: string) {
+      return mergeCustom(group, (m, empty) => m.career.get(playerID) ?? empty);
+    },
+    getCustomValuesForStints(group: MetricGroup, stints: StintRef[], career = false) {
+      return mergeCustom(group, (m, empty) => forStints(m, empty, stints, career));
+    },
+  };
 }
 
-export function getCustomOutputs(group: MetricGroup): CustomOutputDef[] {
-  return getCustomMetricDefs(group).flatMap((d) =>
-    d.outputs.map((o) => ({ ...o, columnGroup: d.columnGroup ?? "custom" })),
-  );
-}
+export type DerivedSource = ReturnType<typeof createDerivedSource>;
 
-/** 같은 그룹의 모든 사용자 지표 값을 한 객체로 합친다(출력 키는 파이프라인이 중복을 막는다). */
-function mergeCustom(group: MetricGroup, pick: (maps: MetricMaps<string>, empty: CustomValues) => CustomValues) {
-  const { maps, empties } = customStore();
-  const out: CustomValues = {};
-  for (const d of getCustomMetricDefs(group)) Object.assign(out, pick(maps.get(d.id)!, empties.get(d.id)!));
-  return out;
-}
+// ================================================================ MLB 한 벌 (기존 이름 그대로)
 
-export function getCustomValues(group: MetricGroup, playerID: string, year: number, lgID: string, stint: number) {
-  return mergeCustom(group, (m, empty) => m.season.get(seasonKey(playerID, year, lgID, stint)) ?? empty);
-}
+export const mlbDerived = createDerivedSource(DERIVED_DIR);
 
-export function getCareerCustomValues(group: MetricGroup, playerID: string) {
-  return mergeCustom(group, (m, empty) => m.career.get(playerID) ?? empty);
-}
-
-export function getCustomValuesForStints(group: MetricGroup, stints: StintRef[], career = false) {
-  return mergeCustom(group, (m, empty) => forStints(m, empty, stints, career));
-}
+export const {
+  getBattingDerived,
+  getCareerBattingDerived,
+  getPitchingDerived,
+  getCareerPitchingDerived,
+  getBattingDerivedForStints,
+  getPitchingDerivedForStints,
+  getCustomMetricDefs,
+  getCustomOutputs,
+  getCustomValues,
+  getCareerCustomValues,
+  getCustomValuesForStints,
+} = mlbDerived;

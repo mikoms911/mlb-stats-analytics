@@ -26,6 +26,8 @@ export interface CsvTable {
   rows: string[][];
   /** 컬럼 이름으로 인덱스를 찾는다. 행 루프 밖에서 한 번만 호출할 것. */
   col(name: string): number;
+  /** 컬럼이 있는지 — 리그마다 다른 선택 컬럼(KBO의 홀드 등)을 읽을 때 */
+  has(name: string): boolean;
 }
 
 export function readCsv(filePath: string): CsvTable {
@@ -53,6 +55,9 @@ export function readCsv(filePath: string): CsvTable {
         throw new Error(`CSV 컬럼을 찾을 수 없음: "${name}" (${filePath})`);
       }
       return index;
+    },
+    has(name) {
+      return indexByName.has(name);
     },
   };
 }

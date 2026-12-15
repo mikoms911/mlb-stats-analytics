@@ -48,9 +48,12 @@ GROUP BY ALL;
 -- 같은 해의 니그로리그를 AL·NL과 같은 득점 환경으로 섞으면 안 되므로 묶음을 둘로 나눈다.
 --   MLB   : 19세기~현재의 백인 메이저리그 계열 7개 코드
 --   NEGRO : 그 외 (니그로리그·독립 클럽)
+--   KBO   : KBO 리그 (run.py --league kbo — 같은 DB에 MLB와 섞이지 않지만 이름은 제대로 둔다)
 CREATE OR REPLACE TABLE league_group AS
 SELECT yearID, lgID,
-       CASE WHEN lgID IN ('NA', 'NL', 'AA', 'UA', 'PL', 'AL', 'FL') THEN 'MLB' ELSE 'NEGRO' END AS env
+       CASE WHEN lgID IN ('NA', 'NL', 'AA', 'UA', 'PL', 'AL', 'FL') THEN 'MLB'
+            WHEN lgID = 'KBO' THEN 'KBO'
+            ELSE 'NEGRO' END AS env
 FROM league_seasons;
 
 -- ---------------------------------------------------------------- wOBA 선형 가중치

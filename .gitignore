@@ -54,6 +54,8 @@ __pycache__/
 /data/lahman/
 /data/derived/
 /data/derived-public/
+# KBO 정규화 결과 (MyKBO 원본에서 만든 것 — 약관상 재배포 금지, docs/kbo-data.md). 원본은 data/raw/mykbo
+/data/kbo/
 
 # 로컬 로그
 *.log

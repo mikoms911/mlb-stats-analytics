@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/leaders", label: "리더보드" },
   { href: "/teams", label: "팀" },
   { href: "/analysis", label: "분석" },
+  { href: "/kbo", label: "KBO" },
   { href: "/glossary", label: "용어집" },
   { href: "/sitemap", label: "사이트맵" },
 ] as const;
@@ -19,8 +20,10 @@ function isCurrent(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export default function MainNav() {
+/** kboEnabled: KBO 기록실은 로컬 열람판 + 데이터가 있을 때만 (서버 레이아웃이 lib/leagues.ts로 정해 넘긴다) */
+export default function MainNav({ kboEnabled = false }: { kboEnabled?: boolean }) {
   const pathname = usePathname() ?? "/";
+  const items = ITEMS.filter((i) => i.href !== "/kbo" || kboEnabled);
   return (
     <header className="bg-board text-white">
       <div className="max-w-6xl mx-auto px-4 flex flex-wrap items-center gap-x-6">
@@ -33,7 +36,7 @@ export default function MainNav() {
           {SITE_NAME}
         </Link>
         <nav aria-label="주 메뉴" className="order-3 sm:order-2 w-full sm:w-auto -mx-1 flex gap-1 text-sm font-medium overflow-x-auto">
-          {ITEMS.map(({ href, label }) => {
+          {items.map(({ href, label }) => {
             const current = isCurrent(pathname, href);
             return (
               <Link

@@ -3,6 +3,7 @@ import { PlayerSearch } from "@/components/PlayerSearch";
 import { HomeDiscovery } from "@/components/HomeDiscovery";
 import { getAnalysisTopics, getHeadlineStat, formatAnalysisValue } from "@/lib/analysis";
 import { SITE_NAME } from "@/lib/site";
+import { isKboEnabled } from "@/lib/leagues";
 
 // 분석 결과(파이프라인 출력)를 보여 주므로 빌드 때 고정하지 않는다 (analysis 페이지와 같은 이유)
 export const dynamic = "force-dynamic";
@@ -34,6 +35,21 @@ export default function Home() {
       <div className="mb-8">
         <PlayerSearch />
       </div>
+
+      {isKboEnabled() && (
+        <Link
+          href="/kbo"
+          className="mb-8 flex items-center justify-between gap-3 rounded border border-board/30 bg-board/5 px-4 py-3 hover:bg-board/10"
+        >
+          <span>
+            <span className="block font-bold text-board">KBO 기록실</span>
+            <span className="block text-xs text-gray-600">
+              KBO 리그 선수 기록 · 같은 기록표·리더보드 규칙 · MLB와 KBO를 모두 뛴 선수는 서로 연결
+            </span>
+          </span>
+          <span aria-hidden className="text-board">→</span>
+        </Link>
+      )}
 
       {analyses.length > 0 && (
         <section className="mb-10">

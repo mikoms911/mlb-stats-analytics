@@ -6,7 +6,12 @@ import { useRouter } from "next/navigation";
 interface SearchResult {
   playerID: string;
   fullName: string;
+  /** KBO 선수의 로마자 이름 */
+  altName?: string;
   debut: string;
+  league?: "mlb" | "kbo";
+  /** 선수 페이지 주소 (리그마다 다르다) */
+  href?: string;
 }
 
 /** variant="nav": 상단 점수판 내비 안의 작은 검색칸 */
@@ -47,11 +52,11 @@ export function PlayerSearch({ variant = "page" }: { variant?: "page" | "nav" })
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  function goTo(playerID: string) {
+  function goTo(r: SearchResult) {
     setOpen(false);
     setQuery("");
     setResults([]);
-    router.push(`/players/${playerID}`);
+    router.push(r.href ?? `/players/${r.playerID}`);
   }
 
   return (
@@ -64,7 +69,7 @@ export function PlayerSearch({ variant = "page" }: { variant?: "page" | "nav" })
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        placeholder={variant === "nav" ? "선수 검색" : "선수 이름 검색 (예: Trout, Ruth, Bonds)"}
+        placeholder={variant === "nav" ? "선수 검색" : "선수 이름 검색 (예: Trout, Ruth, 이대호)"}
         aria-label="선수 이름 검색"
         className={
           variant === "nav"
@@ -75,14 +80,20 @@ export function PlayerSearch({ variant = "page" }: { variant?: "page" | "nav" })
       {open && results.length > 0 && (
         <ul className="absolute z-30 mt-1 w-full min-w-64 right-0 text-gray-900 bg-white border border-gray-300 rounded shadow-md max-h-72 overflow-y-auto">
           {results.map((r) => (
-            <li key={r.playerID}>
+            <li key={`${r.league ?? "mlb"}-${r.playerID}`}>
               <button
                 type="button"
-                onClick={() => goTo(r.playerID)}
-                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 flex items-baseline justify-between"
+                onClick={() => goTo(r)}
+                className="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 flex items-baseline justify-between gap-2"
               >
-                <span>{r.fullName}</span>
-                <span className="text-gray-400 text-xs">{r.debut}</span>
+                <span className="min-w-0 truncate">
+                  {r.league === "kbo" && (
+                    <span className="mr-1.5 rounded bg-board px-1 py-px text-[10px] font-bold text-white align-middle">KBO</span>
+                  )}
+                  {r.fullName}
+                  {r.altName && <span className="ml-1 text-gray-400 text-xs">{r.altName}</span>}
+                </span>
+                <span className="text-gray-400 text-xs shrink-0">{r.debut}</span>
               </button>
             </li>
           ))}

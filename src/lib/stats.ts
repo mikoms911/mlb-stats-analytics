@@ -4,6 +4,16 @@ import type { CustomFormat } from "./derived";
 /** 비율 계산에서는 기록되지 않은 값(null)을 0으로 본다 — bbref도 옛 시즌의 OBP를 이렇게 낸다. */
 const z = (v: Stat): number => v ?? 0;
 
+/** 하나라도 비면 null — '이 자료에 없음'(KBO 보강 행) 칸의 합계. 일부만 더한 값은 실제보다 작아 보인다 */
+function sumAll(values: Stat[]): Stat {
+  let sum = 0;
+  for (const v of values) {
+    if (v === null) return null;
+    sum += v;
+  }
+  return sum;
+}
+
 /** 합계는 기록이 있는 값만 더한다. 전 구간이 미기록이면 합계도 미기록(null). */
 function sumStat(values: Stat[]): Stat {
   let sum = 0;
@@ -20,7 +30,8 @@ function sumStat(values: Stat[]): Stat {
 interface RateInput {
   AB: number;
   H: number;
-  BB: number;
+  /** 볼넷이 없으면(KBO 보강 행) 출루율·OPS를 내지 않는다 */
+  BB: Stat;
   doubles: number;
   triples: number;
   HR: number;
@@ -31,11 +42,11 @@ interface RateInput {
 export function computeRates({ AB, H, BB, doubles, triples, HR, HBP, SF }: RateInput) {
   const singles = H - doubles - triples - HR;
   const totalBases = singles + doubles * 2 + triples * 3 + HR * 4;
-  const obpDenom = AB + BB + z(HBP) + z(SF);
-
   const BA = AB > 0 ? H / AB : 0;
-  const OBP = obpDenom > 0 ? (H + BB + z(HBP)) / obpDenom : 0;
   const SLG = AB > 0 ? totalBases / AB : 0;
+  if (BB === null) return { BA, OBP: null, SLG, OPS: null };
+  const obpDenom = AB + BB + z(HBP) + z(SF);
+  const OBP = obpDenom > 0 ? (H + BB + z(HBP)) / obpDenom : 0;
   const OPS = OBP + SLG;
 
   return { BA, OBP, SLG, OPS };
@@ -43,12 +54,12 @@ export function computeRates({ AB, H, BB, doubles, triples, HR, HBP, SF }: RateI
 
 export function computePlateAppearances(s: {
   AB: number;
-  BB: number;
+  BB: Stat;
   HBP: Stat;
   SH: Stat;
   SF: Stat;
 }): number {
-  return s.AB + s.BB + z(s.HBP) + z(s.SH) + z(s.SF);
+  return s.AB + z(s.BB) + z(s.HBP) + z(s.SH) + z(s.SF);
 }
 
 // bbref 스타일 (.321) 표기 - 1 미만일 때 앞의 0 생략
@@ -108,7 +119,7 @@ export function computeBattingTotals(seasons: BattingSeason[]): BattingTotals {
     doubles: sum((s) => s.doubles),
     triples: sum((s) => s.triples),
     HR: sum((s) => s.HR),
-    BB: sum((s) => s.BB),
+    BB: sumAll(seasons.map((s) => s.BB)),
     RBI: sumStat(seasons.map((s) => s.RBI)),
     SB: sumStat(seasons.map((s) => s.SB)),
     CS: sumStat(seasons.map((s) => s.CS)),
@@ -192,6 +203,7 @@ export type PitchingTotals = Pick<
   | "CG"
   | "SHO"
   | "SV"
+  | "HLD"
   | "IPouts"
   | "H"
   | "R"
@@ -212,9 +224,9 @@ export function computePitchingTotals(seasons: PitchingSeason[]): PitchingTotals
     W: sum((s) => s.W),
     L: sum((s) => s.L),
     G: sum((s) => s.G),
-    GS: sum((s) => s.GS),
-    CG: sum((s) => s.CG),
-    SHO: sum((s) => s.SHO),
+    GS: sumAll(seasons.map((s) => s.GS)),
+    CG: sumAll(seasons.map((s) => s.CG)),
+    SHO: sumAll(seasons.map((s) => s.SHO)),
     SV: sum((s) => s.SV),
     IPouts: sum((s) => s.IPouts),
     H: sum((s) => s.H),
@@ -223,6 +235,7 @@ export function computePitchingTotals(seasons: PitchingSeason[]): PitchingTotals
     BB: sum((s) => s.BB),
     SO: sum((s) => s.SO),
     HR: sumStat(seasons.map((s) => s.HR)),
+    HLD: sumStat(seasons.map((s) => s.HLD)),
   };
 
   return { ...counting, ...computePitchingRates(counting) };

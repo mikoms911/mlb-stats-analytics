@@ -637,6 +637,51 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py   # data/raw/retro
   예전 분석 SQL과 같은 동작이라 바꾸지 않았다. 의도와 다르면 `batting_plus_season`에서 `ARG_MAX_NULL`로 바꾸면 된다
 - 측정 근거: Retrosheet 문장별 시간은 `pbp._compute`를 문장 단위로 재서(일회성), 화면은 `next start` 프로덕션에서 4회씩
 
+## KBO (2026-12-14)
+
+MLB와 같은 화면 규칙의 KBO 기록실(`/kbo`)을 위한 단계. 데이터원 조사·이용 조건은 `docs/kbo-data.md`, 설계·진행은 `docs/kbo.md`.
+**로컬 열람판 전용**이다 — MyKBO Stats 약관이 자동 도구 접근을 '본인의 개인·비상업 용도'로만 허용하고 재배포를 금지한다.
+공개판(`--public`)은 KBO 기록을 만들지 않는다(`run.py --league kbo --public`은 거부).
+
+```bash
+pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py            # MyKBO 선수 페이지 (약 3,100쪽, 5초 간격 ≈ 5시간, 받은 쪽은 다시 받지 않음)
+pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --refresh-year 2026   # 시즌 갱신: 그 시즌에 뛴 선수만 다시
+pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --teams    # 구단 시즌 성적 (현 10개 구단 × 2014–, 약 130쪽 ≈ 13분. 최신 시즌은 --refresh-latest)
+pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --links    # Wikidata 연결표 (질의 1회, CC0 → pipeline/reference)
+pipeline/.venv/Scripts/python -I pipeline/kbo.py                  # data/raw/mykbo (+ data/raw/hf_juhonov 보강) → data/kbo (Lahman 모양 CSV)
+pipeline/.venv/Scripts/python -I pipeline/run.py --league kbo     # data/kbo → data/derived/kbo (검증 실패 시 출력 안 함)
+```
+
+| 단계 | 하는 일 |
+|---|---|
+| `fetch_kbo.py` | 사이트맵(선수 ID 1–3105)대로 선수 페이지 HTML을 `data/raw/mykbo/players/<id>.html.gz`에 저장. robots.txt Crawl-delay 5초. 없는 ID는 `missing.txt`. `--teams`는 구단 시즌 쪽 `data/raw/mykbo/teams/<구단>-<연도>.html.gz` |
+| `kbo.py` | HTML 해석(머리글 title로 칸을 찾는다 — 투구표의 'H'가 홀드·피안타 둘이라서) → 수집본 병합(2000–25) → 구단 쪽 팀 성적 → `People·Batting·Pitching·Teams·TeamsFranchises·Seasons·MlbLinks.csv` |
+| 수집본 | Hugging Face `juhonov/KBOresearch`의 JSON 2개(KBO 기록실 사본, 라이선스 없음 — 로컬 전용)를 `data/raw/hf_juhonov`에 한 번 받아 둔다. 2000–13 보강·2014–25 대조. 없으면 MyKBO만으로 돈다(2014–16이 full이 안 된다) |
+| `run.py --league kbo` | `sql_kbo/01_staging.sql` + MLB와 같은 `sql/02–04` → OPS+·wOBA·wRC+·ERA+·FIP. 사용자 지표·분석·WAR은 돌리지 않는다 |
+| `kbo_checks.py` | 완전성(2014년~ full, 2000–13 core) · 공식 리그 승수 합 · 완전한 시즌 팀 성적(승 합 = 패 합, 승+패+무 = 경기 수) · 무결성(리그 FIP = 리그 ERA 등) · **KBO 공식 기록실 기준값**(선수 시즌 30건·팀 승패무 8건). 2026 투수 쪽과 공식 합계의 차이를 출력한다 |
+| `sql_kbo/02b_batting_full_only.sql` | 보강 시즌의 타격 리그 평균을 지운다(볼넷이 비어 있다) — 투구 평균은 남겨 ERA+·FIP는 낸다 |
+
+정규화 규칙 (지키지 않으면 조용히 틀린다)
+- **선수 ID = KBO 공식 선수 ID**(MyKBO 페이지의 koreabaseball.com 링크). 같은 KBO ID가 두 페이지에 있으면 멈춘다
+- **구단**: MyKBO 팀 ID(1–24)를 팀 코드로, 인수 계보를 프랜차이즈로 묶는다(`kbo.py`의 `TEAMS`·`FRANCHISES`). SK(2000)·히어로즈(2008)는 KBO 연혁대로 창단 구단.
+  새 팀 ID가 나오면 해석이 멈춘다 — 표에 추가할 것
+- **빈 칸 = 미기록**: 옛 시즌의 PA·SH·SF·IBB는 MyKBO가 비워 둔다 → 그대로 빈 칸. 공식 타석(PA)이 있으면 앱이 규정타석 판정에 그 값을 쓴다
+- **시즌 수준**: full = 타자 쪽 안타·홈런 합 = 투수 쪽 합(두 쪽은 서로 독립인 기록이라 한쪽 선수만 빠져도 맞지 않는다), 모든 팀의 구단 쪽 성적이 있고 경기 수가 같고,
+  출전이 적지 않은 행(타석 10·10이닝 이상)에 리더보드 칸이 비지 않을 때. 수집본이 없는 해(2026)는 타자 쪽 합을 공식 리그 합계(`kbo.py` `OFFICIAL_LEAGUE_TOTALS`)와 맞추고
+  투수 쪽 차이는 `Seasons.csv` `pitGap`에 남긴다. core = 보강 시즌(2000–13)에서 안타·홈런 양쪽 합과 승 = 패가 맞을 때(팀당 경기 수는 공식 값).
+  MyKBO에는 2009~10년 이후 뛴 선수만 있어 1999년 전은 partial이다
+- **수집본 병합(2000–25)**: 선수 시즌의 있고 없음은 수집본이 정한다(시즌 합이 정확히 맞는다). MyKBO에만 있는 행은 뺀다(보강 시즌 수십 행, 2014–16 가짜 행).
+  겹치면 수집본 칸은 수집본 값, 나머지는 MyKBO. 섞인 투구 행(2015–16, 기본 기록만 한두 경기치)은 타자 수도 비운다. 수집본에만 있는 행(야수 투구·투수 타격)은 넣되
+  기록이 모두 0인 타격 행은 빼고, 산술로 확정되는 0만 채운다(`docs/kbo.md` '수집본 병합')
+- **팀 시즌 성적은 선수 기록을 더해 만들지 않는다**: MyKBO·수집본 모두 이적 선수의 한 해를 마지막 팀 한 행으로 싣는다(선수 합 2021 LG 66–56, 공식 72–58–14).
+  승·패·무·순위는 MyKBO 구단 시즌 쪽(`--teams`), 득점·실점은 비운다. 보강 시즌은 공식 팀당 경기 수만
+- **리그 평균은 완전한 시즌만**: `sql_kbo/01_staging.sql`이 `teams`에 완전한 시즌만 넣어 02단계 `league_seasons`가 거기서만 생긴다.
+  일부 시즌의 선수만으로 낸 평균은 오래 뛴 선수만 남은 표본이다. **통산 파생값은 모든 시즌이 완전한 선수만** 출력한다
+- **구장 보정 없음**: KBO 구장 계수 원천이 없어 `parkAdjusted = 0`(중립)
+- 피안타율·피출루율은 KBO에 내지 않는다(투수의 상대 희생번트·희생플라이 기록이 없다). 피장타율은 MyKBO에 피2루타·피3루타가 있어 만들 수 있다(후보)
+- **MLB 연결**(`MlbLinks.csv`·`People.lahmanID`): 1순위 Wikidata(`reference/kbo_wikidata_links.csv`, KBO ID ↔ bbref ID → Lahman `bbrefID`),
+  2순위 생년월일이 같고 성(로마자)이 맞는 Lahman 선수가 한 명일 때. 두 방법이 함께 걸린 선수로 이름 맞춤의 정확도를 본다(실행 로그의 `both_agree`·`both_disagree`)
+
 ## 외부 데이터 조사 (2026-11-30 확인)
 
 | 출처 | 자동 수집 | 내용 |

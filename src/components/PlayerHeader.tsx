@@ -16,15 +16,8 @@ const POSITION_LABEL: Record<string, string> = {
   RF: "우익수",
   OF: "외야수",
   DH: "지명타자",
+  IF: "내야수",
 };
-
-function inToCm(inches: number | null): number | null {
-  return inches === null ? null : Math.round(inches * 2.54);
-}
-
-function lbToKg(lb: number | null): number | null {
-  return lb === null ? null : Math.round(lb * 0.453592);
-}
 
 /**
  * 커리어 끝 표시.
@@ -43,6 +36,8 @@ export function PlayerHeader({
   primaryPosition,
   lastSeason,
   latestSeason,
+  league = "mlb",
+  startUnknown = false,
 }: {
   bio: PlayerBio;
   primaryPosition?: string | null;
@@ -50,15 +45,23 @@ export function PlayerHeader({
   lastSeason: number | null;
   /** 데이터셋의 마지막 시즌 */
   latestSeason: number;
+  /** KBO는 데뷔가 날짜가 아니라 첫 시즌 연도다 */
+  league?: "mlb" | "kbo";
+  /** 자료의 첫 시즌보다 앞서 뛰었을 수 있다(KBO 보강 선수) — 첫 시즌을 '○○ 이전'으로 */
+  startUnknown?: boolean;
 }) {
-  const heightCm = inToCm(bio.heightIn);
-  const weightKg = lbToKg(bio.weightLb);
+  // 단위 환산은 데이터 계층이 한다(Lahman in·lb → cm·kg, KBO는 원본이 cm·kg)
+  const heightCm = bio.heightCm;
+  const weightKg = bio.weightKg;
   // 생존 선수는 오늘 기준 만 나이, 사망 선수는 향년 (bbref의 "Age 34-75d" 방식)
   const age = describeAge(bio.birthDate, bio.deathDate, new Date());
 
   return (
     <header className="border-b border-gray-300 pb-4 mb-6">
-      <h1 className="text-3xl font-bold text-gray-900">{bio.fullName}</h1>
+      <h1 className="text-3xl font-bold text-gray-900">
+        {bio.fullName}
+        {bio.altName && <span className="ml-2 text-lg font-medium text-gray-500">{bio.altName}</span>}
+      </h1>
       {primaryPosition && (
         <p className="text-gray-600 mt-1">
           {POSITION_LABEL[primaryPosition] ?? primaryPosition}
@@ -93,8 +96,12 @@ export function PlayerHeader({
           </div>
         )}
         <div>
-          <dt className="text-gray-500">데뷔 ~ 마지막 경기</dt>
-          <dd>{bio.debut ? `${bio.debut} ~ ${describeCareerEnd(bio.finalGame, lastSeason, latestSeason)}` : "—"}</dd>
+          <dt className="text-gray-500">{league === "kbo" ? "첫 시즌 ~ 마지막 시즌" : "데뷔 ~ 마지막 경기"}</dt>
+          <dd>
+            {bio.debut
+              ? `${bio.debut}${startUnknown ? " 이전" : ""} ~ ${describeCareerEnd(bio.finalGame, lastSeason, latestSeason)}`
+              : "—"}
+          </dd>
         </div>
       </dl>
     </header>

@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPlayerSearchIndex, normalizeForSearch } from "@/lib/lahman";
+import { normalizeForSearch, type PlayerSearchEntry } from "@/lib/lahman";
+import { getLeague, playerHref, type LeagueId } from "@/lib/leagues";
 
 const MAX_RESULTS = 20;
 
+// 선수 이름 검색 — MLB와 KBO(켜져 있으면)를 함께 찾는다. 결과마다 리그와 주소를 준다.
+// KBO 선수는 한글 이름과 로마자 이름 둘 다로 찾는다('이대호', 'Lee Dae-ho')
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("q")?.trim() ?? "";
   const q = normalizeForSearch(raw);
@@ -11,19 +14,29 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ results: [] });
   }
 
-  const matches = getPlayerSearchIndex().filter((p) => p.searchKey.includes(q));
+  const matches: { league: LeagueId; p: PlayerSearchEntry }[] = [];
+  for (const id of ["mlb", "kbo"] as const) {
+    const league = getLeague(id);
+    if (!league) continue;
+    for (const p of league.records.getPlayerSearchIndex()) {
+      if (p.searchKey.includes(q)) matches.push({ league: id, p });
+    }
+  }
 
-  // 이름이 검색어로 시작하는 선수를 앞에 둔다.
+  // 이름이 검색어로 시작하는 선수를 앞에 둔다(리그 구분 없이).
   matches.sort((a, b) => {
     const byPrefix =
-      Number(!a.searchKey.startsWith(q)) - Number(!b.searchKey.startsWith(q));
-    return byPrefix !== 0 ? byPrefix : a.fullName.localeCompare(b.fullName);
+      Number(!a.p.searchKey.startsWith(q)) - Number(!b.p.searchKey.startsWith(q));
+    return byPrefix !== 0 ? byPrefix : a.p.fullName.localeCompare(b.p.fullName);
   });
 
-  const results = matches.slice(0, MAX_RESULTS).map((p) => ({
+  const results = matches.slice(0, MAX_RESULTS).map(({ league, p }) => ({
     playerID: p.playerID,
     fullName: p.fullName,
+    altName: p.altName,
     debut: p.debut,
+    league,
+    href: playerHref(league, p.playerID),
   }));
 
   return NextResponse.json({ results });

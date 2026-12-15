@@ -1,4 +1,5 @@
 import { getEditionInfo } from "@/lib/edition";
+import { isKboEnabled } from "@/lib/leagues";
 
 // 출처·라이선스 표시. Lahman(CC BY-SA 3.0)은 출처 표시와 같은 조건 공유가 조건이다.
 // 로컬 열람판은 Savant(MLB 소유) 지표가 섞여 있어 공개 배포 금지 문구를 함께 단다.
@@ -38,6 +39,14 @@ export function SiteFooter() {
               parties may contact Retrosheet at{" "}
               <a className="underline" href="https://www.retrosheet.org">www.retrosheet.org</a>.
             </span>
+          </p>
+        )}
+        {isKboEnabled() && (
+          <p className="text-amber-800">
+            KBO 기록실: <a className="underline" href="https://mykbostats.com">MyKBO Stats</a> 선수 기록과 2000–2013 보강용 KBO
+            기록실 수집본(<a className="underline" href="https://huggingface.co/datasets/juhonov/KBOresearch">juhonov/KBOresearch</a>
+            , 라이선스 없음) — 개인·비상업 열람 전용, 재배포 금지(로컬 열람판에만 있다). MLB↔KBO 선수 연결은{" "}
+            <a className="underline" href="https://www.wikidata.org">Wikidata</a>(CC0).
           </p>
         )}
         {info.savant ? (

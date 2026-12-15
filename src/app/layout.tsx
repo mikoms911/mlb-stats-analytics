@@ -3,6 +3,7 @@ import { Barlow_Condensed, Noto_Sans_KR } from "next/font/google";
 import MainNav from "@/components/MainNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SITE_NAME, SITE_TAGLINE } from "@/lib/site";
+import { isKboEnabled } from "@/lib/leagues";
 import "./globals.css";
 
 // 본문·제목: 한글 글꼴. Google CSS가 한글을 unicode-range 조각으로 나눠 주므로
@@ -31,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${notoSansKr.variable} ${barlowCondensed.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <MainNav />
+        <MainNav kboEnabled={isKboEnabled()} />
         {children}
         <SiteFooter />
       </body>

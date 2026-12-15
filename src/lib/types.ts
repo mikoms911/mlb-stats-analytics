@@ -5,6 +5,10 @@
  */
 export type Stat = number | null;
 
+// KBO 보강 시즌(2000–2013)은 원본 수집본에 없는 칸이 있다(타격 볼넷·삼진·도루, 투구 선발·완투 등).
+// '그 시대 미기록'이 아니라 '이 자료에 없음'이라 합계·비율에서 0으로 보지 않는다 — 하나라도 비면 합계·출루율도 비운다.
+// Lahman(MLB)은 이 칸들이 늘 있어 값이 그대로다.
+
 export interface BattingSeason {
   playerID: string;
   year: number;
@@ -23,15 +27,16 @@ export interface BattingSeason {
   RBI: Stat;
   SB: Stat;
   CS: Stat;
-  BB: number;
+  /** 볼넷 — KBO 보강 행은 없을 수 있다(그때 출루율·OPS도 null) */
+  BB: Stat;
   SO: Stat;
   HBP: Stat;
   SH: Stat;
   SF: Stat;
   BA: number;
-  OBP: number;
+  OBP: number | null;
   SLG: number;
-  OPS: number;
+  OPS: number | null;
   // 아래는 분석 파이프라인 파생값 (없으면 null)
   OPSplus: number | null;
   wOBA: number | null;
@@ -49,10 +54,13 @@ export interface PitchingSeason {
   W: number;
   L: number;
   G: number;
-  GS: number;
-  CG: number;
-  SHO: number;
+  /** 선발·완투·완봉 — KBO 보강 행은 없을 수 있다 */
+  GS: Stat;
+  CG: Stat;
+  SHO: Stat;
   SV: number;
+  /** 홀드 — KBO만 기록이 있다(Lahman에는 컬럼이 없어 null) */
+  HLD: Stat;
   IPouts: number;
   H: number;
   R: number;

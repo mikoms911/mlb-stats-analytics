@@ -252,6 +252,74 @@ PUBLIC_TABLE_CELLS = [
     ("judgeaa01", 0, "2022", "NYA", "수비 WAR", "0.1", None),   # 로컬판(FRV) 0.5
 ]
 PUBLIC_PAGE_TEXT = [("/", "공개판: Baseball Savant 자료를 쓰지 않는다")]
+
+# ---------------------------------------------------------------- KBO 기록실 (로컬 열람판 + data/kbo 가 있을 때만)
+# 기대값은 KBO 공식 기록실 '역대 기록'(2026-12-14 열람)의 연도별 1위 — pipeline/kbo_checks.py 와 같은 출처.
+# 선수 ID는 KBO 공식 선수 ID, MLB 쪽은 Lahman ID (Wikidata 연결표 pipeline/reference/kbo_wikidata_links.csv)
+KBO_STATUS = {
+    "/kbo": 200, "/kbo/leaders": 200, "/kbo/leaders?view=career&group=pitching": 200,
+    "/kbo/leaders?year=bogus": 200, "/kbo/teams": 200, "/kbo/teams/SS": 200,
+    "/kbo/teams/SS?rosterYear=bogus": 200,
+    "/kbo/players/71564": 200,                 # 이대호
+    "/kbo/players/__nope__": 404, "/kbo/teams/__nope__": 404,
+    "/kbo/teams/HD": 404,                      # 해체 구단(현대) — MLB와 같은 규칙
+}
+# (URL, 부문 라벨, 1위 선수, 1위 값)
+KBO_LEADERS = [
+    ("/kbo/leaders?year=2026", "타율", "구자욱", ".371"),
+    ("/kbo/leaders?year=2026", "홈런", "김도영", "45"),
+    ("/kbo/leaders?year=2015", "홈런", "박병호", "53"),
+    ("/kbo/leaders?year=2014", "안타", "서건창", "201"),
+    ("/kbo/leaders?year=2026&group=pitching", "평균자책점", "곽빈", "2.24"),
+    ("/kbo/leaders?year=2026&group=pitching", "세이브", "김재윤", "35"),
+    # 보강 시즌(2000–13, KBO 기록실 수집본) — 원본 칸이 모든 선수에게 있는 부문은 리그 전체 기준 순위
+    ("/kbo/leaders?year=2001", "타율", "양준혁", ".355"),
+    ("/kbo/leaders?year=2005", "홈런", "서튼", "35"),
+    ("/kbo/leaders?year=2010", "타율", "이대호", ".364"),
+    ("/kbo/leaders?year=2007&group=pitching", "승", "리오스", "22"),
+    ("/kbo/leaders?year=2007&group=pitching", "평균자책점", "리오스", "2.07"),
+    ("/kbo/leaders?year=2010&group=pitching", "평균자책점", "류현진", "1.82"),
+]
+# (KBO 선수 ID, 표 종류, 연도칸, 팀칸, 컬럼, 기대값, 강조 기대) — 표는 MLB와 같은 BattingStatsTable·PitchingStatsTable
+KBO_TABLE_CELLS = [
+    ("75125", 0, "2015", "NEX", "HR", "53", True),     # 박병호 2015 홈런 1위
+    ("75125", 0, "2014", "NEX", "HR", "52", True),
+    ("71564", 0, "2010", "LOT", "H", "174", None),     # 이대호 2010 타격왕 (타수 478)
+    ("71564", 0, "2010", "LOT", "AB", "478", None),
+    ("76715", 1, "2010", "HH", "ERA", "1.82", None),   # 류현진 2010 평균자책점 1위
+    ("71564", 0, "2010", "LOT", "HR", "44", True),     # 보강 시즌도 원본 칸이 다 있는 부문은 1위 강조
+    ("71564", 0, "2010", "LOT", "BA", ".364", True),
+    ("75333", 0, "2005", "HD", "HR", "35", True),      # 서튼: 수집본에만 있는 선수
+    ("75333", 0, "2005", "HD", "BB", "—", False),      # 수집본에 없는 칸은 0이 아니라 —
+    ("75333", 0, "2005", "HD", "OBP", "—", False),     # 볼넷이 없으면 출루율도 내지 않는다
+    # 2014–25 MyKBO 오류를 수집본으로 바로잡은 행 — 밴헤켄 2015: MyKBO는 1경기·피안타 5(섞인 행), 공식 32경기·피안타 190
+    ("62322", 1, "2015", "NEX", "G", "32", None),
+    ("62322", 1, "2015", "NEX", "H", "190", None),
+]
+KBO_PAGE_TEXT = [
+    ("/kbo/players/71564", 'href="/players/leeda02"'),     # KBO → MLB 연결 (이대호)
+    ("/players/leeda02", 'href="/kbo/players/71564"'),     # MLB → KBO 연결
+    ("/players/ryuhy01", 'href="/kbo/players/76715"'),     # 류현진
+    ("/kbo/players/76715", ">HLD</th>"),                   # KBO 투구표에는 홀드 칸
+    ("/glossary", 'id="kbo"'),
+    ("/sitemap", "/kbo/teams/SS"),
+    ("/", 'href="/kbo"'),
+    ("/kbo", "MLB와 KBO를 모두 뛴 선수"),
+    ("/kbo/leaders?year=2005", "원본 기록이 모든 선수에게 있지 않아"),   # 보강 시즌 볼넷·도루 등은 순위 없음
+    ("/kbo/players/87760", "이전 기록이 없어 통산은"),                  # 장종훈: 2000년 이전 기록 없음 → 통산 순위 제외 안내
+    ("/kbo/players/75333", "보강 자료"),
+    ("/kbo/teams/LG", "MyKBO 구단 시즌 기록"),            # 팀 승패는 구단 쪽 값(선수 합은 트레이드로 틀린다)
+]
+KBO_FORBIDDEN = [
+    ("/players/ryuhy01", ">HLD</th>"),                     # MLB 투구표에는 홀드 칸이 없다
+]
+# 공개판: KBO 기록실이 없고, MLB 선수 페이지에는 KBO 공식 기록실 링크만 (Wikidata CC0 연결표)
+PUBLIC_KBO_STATUS = {"/kbo": 404, "/kbo/players/71564": 404, "/kbo/leaders": 404, "/kbo/teams": 404}
+PUBLIC_KBO_PAGE_TEXT = [
+    ("/players/leeda02", "koreabaseball.com/Record/Player/HitterDetail/Basic.aspx?playerId=71564"),
+    ("/players/ryuhy01", "koreabaseball.com/Record/Player/PitcherDetail/Basic.aspx?playerId=76715"),
+]
+PUBLIC_KBO_FORBIDDEN = [("/players/leeda02", 'href="/kbo/'), ("/", 'href="/kbo"'), ("/sitemap", "MyKBO"), ("/glossary", "MyKBO")]
 SAVANT_METRICS = {"savant_batting", "savant_pitching"}
 
 
@@ -339,28 +407,46 @@ def main() -> int:
         skipped = len(SAVANT_TABLE_CELLS) + len(SAVANT_LEADERS) + len(SAVANT_PAGE_TEXT) + len(SAVANT_ANALYSIS_CELLS)
         print(f"  · Savant 지표 없음 (fetch_external.py 미실행) — Savant 의존 검사 {skipped}건 건너뜀")
 
+    status = dict(STATUS)
+    kbo_data = (DATA_DIR / "kbo" / "Batting.csv").exists()
+    if args.edition == "public":
+        status |= PUBLIC_KBO_STATUS
+        page_text = page_text + PUBLIC_KBO_PAGE_TEXT
+        forbidden = forbidden + PUBLIC_KBO_FORBIDDEN
+    elif kbo_data:
+        status |= KBO_STATUS
+        leaders = leaders + KBO_LEADERS
+        page_text = page_text + KBO_PAGE_TEXT
+        forbidden = forbidden + KBO_FORBIDDEN
+        print("  · KBO 기록실: 상태·리더보드·기록표·연결 검사 포함 (data/kbo)")
+    else:
+        print("  · KBO 정규화 결과 없음 (pipeline/kbo.py 미실행) — KBO 검사 건너뜀")
+
     try:
         fetch(base, "/")
     except urllib.error.URLError:
         print(f"서버에 연결할 수 없습니다: {base}  (npx next start -p 3457 먼저 실행)")
         return 2
 
-    for path, expected in STATUS.items():
+    for path, expected in status.items():
         code, _ = fetch(base, path)
         if code != expected:
             failures.append(f"상태 {path}: {code} (기대 {expected})")
-    print(f"  상태 코드 {len(STATUS)}건 확인")
+    print(f"  상태 코드 {len(status)}건 확인")
 
     pages: dict[str, str] = {}
-    for pid, table_idx, year, team, column, value, highlight in table_cells:
-        if pid not in pages:
-            pages[pid] = fetch(base, f"/players/{pid}")[1]
-        found = parse_tables(pages[pid], TABLE_KIND[table_idx])
+    kbo_on = args.edition == "full" and (DATA_DIR / "kbo" / "Batting.csv").exists()
+    cells = [("/players/", c) for c in table_cells] + ([("/kbo/players/", c) for c in KBO_TABLE_CELLS] if kbo_on else [])
+    for prefix, (pid, table_idx, year, team, column, value, highlight) in cells:
+        if prefix + pid not in pages:
+            pages[prefix + pid] = fetch(base, prefix + pid)[1]
+        page_of_pid = pages[prefix + pid]
+        found = parse_tables(page_of_pid, TABLE_KIND[table_idx])
         if not found:
-            failures.append(f"{pid} {TABLE_KIND[table_idx]} 기록표 없음")
+            failures.append(f"{prefix}{pid} {TABLE_KIND[table_idx]} 기록표 없음")
             continue
         head, rows = found[0]
-        label = f"{pid} {year} {team or '통산'} {column}"
+        label = f"{prefix}{pid} {year} {team or '통산'} {column}"
         if column not in head:
             # 컬럼이 없으면 예외로 멈추지 말고 실패로 기록한다 (나머지 검사는 계속)
             failures.append(f"{label}: 컬럼 없음")
@@ -375,10 +461,10 @@ def main() -> int:
             failures.append(f"{label}: {text} (기대 {value})")
         if highlight is not None and marked != highlight:
             failures.append(f"{label}: 강조 {marked} (기대 {highlight})")
-    print(f"  기록표 셀 {len(table_cells)}건 확인")
+    print(f"  기록표 셀 {len(cells)}건 확인" + (f" (KBO {len(KBO_TABLE_CELLS)}건 포함)" if kbo_on else ""))
 
     for pid, kind in FIRST_TABLE:
-        page = pages.get(pid) or fetch(base, f"/players/{pid}")[1]
+        page = pages.get("/players/" + pid) or fetch(base, f"/players/{pid}")[1]
         first = re.search(r'<table data-stat-table="(\w+)"', page)
         if not first or first.group(1) != kind:
             failures.append(f"{pid} 첫 기록표: {first and first.group(1)} (기대 {kind})")
@@ -430,7 +516,7 @@ def main() -> int:
         if text in html.unescape(fetch(base, path)[1]):
             failures.append(f"공개판 노출 {path}: '{text}' 있음")
     if forbidden:
-        print(f"  공개판 노출 금지 {len(forbidden)}건 확인")
+        print(f"  노출 금지 문구 {len(forbidden)}건 확인")
 
     for f in failures:
         print(f"  ✗ {f}")

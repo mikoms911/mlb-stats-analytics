@@ -5,6 +5,7 @@ import { getAvailableYears, getSeasonLeagues } from "@/lib/leaders";
 import { getAnalysisTopics, topicAnchor } from "@/lib/analysis";
 import { getGlossarySections } from "@/lib/glossary";
 import { getEditionInfo } from "@/lib/edition";
+import { getLeague } from "@/lib/leagues";
 
 // 사이트맵: 모든 화면을 한 장에. 분석 목록·용어집 절은 파이프라인 출력에 따라 바뀌므로 요청 때 그린다
 export const dynamic = "force-dynamic";
@@ -55,6 +56,14 @@ export default function SitemapPage() {
   const topics = getAnalysisTopics();
   const glossary = getGlossarySections();
   const edition = getEditionInfo();
+  const kbo = getLeague("kbo");
+  const kboLatest = kbo?.leaders.getAvailableYears()[0];
+  const kboTeams = kbo
+    ? kbo.records
+        .getActiveFranchises()
+        .map((f) => ({ ...f, name: kbo.records.getFranchiseCurrentName(f.franchID) }))
+        .sort((a, b) => a.name.localeCompare(b.name, "ko"))
+    : [];
 
   return (
     <main className="w-full max-w-6xl mx-auto px-4 py-8">
@@ -151,6 +160,53 @@ export default function SitemapPage() {
             ))}
           </ul>
         </Section>
+
+        {kbo && (
+          <Section id="kbo" title="KBO 기록실" href="/kbo">
+            <p className="text-gray-600 mb-2">KBO 리그 선수 기록 — 로컬 열람판 전용(MyKBO Stats)</p>
+            <ul className="space-y-1">
+              {kboLatest !== undefined && (
+                <li>
+                  리더보드 {kboLatest}:{" "}
+                  <Link href="/kbo/leaders?view=season&group=batting" className={linkCls}>
+                    타격
+                  </Link>{" "}
+                  ·{" "}
+                  <Link href="/kbo/leaders?view=season&group=pitching" className={linkCls}>
+                    투구
+                  </Link>{" "}
+                  · 통산{" "}
+                  <Link href="/kbo/leaders?view=career&group=batting" className={linkCls}>
+                    타격
+                  </Link>{" "}
+                  ·{" "}
+                  <Link href="/kbo/leaders?view=career&group=pitching" className={linkCls}>
+                    투구
+                  </Link>
+                </li>
+              )}
+              <li>
+                <Link href="/kbo#mlb-kbo" className={linkCls}>
+                  MLB와 KBO를 모두 뛴 선수
+                </Link>
+              </li>
+              <li>
+                <Link href="/glossary#kbo" className={linkCls}>
+                  KBO 기록 안내
+                </Link>
+              </li>
+            </ul>
+            <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5">
+              {kboTeams.map((f) => (
+                <li key={f.franchID} className="truncate" title={f.name}>
+                  <Link href={`/kbo/teams/${f.franchID}`} className={linkCls}>
+                    {f.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
         <Section id="glossary" title="용어집" href="/glossary">
           <ul className="space-y-1">

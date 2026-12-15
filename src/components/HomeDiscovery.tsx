@@ -23,13 +23,13 @@ export function HomeDiscovery() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const history = getViewHistory();
-    if (history.length === 0) {
+    // 유사 선수 추천은 MLB 통산 기록으로만 한다 → KBO 선수("kbo:" 접두어)는 건너뛴다
+    const mostRecent = getViewHistory().find((id) => !id.startsWith("kbo:"));
+    if (!mostRecent) {
       setLoaded(true);
       return;
     }
 
-    const mostRecent = history[0];
     setRecentID(mostRecent);
 
     fetch(`/api/players/similar?id=${mostRecent}`)

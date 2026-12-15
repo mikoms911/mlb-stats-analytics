@@ -15,7 +15,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 프로젝트 개요
 
 **baseball-stats-mockup**은 Lahman Baseball Database(1871–2025)의 실제 MLB·니그로리그 기록으로
-baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱이다.
+baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱이다. 로컬 열람판에는 같은 화면 규칙의
+**KBO 기록실**(`/kbo`, MyKBO Stats 원본 — 개인·비상업 열람 전용)이 붙어 있고 두 리그를 모두 뛴 선수는 서로 연결된다.
 
 - **스택**: Next.js 16.5.0 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
 - **데이터**: `data/lahman/*.csv` — 서버에서 직접 파싱, DB·API 없음
@@ -78,6 +79,34 @@ data/lahman/*.csv
 | `lib/analysis.ts` · `app/analysis/*` | 분석 결과 표(`data/derived/analysis/`) 조회와 `/analysis` 페이지. 분석 정의만 추가하면 페이지가 생긴다 |
 | `components/AnalysisLineChart.tsx` · `lib/analysisFormat.ts` | 분석 시계열 선 그래프(정의의 `charts[]`). 값 형식 함수는 `analysisFormat.ts`에 — `analysis.ts`는 fs를 읽어 클라이언트 컴포넌트가 가져올 수 없다 |
 | `lib/columnGroups.ts` · `components/ColumnGroupTabs.tsx` | 기록표 컬럼 묶음 탭(기본·세이버·Statcast·시대 보정·전체). 아래 '컬럼 묶음 탭' 참고 |
+| `lib/leagues.ts` | **리그 목록**(MLB·KBO). 아래 'KBO 기록실' 참고 |
+| `components/views/*View.tsx` | 선수·리더보드·구단 화면 본문. MLB 경로와 `/kbo` 경로의 page.tsx가 리그 id만 바꿔 같이 쓴다 |
+
+### KBO 기록실 (리그 추상화)
+
+설계·결정 이유·진행 상황은 `docs/kbo.md`, 데이터원 조사·이용 조건은 `docs/kbo-data.md`.
+
+- `lahman.ts`·`derived.ts`·`leaders.ts`는 **폴더를 받는 공장 함수**(`createRecordSource`·`createDerivedSource`·`createLeaderSource`)다.
+  파일 아래의 이름 붙은 함수(`getPlayerBio` 등)는 MLB 한 벌을 그대로 내보낸 것 → MLB 화면 코드는 그대로 쓴다.
+  `lib/leagues.ts`의 `getLeague("mlb" | "kbo")`가 리그 한 벌(원본·파생·리더·features)을 준다
+- KBO 원본은 `pipeline/kbo.py`가 MyKBO 선수 페이지를 **Lahman과 같은 모양**(`data/kbo/*.csv`)으로 바꾼 것이다.
+  리그마다 다른 컬럼(KBO 홀드·한글 이름·공식 타석, MLB 수비·수상)은 `csv.ts`의 `has()`로 있으면 읽는다 — 새 리그 전용 값을 넣을 때도 같은 방식
+- 화면 컴포넌트(기록표·통산 띠·팀 링크·로스터·팀 성적표)는 `league` 속성(기본 `"mlb"`)을 받는다. 새 컴포넌트가 원본·파생을 읽으면
+  `lib/lahman` 직접 import가 아니라 `requireLeague(league)`로 읽을 것(그래야 KBO에서도 맞는 데이터를 본다)
+- **KBO는 로컬 열람판 + `data/kbo`가 있을 때만 켜진다**(`isKboEnabled`). 공개판에서는 `/kbo/*`가 404, 내비·홈·사이트맵·용어집에서 빠진다.
+  KBO 화면은 데이터가 실행 중에 생기므로 `force-dynamic`이거나 동적 경로다 — 정적으로 굳히지 말 것
+- **시즌 수준**(`data/kbo/Seasons.csv`): full(2014–) · core(2000–13, Hugging Face KBO 기록실 수집본으로 리그 전체를 채운 **보강 시즌** —
+  일부 칸 없음) · partial(1982–99, 일부 선수). 리더보드·1위 강조는 **시즌·부문별**로 정한다(`createLeaderSource`의 `seasonRankable(year, key)`,
+  KBO는 `lib/leagues.ts`의 `REQUIRED_COLUMNS` — 그 부문 원본 칸이 모든 선수에게 있을 때만). 리그 평균은 투구 full·core, 타격 full만
+  (`sql_kbo/02b_batting_full_only.sql`). 통산 파생값도 같은 기준(`run.py --league kbo`) — 평균이 없는 시즌을 빼고 낸 '통산'은 경력 일부의 값이라서
+- **KBO 팀 성적은 선수 기록을 더하지 않는다**: 원본(MyKBO·수집본)이 이적 선수의 한 해를 마지막 팀 한 행으로 싣는다 → 선수 합 팀 승패가 틀린다
+  (2021 LG 66–56, 공식 72–58–14). 승·패·무·순위는 MyKBO 구단 쪽(`fetch_kbo.py --teams`), **팀 득실점은 내지 않는다**. 로스터도 이적 선수는 마지막 팀에만
+- **2014–2025 MyKBO 오류는 수집본으로 바로잡는다**(가짜 행·두 출처가 섞인 행·야수 투구 누락, `docs/kbo-data.md` 'MyKBO 원본 품질'). 2026은 수집본이 없어
+  타자 쪽만 공식 리그 합계로 확인하고 투수 쪽 차이(`Seasons.csv` `pitGap`)는 그대로 둔다
+- **'이 자료에 없음'은 0이 아니다**: 보강 행의 볼넷·선발·완투·완봉, 팀 득실점은 `null`이다. 합계는 하나라도 비면 비우고(`sumAll`·`addAll`),
+  볼넷이 없으면 출루율·OPS도 `null`이다(`computeRates`). '그 시대 미기록'(Lahman 옛 시즌, 일부만 더함)과 규칙이 다르니 섞지 말 것
+- MLB↔KBO 연결: KBO `People.csv`의 `lahmanID`(Wikidata 공식 ID 대응 → 없으면 생년월일 + 성). 선수 페이지 `CrossLeagueLink`.
+  공개판은 KBO 기록 대신 MLB 파이프라인이 만든 `kbo_links.csv`(Wikidata CC0)로 KBO 공식 기록실 링크만 단다
 
 ### 기록표 컬럼 묶음 탭
 
@@ -127,6 +156,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
 
 - 2TM·리그 통합·통산 행의 파생값은 **개별 행 값을 평균 내지 말고** 파이프라인 값(stint 0 / lgID TOT / career)을 쓴다
 - 리더보드 집계는 `get*DerivedForStints`로 같은 값을 찾는다 → 기록표 강조와 리더보드가 같은 값으로 판정된다
+- **KBO**: `fetch_kbo.py`(MyKBO 선수 페이지 → `data/raw/mykbo`, 5초 간격·캐시, `--teams`는 구단 시즌 성적·상대 전적표, `--links`는 Wikidata 연결표) → `kbo.py`(→ `data/kbo`, 수집본 `data/raw/hf_juhonov`와 병합)
+  → `run.py --league kbo`(→ `data/derived/kbo`, 검증 `kbo_checks.py` — 2014년~ 완전성·공식 기록실 기준값). 상세는 `pipeline/README.md` 'KBO'
 - **외부 데이터**(Baseball Savant·Chadwick)는 수집(`fetch_external.py` → `data/raw`, git 제외)과 계산(`run.py`)이 분리돼 있다.
   `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지.
   MLB.com 이용약관은 개인적·비상업적 이용만 허용하고 자동 수집도 금지한다 → **사이트는 로컬 열람 전용, 공개 배포하지 않는다**(2026-12 결정).
@@ -203,6 +234,9 @@ Lahman은 "그 시대에 공식 기록되지 않음"을 **빈 값**으로, 실�
 
 2025판부터 니그로리그(NNL·NAL·NN2·ECL 등)가 포함되어 리그 코드가 19종이다.
 MLB가 2024년 공식 편입한 기록이므로 집계에 포함하는 것이 맞다.
+
+KBO는 리그 코드 `KBO` 하나다. MLB와 섞지 않는다 — 리더보드·1위 강조·리그 평균은 리그 한 벌(`lib/leagues.ts`) 안에서만 낸다.
+같은 해 여러 팀 행(트레이드)은 MLB와 같은 `2TM` 규칙이지만, KBO 원본에는 팀별 행이 없어 실제로는 생기지 않는다(이적 선수는 마지막 팀 한 행). 규정은 MLB와 같은 식(팀 경기 수 × 3.1 / × 1)이고 타석은 원본의 공식 타석을 쓴다(`plateAppearances`).
 
 ### 4. `cacheComponents: false`는 의도된 설정
 
@@ -293,6 +327,8 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 6. **강조 회귀**: 헨더슨 1989년 개별 행 미강조 + `2TM` 합계 77도루 강조,
    1884년 도루 `—` 미강조, 리더보드 리그 1위와 기록표 강조 일치
 7. **파생 지표 스모크**: `npx next start -p 3457` 후 `pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py`.
+   `data/kbo`가 있으면 KBO 항목(경로·404·공식 기록실 1위 값·기록표 강조·MLB↔KBO 연결 링크)도 함께 본다. 공개판(`--edition public`)은 `/kbo`가 404이고
+   MLB 선수 페이지에 KBO 공식 기록실 링크만 있는지 본다.
    상태 코드·기록표 값과 1위 강조(헨더슨 1989 팀별 행 미강조 포함)·리더보드 1위와 상위 순서·용어집 사용자 지표를 본다.
    새 지표·분석을 붙이면 여기에 기대값을 추가할 것(분석은 `ANALYSIS_CELLS`: 뷰의 n번째 행 값).
    스모크는 HTML만 보므로 **컬럼 탭의 실제 숨김(CSS·클라이언트 동작)은 못 본다** — 탭을 손댔으면 브라우저에서

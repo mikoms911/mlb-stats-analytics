@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { BattingSeason, Stat } from "@/lib/types";
-import { getPlayerBio } from "@/lib/lahman";
+import { requireLeague, playerHref, type LeagueId } from "@/lib/leagues";
 import { formatAvg } from "@/lib/stats";
 
 /** 그 시대에 기록되지 않은 스탯은 0이 아니라 "—"로 보여준다. */
 const stat = (value: Stat) => (value === null ? "—" : String(value));
 
-export function RosterTable({ seasons }: { seasons: BattingSeason[] }) {
+export function RosterTable({ seasons, league = "mlb" }: { seasons: BattingSeason[]; league?: LeagueId }) {
+  const { records } = requireLeague(league);
   if (seasons.length === 0) {
     return <p className="text-gray-500 text-sm">이 시즌 타격 기록이 없습니다.</p>;
   }
@@ -32,14 +33,14 @@ export function RosterTable({ seasons }: { seasons: BattingSeason[] }) {
         </thead>
         <tbody>
           {sorted.map((s, i) => {
-            const bio = getPlayerBio(s.playerID);
+            const bio = records.getPlayerBio(s.playerID);
             return (
               <tr
                 key={`${s.playerID}-${s.stint}`}
                 className={i % 2 === 0 ? "bg-white" : "bg-gray-50"}
               >
                 <td className="px-2 py-1.5 whitespace-nowrap">
-                  <Link href={`/players/${s.playerID}`} className="text-blue-600 hover:underline">
+                  <Link href={playerHref(league, s.playerID)} className="text-blue-600 hover:underline">
                     {bio?.fullName ?? s.playerID}
                   </Link>
                 </td>
@@ -51,7 +52,7 @@ export function RosterTable({ seasons }: { seasons: BattingSeason[] }) {
                 <td className="px-2 py-1.5 text-right">{stat(s.RBI)}</td>
                 <td className="px-2 py-1.5 text-right">{stat(s.SB)}</td>
                 <td className="px-2 py-1.5 text-right">{formatAvg(s.BA)}</td>
-                <td className="px-2 py-1.5 text-right">{formatAvg(s.OPS)}</td>
+                <td className="px-2 py-1.5 text-right">{s.OPS === null ? "—" : formatAvg(s.OPS)}</td>
               </tr>
             );
           })}

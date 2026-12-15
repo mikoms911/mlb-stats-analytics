@@ -25,3 +25,13 @@ bbref는 자동 요청을 막아(403) 원 사이트에서 직접 받지 못했�
 | ID | 이름을 Lahman `nameFirst nameLast`에 맞췄다. 동명이인은 투구 연도로 가렸다: Ted Abernathy → `abernte02`(1955–72, `abernte01`은 1942–44의 다른 투수), Joe Smith → `smithjo05`(2007–22) |
 | 쓰는 곳 | 분석 `submarine_history`(명단 투수의 시대별 쓰임새). 이름이 알려진 투수만 실려 있어 **전체 대비 비율에는 쓰지 않는다** |
 | 대조 | 2020년 이후 뛴 6명(로저스·톰프슨·힐·심버·오데이·조 스미스)은 Savant 팔 각도가 모든 시즌 음수(언더핸드) — 분석 `arm_slot_*`의 0° 경계 근거 |
+
+## `kbo_wikidata_links.csv` — KBO 선수 ID ↔ Baseball-Reference 메이저리그 ID
+
+| 항목 | 내용 |
+|---|---|
+| 출처 | Wikidata SPARQL — `P4370`(KBO 타자 ID)·`P4371`(KBO 투수 ID) ↔ `P1825`(bbref 메이저리그 ID). **CC0** (저장소에 둘 수 있다) |
+| 시점 | 2026-12-14 받음 (`fetch_kbo.py --links` 가 다시 만든다) |
+| 범위 | KBO ID가 있는 인물 2,177명 중 bbref 메이저리그 ID도 있는 331행(역할별). 한 KBO ID에 bbref ID가 여럿인 행은 뺀다 |
+| 값 | `kboID`(koreabaseball.com playerId) · `kboRole`(hitter·pitcher — 공식 선수 페이지 주소가 다르다) · `bbrefID`(Lahman `People.bbrefID`) · `wikidata`(QID) |
+| 쓰는 곳 | `kbo.py`(KBO 선수 ↔ Lahman 선수 연결 1순위) · `run.py`가 `data/derived*/kbo_links.csv`로 내보내 **공개판** MLB 선수 페이지에 KBO 공식 기록실 링크를 단다(KBO 기록 자체는 공개판에 없다) |

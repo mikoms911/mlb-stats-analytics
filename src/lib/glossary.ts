@@ -1,4 +1,5 @@
 import { getCustomMetricDefs } from "./derived";
+import { getLeague, isKboEnabled } from "./leagues";
 
 export interface GlossaryTerm {
   abbr: string;
@@ -232,9 +233,11 @@ export const GLOSSARY_SECTIONS: GlossarySection[] = [
  */
 export function getGlossarySections(): GlossarySection[] {
   const defs = [...getCustomMetricDefs("batting"), ...getCustomMetricDefs("pitching")];
-  if (defs.length === 0) return GLOSSARY_SECTIONS;
+  const kbo = kboSection();
+  if (defs.length === 0) return kbo ? [...GLOSSARY_SECTIONS, kbo] : GLOSSARY_SECTIONS;
   return [
     ...GLOSSARY_SECTIONS,
+    ...(kbo ? [kbo] : []),
     {
       id: "custom",
       title: "사용자 지표",
@@ -248,4 +251,70 @@ export function getGlossarySections(): GlossarySection[] {
       ]),
     },
   ];
+}
+
+/** KBO 기록실 안내 — 로컬 열람판에서 KBO가 켜져 있을 때만 (docs/kbo.md) */
+function kboSection(): GlossarySection | null {
+  if (!isKboEnabled()) return null;
+  const first = getLeague("kbo")?.firstCompleteSeason ?? null;
+  return {
+    id: "kbo",
+    title: "KBO 기록실",
+    terms: [
+      {
+        abbr: "기록 출처",
+        name: "KBO",
+        description:
+          "MyKBO Stats 선수 페이지(KBO 공식 기록 기반)를 Lahman과 같은 모양으로 바꿔 쓴다. 2000–2013 시즌은 Hugging Face의 KBO 기록실 수집본(juhonov/KBOresearch, 라이선스 없음)으로 리그 전체를 채웠다. MyKBO 이용 약관이 개인·비상업 이용만 허용하고 재배포를 금지하므로 로컬 열람판에만 있다(공개판에는 KBO 기록이 없다)",
+      },
+      {
+        abbr: "완전한 시즌",
+        name: "KBO",
+        description:
+          `리그 전체 선수의 기록이 있는 시즌${first !== null ? `(${first}년~)` : ""}. 타자 쪽 안타·홈런 합이 투수 쪽 피안타·피홈런 합과 같고(선수가 빠지면 어긋난다), 모든 팀의 시즌 성적이 있고, 출전이 적지 않은 선수의 기록 칸이 비지 않을 때만 완전하다고 본다. 2014–2025년은 수집본(KBO 기록실 사본)과 대조해 MyKBO의 잘못된 행을 바로잡았다. 리더보드·기록표 1위 강조·OPS+ 같은 리그 평균 기준 지표는 이 시즌만 낸다`,
+      },
+      {
+        abbr: "보강 시즌",
+        name: "KBO",
+        description:
+          "2000–2013: 수집본으로 리그 전체 선수를 채운 시즌. 수집본은 시즌마다 타자·투수 안타·홈런 합과 승 = 패가 정확히 맞는다. 다만 연도에 따라 없는 칸이 있다(2002년~ 타격 볼넷·사구·삼진·도루, 투구 선발·완투·완봉·상대 타자 수, 2000–01년 득점·희생타). 그 칸이 필요한 부문(볼넷·도루·출루율·OPS·완봉)과 OPS+·wOBA·wRC+는 순위·1위 표시를 내지 않고, 타율·홈런·평균자책점·ERA+·FIP 등은 리그 전체 기준으로 낸다. 수집본은 이적 선수의 한 해를 한 팀에 몰아 실어 팀 승패는 '—'로 둔다(경기 수만 공식 기록)",
+      },
+      {
+        abbr: "일부 시즌",
+        name: "KBO",
+        description:
+          "1999년 이전 시즌은 2000년 이후에도 뛴 선수의 기록만 있다(그 전에 은퇴한 선수는 데이터에 없다). 선수 기록표에는 보이지만 순위·1위 강조·OPS+ 등은 내지 않는다. 통산 OPS+ 등은 모든 시즌이 완전한 시즌인 선수만, 통산 ERA+·FIP는 모든 시즌이 보강 시즌 이상인 선수만 낸다. 2000년에 이미 뛰고 있던 보강 선수는 그 전 기록이 없어 통산 순위에서 빠진다",
+      },
+      {
+        abbr: "규정타석·규정이닝",
+        name: "KBO",
+        description:
+          "MLB와 같은 기준: 팀 경기 수 × 3.1타석, 팀 경기 수 × 1이닝 (144경기 → 446타석·144이닝). 통산 순위는 3,000타석·1,000이닝(이 사이트 기준)",
+      },
+      { abbr: "HLD", name: "KBO · 투구", description: "홀드. Lahman(MLB)에는 기록이 없어 KBO 기록표·리더보드에만 있다" },
+      {
+        abbr: "PA",
+        name: "KBO · 타격",
+        description: "원본에 적힌 공식 타석 수(타격방해 출루 등 포함). 원본이 비어 있는 옛 시즌은 타수+볼넷+사구+희생타로 계산한다",
+      },
+      {
+        abbr: "OPS+·wRC+·ERA+·FIP",
+        name: "KBO · 파생",
+        description:
+          "MLB와 같은 계산식(분석 파이프라인)에 KBO 리그 평균을 기준으로 낸다. KBO 구장 계수 자료가 없어 구장 보정은 하지 않는다(중립). WAR은 수비 기록이 없어 내지 않는다. 피안타율·피출루율은 투수의 상대 희생타 기록이 없어 내지 않는다",
+      },
+      {
+        abbr: "T · 팀 성적",
+        name: "KBO · 팀",
+        description:
+          "T는 무승부. 승·패·무·순위는 MyKBO 구단 시즌 기록(2014년~)을 쓴다. 선수 기록을 더하지 않는 이유: 원본이 시즌 중 이적한 선수의 한 해를 마지막 팀 한 행으로 실어 팀별 합이 틀린다(2021 LG 투수 승패 합 66–56, 실제 72–58–14). 같은 이유로 득점·실점·득실마진·피타고리안 승률은 내지 않는다",
+      },
+      {
+        abbr: "⇄ MLB / KBO",
+        name: "연결",
+        description:
+          "두 리그를 모두 뛴 선수는 선수 페이지에서 다른 리그 기록으로 건너갈 수 있다. Wikidata(KBO 선수 ID ↔ Baseball-Reference ID, CC0)로 맞추고, 없으면 생년월일과 성이 같은 선수 한 명일 때 잇는다",
+      },
+    ],
+  };
 }

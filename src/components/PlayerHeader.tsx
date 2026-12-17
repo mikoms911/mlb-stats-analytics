@@ -1,23 +1,10 @@
 import { PlayerBio } from "@/lib/lahman";
 import { describeAge } from "@/lib/age";
+import { POSITION_LABEL } from "@/lib/positions";
 
 const BATS_LABEL: Record<string, string> = { L: "좌타", R: "우타", B: "양타" };
 const THROWS_LABEL: Record<string, string> = { L: "좌투", R: "우투" };
 
-const POSITION_LABEL: Record<string, string> = {
-  P: "투수",
-  C: "포수",
-  "1B": "1루수",
-  "2B": "2루수",
-  "3B": "3루수",
-  SS: "유격수",
-  LF: "좌익수",
-  CF: "중견수",
-  RF: "우익수",
-  OF: "외야수",
-  DH: "지명타자",
-  IF: "내야수",
-};
 
 /**
  * 커리어 끝 표시.

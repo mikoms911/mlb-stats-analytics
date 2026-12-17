@@ -80,6 +80,8 @@ data/lahman/*.csv
 | `components/AnalysisLineChart.tsx` · `lib/analysisFormat.ts` | 분석 시계열 선 그래프(정의의 `charts[]`). 값 형식 함수는 `analysisFormat.ts`에 — `analysis.ts`는 fs를 읽어 클라이언트 컴포넌트가 가져올 수 없다 |
 | `lib/columnGroups.ts` · `components/ColumnGroupTabs.tsx` | 기록표 컬럼 묶음 탭(기본·세이버·Statcast·시대 보정·전체). 아래 '컬럼 묶음 탭' 참고 |
 | `lib/leagues.ts` | **리그 목록**(MLB·KBO). 아래 'KBO 기록실' 참고 |
+| `lib/seo.ts` · `lib/seoPages.ts` | 검색·답변 엔진용 제목·설명·정규 주소·JSON-LD. 아래 '검색(SEO)·답변 엔진(AEO)' 참고 |
+| `lib/careerSummary.ts` | 선수 통산 요약 값 — 통산 띠(`CareerSummary`)와 메타 설명·JSON-LD가 같이 쓴다 |
 | `components/views/*View.tsx` | 선수·리더보드·구단 화면 본문. MLB 경로와 `/kbo` 경로의 page.tsx가 리그 id만 바꿔 같이 쓴다 |
 
 ### KBO 기록실 (리그 추상화)
@@ -133,6 +135,7 @@ data/lahman/*.csv
   행의 `bg-*` 유틸리티가 이기고, 고정 칸은 행 배경을 물려받는다 — 첫 열 셀에 따로 배경을 주지 말 것
 - 상단 내비는 `components/MainNav.tsx`(점수판 초록, 현재 위치 `aria-current="page"`, 홈 밖에서는 선수 검색). 사이트 이름은 `lib/site.ts`
 - 사이트맵 `/sitemap`(`app/sitemap/page.tsx`)은 분석 주제·팀·용어집 절을 데이터에서 읽어 그린다 — 새 최상위 화면을 만들면 여기에도 링크할 것.
+  검색엔진용 `/sitemap.xml`(`app/sitemap.ts`)은 따로다 — 새 최상위 화면은 거기 `fixed` 목록에도 넣을 것
   분석 목록·홈·사이트맵은 정의의 `topic`(주제 묶음)과 `headline`(대표 수치)을 같이 쓴다
 - 선수 통산 요약 띠(`components/CareerSummary.tsx`)는 기록표 통산 행과 **같은 함수**로 값을 만든다 — 따로 계산하지 말 것
 - 홈(`/`)은 분석 결과를 읽어 `force-dynamic`이다(정적 페이지 아님)
@@ -142,6 +145,18 @@ data/lahman/*.csv
   **Retrosheet 고지문을 화면에 눈에 띄게 달아야 한다**(이용 조건) — 표 아래와 `SiteFooter`. 1969년 전에도 뛴 선수가 있어 기본 범위는 '통산'이 아니라 '합계' 
 - 선수 페이지 기록표 순서는 주 포지션으로 정한다(투수면 투구표 먼저). 각 표의 `<table>`에 `data-stat-table`(batting·pitching·fielding)이 있고
   `smoke_pages.py`는 순서가 아니라 이 속성으로 표를 찾는다 — 표를 새로 만들면 속성을 달 것
+
+### 검색(SEO)·답변 엔진(AEO)
+
+설계·이유·페이지별 표는 `docs/seo.md`.
+
+- **색인은 공개판만**(`lib/seo.ts`의 `INDEXABLE`). 로컬 열람판은 `robots.txt`가 전부 막고 모든 화면이 `noindex, nofollow` — 바꾸지 말 것(공개 배포 금지 자료)
+- 절대 주소(정규 주소·`sitemap.xml`·JSON-LD)는 환경 변수 **`SITE_URL`** — 빌드·실행에 같은 값. 없으면 정규 주소는 상대 경로, sitemap은 빈 목록
+- 새 화면은 `pageMetadata({ title, description, path })`로 제목·설명·정규 주소를 줄 것. `path`에는 내용이 달라지는 쿼리만(분석 `?view`·선수 `?splitYear`·구단 `?rosterYear`는 뺀다)
+- 메타 설명·JSON-LD의 숫자는 **화면과 같은 함수**에서 가져온다(`seoPages.ts` — 선수는 `describePlayer`, 리더보드는 `resolveLeadersSelection`)
+- 분석은 제목 = 질문, `headline` = 답이 되는 수치. 메타 설명·`/llms.txt`가 이 둘로 만들어진다
+- JSON-LD는 `components/JsonLd.tsx`로만 출력한다(`<` 이스케이프). 페이지 종류: 선수 `ProfilePage`+`Person`, 구단 `SportsTeam`, 분석 `Dataset`, 용어집 `DefinedTermSet`, 모든 화면 `WebSite`, 깊은 화면 `BreadcrumbList`
+- 화면마다 `<h1>`은 하나. `smoke_pages.py`가 제목·설명·정규 주소·robots meta·JSON-LD 종류·h1·`robots.txt`·`llms.txt`를 판마다 본다
 
 ### 분석 파이프라인 (`pipeline/`)
 

@@ -12,6 +12,9 @@ npm run start:public -- -p 3457                             # 공개판 서버
 pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
 ```
 
+호스팅 주소가 정해지면 빌드·실행에 `SITE_URL=https://…`을 함께 줄 것 — 정규 주소·`sitemap.xml`·`robots.txt`의 sitemap 줄·JSON-LD가
+이 값으로 절대 주소가 된다(없으면 sitemap이 비고 정규 주소가 상대 경로). 색인 허용은 공개판에서만 켜진다 — `docs/seo.md`.
+
 판은 환경 변수 `BASEBALL_EDITION=public`으로 정한다. `scripts/edition.mjs`가 운영체제와 상관없이 넣는다.
 빌드와 실행 모두 같은 값이어야 한다 — 파생 데이터 폴더(`lib/edition.ts`)와 빌드 폴더(`next.config.ts`의 `distDir`)가 함께 바뀐다.
 파이프라인은 출력 폴더에 `edition.json`(edition·savant·fielding)을 남기고, 화면 하단 출처 표시가 이걸 읽는다.

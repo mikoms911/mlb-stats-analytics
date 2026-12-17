@@ -11,8 +11,17 @@ import {
 } from "@/lib/analysis";
 import { getPlayerBio, getTeamSeasonHref, getTeamSeasonName } from "@/lib/lahman";
 import AnalysisLineChart from "@/components/AnalysisLineChart";
+import { JsonLd } from "@/components/JsonLd";
+import { analysisJsonLd, analysisMetadata } from "@/lib/seoPages";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+// 제목은 질문, 설명은 답(대표 수치 + 요약). 탭(?view=)은 같은 분석의 다른 보기라 정규 주소에서 뺀다
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const analysis = getAnalysis((await params).id);
+  return analysis ? analysisMetadata(analysis) : {};
+}
 
 function PlayerCell({ playerID }: { playerID: string }) {
   if (!playerID) return <>—</>;
@@ -75,6 +84,7 @@ export default async function AnalysisPage({
 
   return (
     <main className="w-full max-w-6xl mx-auto px-4 py-8">
+      <JsonLd data={analysisJsonLd(analysis)} />
       <p className="text-sm mb-2">
         <Link href="/analysis" className="text-blue-600 hover:underline">
           ← 분석 목록
@@ -133,15 +143,16 @@ export default async function AnalysisPage({
         <table className="min-w-full text-sm">
           <thead className="bg-gray-100 text-gray-700">
             <tr>
-              <th className="px-2 py-2 text-right font-semibold">#</th>
+              <th scope="col" className="px-2 py-2 text-right font-semibold">#</th>
               {keys.map((k) => (
-                <th key={k.label} className="px-2 py-2 text-left font-semibold whitespace-nowrap">
+                <th key={k.label} scope="col" className="px-2 py-2 text-left font-semibold whitespace-nowrap">
                   {k.label}
                 </th>
               ))}
               {analysis.columns.map((c) => (
                 <th
                   key={c.key}
+                  scope="col"
                   title={c.description || undefined}
                   className={`px-2 py-2 font-semibold whitespace-nowrap ${
                     isNumericFormat(c.format) ? "text-right" : "text-left"

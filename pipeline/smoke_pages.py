@@ -18,6 +18,7 @@ import json
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -331,6 +332,73 @@ PUBLIC_KBO_PAGE_TEXT = [
 PUBLIC_KBO_FORBIDDEN = [("/players/leeda02", 'href="/kbo/'), ("/", 'href="/kbo"'), ("/sitemap", "MyKBO"), ("/glossary", "MyKBO")]
 SAVANT_METRICS = {"savant_batting", "savant_pitching"}
 
+# 검색(SEO)·답변 엔진(AEO) 구조 (docs/seo.md): (경로, 정규 주소 경로, 제목에 있어야 할 말, 설명에 있어야 할 말, JSON-LD 종류)
+# 정규 주소는 SITE_URL이 있으면 절대 주소라 경로+쿼리만 비교한다. 잘못된·보기용 파라미터는 기본 주소로 모여야 한다
+SEO_PAGES = [
+    ("/", "/", "기록실", "니그로리그", ["WebSite"]),
+    ("/players/ruthba01?splitYear=1927", "/players/ruthba01", "Babe Ruth 기록", "홈런 714", ["ProfilePage", "BreadcrumbList"]),
+    ("/teams/NYY?rosterYear=1927", "/teams/NYY", "New York Yankees 구단 기록", "승", ["SportsTeam", "BreadcrumbList"]),
+    ("/leaders?year=bogus", "/leaders", "리더보드", "부문별 상위 10명", []),
+    ("/leaders?view=season&group=pitching&year=2000&lg=AL", "/leaders?view=season&group=pitching&year=2000&lg=AL",
+     "2000시즌 AL 투구", "평균자책점", []),
+    ("/analysis/three_outcomes?view=zzz", "/analysis/three_outcomes", "세 가지 결과", "삼진% (최근 시즌)", ["Dataset", "BreadcrumbList"]),
+    ("/glossary", "/glossary", "용어집", "wRC+", ["DefinedTermSet"]),
+]
+KBO_SEO_PAGES = [
+    ("/kbo/players/71564", "/kbo/players/71564", "이대호 KBO 기록", "홈런 374", ["ProfilePage", "BreadcrumbList"]),
+    ("/analysis/kbo_mlb_environment", "/analysis/kbo_mlb_environment", "리그 환경", "%p", ["Dataset"]),
+]
+
+
+def check_seo(base: str, edition: str, kbo_on: bool, failures: list[str]) -> int:
+    """제목·설명·정규 주소·색인 정책·JSON-LD·h1 하나, robots.txt·llms.txt. 확인한 항목 수를 돌려준다"""
+    indexable = edition == "public"
+    pages = SEO_PAGES + (KBO_SEO_PAGES if kbo_on else [])
+    for path, canon, title_part, desc_part, ld_types in pages:
+        code, page = fetch(base, path)
+        head = page[: page.find("</head>")]
+        label = f"SEO {path}"
+        if code != 200:
+            failures.append(f"{label}: 상태 {code}")
+            continue
+        title = re.search(r"<title>(.*?)</title>", head)
+        desc = re.search(r'<meta name="description" content="(.*?)"', head)
+        link = re.search(r'<link rel="canonical" href="(.*?)"', head)
+        robots = re.search(r'<meta name="robots" content="(.*?)"', head)
+        if not title or title_part not in html.unescape(title.group(1)):
+            failures.append(f"{label}: 제목에 '{title_part}' 없음 ({title and html.unescape(title.group(1))})")
+        if not desc or desc_part not in html.unescape(desc.group(1)):
+            failures.append(f"{label}: 설명에 '{desc_part}' 없음")
+        got = urllib.parse.urlsplit(html.unescape(link.group(1))) if link else None
+        got_path = (got.path or "/") + (f"?{got.query}" if got and got.query else "") if got else None
+        if got_path != canon:
+            failures.append(f"{label}: 정규 주소 {got_path} (기대 {canon})")
+        want = "index, follow" if indexable else "noindex, nofollow"
+        if not robots or robots.group(1) != want:
+            failures.append(f"{label}: robots meta {robots and robots.group(1)} (기대 {want})")
+        types: list[str] = []
+        for raw in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S):
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError:
+                failures.append(f"{label}: JSON-LD를 읽을 수 없음")
+                continue
+            types += [o.get("@type") for o in (data if isinstance(data, list) else [data])]
+        for t in ["WebSite", *ld_types]:
+            if t not in types:
+                failures.append(f"{label}: JSON-LD {t} 없음 ({types})")
+        if len(re.findall(r"<h1[ >]", page)) != 1:
+            failures.append(f"{label}: h1이 하나가 아님")
+    code, robots_txt = fetch(base, "/robots.txt")
+    if indexable and ("Allow: /" not in robots_txt or "Disallow: /api/" not in robots_txt):
+        failures.append(f"robots.txt: 공개판인데 허용 규칙이 없음 ({robots_txt.strip()!r})")
+    if not indexable and ("Disallow: /\n" not in robots_txt + "\n" or "Allow" in robots_txt):
+        failures.append(f"robots.txt: 로컬판인데 전부 막지 않음 ({robots_txt.strip()!r})")
+    code, llms = fetch(base, "/llms.txt")
+    if code != 200 or "# 기록실" not in llms or "/analysis/three_outcomes" not in llms:
+        failures.append(f"llms.txt: 상태 {code} 또는 내용 없음")
+    return len(pages) + 2
+
 
 def savant_available() -> bool:
     """파이프라인이 Savant 지표를 만들었는지 (만들었으면 앱도 그 컬럼을 그린다)."""
@@ -527,6 +595,9 @@ def main() -> int:
             failures.append(f"공개판 노출 {path}: '{text}' 있음")
     if forbidden:
         print(f"  노출 금지 문구 {len(forbidden)}건 확인")
+
+    n_seo = check_seo(base, args.edition, kbo_on, failures)
+    print(f"  검색·답변 엔진 구조 {n_seo}건 확인")
 
     for f in failures:
         print(f"  ✗ {f}")

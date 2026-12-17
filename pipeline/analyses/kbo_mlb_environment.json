@@ -54,15 +54,15 @@
   "stats": [
     {
       "key": "k_gap_latest",
-      "label": "삼진% 차이 (MLB − KBO, %p)",
-      "format": "pct",
+      "label": "삼진% 차이 (MLB − KBO)",
+      "format": "pctp",
       "description": "두 리그가 모두 있는 최근 시즌",
       "sql": "SELECT m.k_pct - k.k_pct FROM analysis_kbo_mlb_environment m JOIN analysis_kbo_mlb_environment k USING (yearID) WHERE m.lgID = 'MLB' AND k.lgID = 'KBO' ORDER BY yearID DESC LIMIT 1"
     },
     {
       "key": "k_gap_2000",
-      "label": "삼진% 차이 (2000, %p)",
-      "format": "pct",
+      "label": "삼진% 차이 (2000)",
+      "format": "pctp",
       "sql": "SELECT m.k_pct - k.k_pct FROM analysis_kbo_mlb_environment m JOIN analysis_kbo_mlb_environment k USING (yearID) WHERE m.lgID = 'MLB' AND k.lgID = 'KBO' AND yearID = 2000"
     },
     {

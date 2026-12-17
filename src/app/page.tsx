@@ -4,9 +4,16 @@ import { HomeDiscovery } from "@/components/HomeDiscovery";
 import { getAnalysisTopics, getHeadlineStat, formatAnalysisValue } from "@/lib/analysis";
 import { SITE_NAME } from "@/lib/site";
 import { isKboEnabled } from "@/lib/leagues";
+import { pageMetadata, SITE_DESCRIPTION } from "@/lib/seo";
+import type { Metadata } from "next";
 
 // 분석 결과(파이프라인 출력)를 보여 주므로 빌드 때 고정하지 않는다 (analysis 페이지와 같은 이유)
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  ...pageMetadata({ title: SITE_NAME, description: SITE_DESCRIPTION, path: "/" }),
+  title: { absolute: `${SITE_NAME} — MLB·니그로리그 기록과 세이버메트릭스 분석` },
+};
 
 const SECTIONS = [
   { href: "/leaders", title: "리더보드", desc: "시즌·통산 부문별 순위" },

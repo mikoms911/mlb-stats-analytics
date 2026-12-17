@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { PlayerSearch } from "@/components/PlayerSearch";
 import { getLeague, getMlbPlayerForKbo, playerHref } from "@/lib/leagues";
 import { formatAvg, formatRate2 } from "@/lib/stats";
@@ -8,7 +9,11 @@ import { formatAvg, formatRate2 } from "@/lib/stats";
 // KBO 기록실 첫 화면. 데이터가 실행 중에 생기거나 바뀌므로(수집·파이프라인) 빌드 때 고정하지 않는다
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "KBO 기록실" };
+export const metadata: Metadata = pageMetadata({
+  title: "KBO 기록실",
+  description: "KBO 리그 선수·구단 기록과 리더보드. MLB 기록실과 같은 화면 규칙으로 보고, 두 리그를 모두 뛴 선수는 서로 연결한다.",
+  path: "/kbo",
+});
 
 /** 최근 시즌 부문 1위 카드 */
 const HEADLINE: { group: "batting" | "pitching"; key: string; label: string; fmt?: (v: number) => string }[] = [

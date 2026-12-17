@@ -67,10 +67,11 @@ GRAINS: dict[str, list[str]] = {
 #   int · dec1 · rate2 · avg · pct : 숫자 (사용자 지표와 같은 뜻)
 #   year    : 연도 (천 단위 쉼표 없이)
 #   signed1 : 부호를 붙인 소수 첫째 자리 (+5.2)
+#   pctp    : 비율끼리의 차이, 부호를 붙인 %포인트 (0.025 → +2.5%p)
 #   player  : 값이 playerID → 선수 이름 링크
 #   flag    : 1이면 ✓, 0·빈 칸이면 공백
 #   text    : 짧은 코드(포지션·리그 등). 쉼표·따옴표 금지
-FORMATS = {"int", "year", "dec1", "rate2", "avg", "pct", "signed1", "player", "flag", "text"}
+FORMATS = {"int", "year", "dec1", "rate2", "avg", "pct", "pctp", "signed1", "player", "flag", "text"}
 NUMERIC_FORMATS = FORMATS - {"player", "text"}
 # 분석 컬럼은 기록표 컬럼과 이름 공간이 따로라 대문자 시작(W·L 등)도 허용한다
 KEY_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")

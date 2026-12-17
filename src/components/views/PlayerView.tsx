@@ -8,6 +8,8 @@ import { RecordPlayerView } from "@/components/RecordPlayerView";
 import { CareerSummary } from "@/components/CareerSummary";
 import { PlayerHonors } from "@/components/PlayerHonors";
 import { SplitsTable } from "@/components/SplitsTable";
+import { JsonLd } from "@/components/JsonLd";
+import { playerJsonLd } from "@/lib/seoPages";
 import {
   getKboOfficialHref,
   getKboPlayerForMlb,
@@ -144,6 +146,7 @@ export function PlayerView({
 
   return (
     <main className="w-full max-w-5xl mx-auto px-4 py-8">
+      <JsonLd data={playerJsonLd(leagueId, id)} />
       <RecordPlayerView playerID={id} league={leagueId} />
       <PlayerHeader
         bio={bio}

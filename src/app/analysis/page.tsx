@@ -1,12 +1,17 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getAnalysisTopics, getHeadlineStat, formatAnalysisValue, topicAnchor } from "@/lib/analysis";
 
 // 파이프라인을 다시 돌리면 목록이 바뀐다 → 빌드 때 고정하지 않고 요청 때 그린다
 // (서버는 첫 요청에 파일을 캐시하므로 파이프라인 재실행 후에는 서버 재시작)
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "분석" };
+export const metadata: Metadata = pageMetadata({
+  title: "분석",
+  description: "질문 하나에 결과 표 하나 — 시대별 홈런·삼진, WAR 검증, 사이드암 투수, 베테랑 반등 등 MLB 기록으로 답한 분석. 모든 분석은 알려진 기준값과 대조해 통과한 것만 싣는다.",
+  path: "/analysis",
+});
 
 export default function AnalysisIndexPage() {
   const topics = getAnalysisTopics();

@@ -254,9 +254,9 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 
 | 필드 | 설명 |
 |---|---|
-| `id`, `title`, `summary`, `description` | 목록 카드·페이지 머리말·'방법' 절에 그대로 나온다 |
+| `id`, `title`, `summary`, `description` | 목록 카드·페이지 머리말·'방법' 절에 그대로 나온다. `title`은 **질문**으로 쓸 것 — 검색 결과 제목이 된다(`docs/seo.md`) |
 | `grain`, `sql`, `params` | 위 설명. `params`는 SQL·views·stats·checks의 `{이름}`에 치환 |
-| `columns[]` | `key` · `label` · `format` · `description`(헤더 툴팁). 형식: `int` `year` `dec1` `rate2` `avg` `pct` `signed1`(+5.2) `player`(값이 playerID → 이름 링크) `flag`(1 → ✓) `text`(짧은 코드, 쉼표 금지) |
+| `columns[]` | `key` · `label` · `format` · `description`(헤더 툴팁). 형식: `int` `year` `dec1` `rate2` `avg` `pct` `pctp`(비율 차이 0.025 → +2.5%p) `signed1`(+5.2) `player`(값이 playerID → 이름 링크) `flag`(1 → ✓) `text`(짧은 코드, 쉼표 금지) |
 | `views[]` | 탭 하나 = `id` · `label` · `where` · `order_by` · `limit`(≤200) · `description`. 파이프라인이 뷰마다 CSV로 내보낸다 |
 | `stats[]` | 요약 수치 카드: `key` · `label` · `format` · `sql`(값 하나) · `description` |
 | `checks[]` | 위반 행을 돌려주는 `sql`. **`reference: true`(알려진 값과 대조) 검사가 최소 1개 없으면 정의를 거부한다** |
@@ -264,7 +264,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | `order` | 분석 목록 순서(작을수록 앞, 기본 100) |
 | `charts[]` | 시계열 선 그래프(선택). 아래 '그래프' 참고 |
 | `topic` | 주제 묶음(분석 목록·사이트맵의 절, 기본 '기타'). 절 순서는 그 주제 분석들의 가장 작은 `order` |
-| `headline` | 목록 카드·홈에 크게 보일 요약 수치 key(선택). 비우면 첫 비율·소수 값 |
+| `headline` | 목록 카드·홈에 크게 보일 요약 수치 key(선택). 비우면 첫 비율·소수 값. 제목(질문)의 **답**이 되는 수치를 고를 것 — 검색 결과 설명·`/llms.txt` 첫머리가 된다 |
 
 **그래프(`charts[]`)** — 표 위에 선 그래프를 그린다. 앱 코드는 고치지 않는다(`components/AnalysisLineChart.tsx`가 공통).
 

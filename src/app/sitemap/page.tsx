@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import { getActiveFranchises, getFranchiseCurrentName, getPlayerBio } from "@/lib/lahman";
 import { getAvailableYears, getSeasonLeagues } from "@/lib/leaders";
 import { getAnalysisTopics, topicAnchor } from "@/lib/analysis";
@@ -10,7 +11,11 @@ import { getLeague } from "@/lib/leagues";
 // 사이트맵: 모든 화면을 한 장에. 분석 목록·용어집 절은 파이프라인 출력에 따라 바뀌므로 요청 때 그린다
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "사이트맵" };
+export const metadata: Metadata = pageMetadata({
+  title: "사이트맵",
+  description: "기록실의 모든 화면 — 리더보드·구단·분석 주제·용어집·자주 찾는 선수로 가는 길.",
+  path: "/sitemap",
+});
 
 // 자주 찾는 선수 — 기록표의 여러 경우(타격·투구·수비 다 있음, 트레이드, 니그로리그 등)를 고루 보여 준다
 const FEATURED_PLAYERS = [

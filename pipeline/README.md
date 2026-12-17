@@ -260,7 +260,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | `views[]` | 탭 하나 = `id` · `label` · `where` · `order_by` · `limit`(≤200) · `description`. 파이프라인이 뷰마다 CSV로 내보낸다 |
 | `stats[]` | 요약 수치 카드: `key` · `label` · `format` · `sql`(값 하나) · `description` |
 | `checks[]` | 위반 행을 돌려주는 `sql`. **`reference: true`(알려진 값과 대조) 검사가 최소 1개 없으면 정의를 거부한다** |
-| `requires` | 필요한 외부 데이터 테이블(없으면 건너뜀) |
+| `requires` | 필요한 자료(없으면 건너뜀): 외부 데이터 테이블(`player_ids`·`savant_bat` 등)·`pbp`(Retrosheet)·`kbo`(KBO 기록 — 로컬 열람판, `run.py --league kbo` 출력이 있을 때만. `kbo_batting`·`kbo_pitching`·`kbo_people`·`kbo_seasons`·`kbo_batting_plus`·`kbo_pitching_plus`) |
 | `order` | 분석 목록 순서(작을수록 앞, 기본 100) |
 | `charts[]` | 시계열 선 그래프(선택). 아래 '그래프' 참고 |
 | `topic` | 주제 묶음(분석 목록·사이트맵의 절, 기본 '기타'). 절 순서는 그 주제 분석들의 가장 작은 `order` |
@@ -660,6 +660,7 @@ pipeline/.venv/Scripts/python -I pipeline/run.py --league kbo     # data/kbo →
 | `run.py --league kbo` | `sql_kbo/01_staging.sql` + MLB와 같은 `sql/02–04` → OPS+·wOBA·wRC+·ERA+·FIP. 사용자 지표·분석·WAR은 돌리지 않는다 |
 | `kbo_checks.py` | 완전성(2014년~ full, 2000–13 core) · 공식 리그 승수 합 · 완전한 시즌 팀 성적(승 합 = 패 합, 승+패+무 = 경기 수) · 무결성(리그 FIP = 리그 ERA 등) · **KBO 공식 기록실 기준값**(선수 시즌 30건·팀 승패무 8건). 2026 투수 쪽과 공식 합계의 차이를 출력한다 |
 | `sql_kbo/02b_batting_full_only.sql` | 보강 시즌의 타격 리그 평균을 지운다(볼넷이 비어 있다) — 투구 평균은 남겨 ERA+·FIP는 낸다 |
+| KBO·MLB 비교 분석 | MLB `run.py`가 `data/kbo`·`data/derived/kbo`를 `kbo_*` 테이블로 올려 `requires: ["kbo"]` 분석(`analyses/kbo_mlb_*`)을 만든다. **`--league kbo`를 먼저** 돌릴 것. 공개판은 건너뛴다. 상세 `docs/kbo.md` 'KBO·MLB 비교 분석' |
 
 정규화 규칙 (지키지 않으면 조용히 틀린다)
 - **선수 ID = KBO 공식 선수 ID**(MyKBO 페이지의 koreabaseball.com 링크). 같은 KBO ID가 두 페이지에 있으면 멈춘다

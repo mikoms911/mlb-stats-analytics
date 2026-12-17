@@ -1,0 +1,95 @@
+{
+  "id": "kbo_mlb_hitters",
+  "order": 210,
+  "topic": "KBO와 MLB",
+  "headline": "gain_mlb_to_kbo",
+  "title": "MLB와 KBO를 모두 뛴 타자: 같은 선수의 OPS+는 얼마나 달라지나",
+  "summary": "두 리그에서 모두 100타석 이상 친 타자의 리그별 OPS+를 나란히 놓고, 리그를 옮길 때 OPS+가 평균 얼마나 바뀌는지 본다",
+  "description": "OPS+는 그 리그 평균을 100으로 둔 값이라, 같은 선수가 두 리그에서 받은 OPS+의 차이가 두 리그 수준 차이를 가늠하는 잣대가 된다. 각 리그 OPS+는 시즌 OPS+를 타석으로 가중 평균했다. MLB는 모든 시즌(구장 보정 포함), KBO는 2014년 이후 완전한 시즌만(보강 시즌 2000–13은 타격 리그 평균이 없어 OPS+가 없다, 구장 보정 없음) — 그래서 강정호처럼 KBO 경력 대부분이 2013년 이전인 선수는 2014년 한 시즌으로만 비교된다. 각 리그에서 OPS+가 있는 시즌 합계 100타석 이상인 선수만, 투수가 타격한 시즌은 뺐다. 차이는 늘 'KBO − MLB'다. 요약 수치는 두 리그 타석 중 작은 쪽을 가중치로 한 평균이다. 해석 주의: (1) 선택 편향 — KBO 구단은 MLB 경력이 짧거나 부진한 타자 가운데 잘할 것 같은 선수를 고르고, KBO에서 성공해야 MLB로 간다. (2) 평균 회귀 — 앞 리그에서 운이 좋았던 선수는 옮긴 뒤 떨어져 보인다. (3) 나이 — 대개 앞 리그 기록이 더 젊을 때다. 방향이 반대인 두 집단(MLB→KBO, KBO→MLB)이 비슷한 차이를 보이면 이런 편향보다 리그 수준 차이가 크다는 뜻이다. 선수 연결은 Wikidata 공식 ID 대응, 없으면 생년월일·이름이다. 로컬 열람판 전용.",
+  "grain": "player_career",
+  "sql": "kbo_mlb_hitters.sql",
+  "requires": ["kbo"],
+  "columns": [
+    { "key": "direction", "label": "방향", "format": "text", "description": "먼저 뛴 리그 → 나중 리그 (첫 타격 시즌 기준)" },
+    { "key": "mlb_first", "label": "MLB 첫해", "format": "year" },
+    { "key": "mlb_last", "label": "MLB 끝해", "format": "year" },
+    { "key": "kbo_first", "label": "KBO 첫해", "format": "year" },
+    { "key": "kbo_last", "label": "KBO 끝해", "format": "year" },
+    { "key": "mlb_PA", "label": "MLB 타석", "format": "int", "description": "OPS+가 있는 시즌 합" },
+    { "key": "mlb_OPSplus", "label": "MLB OPS+", "format": "int", "description": "시즌 OPS+의 타석 가중 평균 (구장 보정)" },
+    { "key": "kbo_PA", "label": "KBO 타석", "format": "int", "description": "OPS+가 있는 시즌(2014–) 합" },
+    { "key": "kbo_OPSplus", "label": "KBO OPS+", "format": "int", "description": "시즌 OPS+의 타석 가중 평균 (구장 보정 없음)" },
+    { "key": "ops_plus_diff", "label": "차이", "format": "signed1", "description": "KBO OPS+ − MLB OPS+" },
+    { "key": "weight_PA", "label": "비교 타석", "format": "int", "description": "두 리그 타석 중 작은 쪽 — 요약 평균의 가중치" },
+    { "key": "mlb_hr_pct", "label": "MLB 홈런%", "format": "pct" },
+    { "key": "kbo_hr_pct", "label": "KBO 홈런%", "format": "pct" },
+    { "key": "mlb_k_pct", "label": "MLB 삼진%", "format": "pct" },
+    { "key": "kbo_k_pct", "label": "KBO 삼진%", "format": "pct" },
+    { "key": "mlb_bb_pct", "label": "MLB 볼넷%", "format": "pct" },
+    { "key": "kbo_bb_pct", "label": "KBO 볼넷%", "format": "pct" }
+  ],
+  "views": [
+    { "id": "to_kbo", "label": "MLB → KBO", "where": "direction = 'MLB→KBO'", "order_by": "weight_PA DESC", "limit": 120 },
+    { "id": "to_mlb", "label": "KBO → MLB", "where": "direction = 'KBO→MLB'", "order_by": "weight_PA DESC", "limit": 50 },
+    { "id": "gap", "label": "차이 큰 순", "order_by": "ops_plus_diff DESC", "limit": 30 }
+  ],
+  "stats": [
+    {
+      "key": "gain_mlb_to_kbo",
+      "label": "MLB→KBO OPS+ 변화",
+      "format": "signed1",
+      "description": "KBO OPS+ − MLB OPS+, 비교 타석 가중 평균",
+      "sql": "SELECT SUM(ops_plus_diff * weight_PA) / SUM(weight_PA) FROM analysis_kbo_mlb_hitters WHERE direction = 'MLB→KBO'"
+    },
+    {
+      "key": "gap_kbo_to_mlb",
+      "label": "KBO→MLB OPS+ 차이",
+      "format": "signed1",
+      "description": "KBO OPS+ − MLB OPS+ (KBO 먼저 뛴 선수), 비교 타석 가중 평균",
+      "sql": "SELECT SUM(ops_plus_diff * weight_PA) / SUM(weight_PA) FROM analysis_kbo_mlb_hitters WHERE direction = 'KBO→MLB'"
+    },
+    {
+      "key": "n_to_kbo",
+      "label": "MLB→KBO 타자 수",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_kbo_mlb_hitters WHERE direction = 'MLB→KBO'"
+    },
+    {
+      "key": "n_to_mlb",
+      "label": "KBO→MLB 타자 수",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_kbo_mlb_hitters WHERE direction = 'KBO→MLB'"
+    },
+    {
+      "key": "median_to_kbo",
+      "label": "MLB→KBO 변화 (중앙값)",
+      "format": "signed1",
+      "sql": "SELECT MEDIAN(ops_plus_diff) FROM analysis_kbo_mlb_hitters WHERE direction = 'MLB→KBO'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "테임즈: MLB 2011 데뷔 → KBO NC 2014–2016 → MLB 복귀. 2015년 타율 .381·47홈런·40도루(KBO 첫 40-40)",
+      "sql": "SELECT playerID FROM analysis_kbo_mlb_hitters WHERE playerID = 'thameer01' AND NOT (direction = 'MLB→KBO' AND mlb_first = 2011 AND kbo_first = 2014 AND kbo_last = 2016 AND mlb_last >= 2017) UNION ALL SELECT 'thameer01 없음' WHERE NOT EXISTS (SELECT 1 FROM analysis_kbo_mlb_hitters WHERE playerID = 'thameer01') UNION ALL SELECT 'thameer01 2015' WHERE NOT EXISTS (SELECT 1 FROM kbo_batting b JOIN kbo_people p ON p.playerID = b.playerID WHERE p.lahmanID = 'thameer01' AND b.yearID = 2015 AND b.HR = 47 AND b.SB = 40 AND ROUND(b.H / b.AB, 3) = 0.381)"
+    },
+    {
+      "reference": true,
+      "description": "강정호: KBO 2006–2014(2014년 40홈런) → MLB 2015 피츠버그",
+      "sql": "SELECT playerID FROM analysis_kbo_mlb_hitters WHERE playerID = 'kangju01' AND NOT (direction = 'KBO→MLB' AND kbo_first = 2006 AND kbo_last = 2014 AND mlb_first = 2015) UNION ALL SELECT 'kangju01 없음' WHERE NOT EXISTS (SELECT 1 FROM analysis_kbo_mlb_hitters WHERE playerID = 'kangju01') UNION ALL SELECT 'kangju01 2014' WHERE NOT EXISTS (SELECT 1 FROM kbo_batting b JOIN kbo_people p ON p.playerID = b.playerID WHERE p.lahmanID = 'kangju01' AND b.yearID = 2014 AND b.HR = 40)"
+    },
+    {
+      "reference": true,
+      "description": "이대호: KBO 2001 데뷔, MLB는 2016 시애틀 한 시즌 — OPS+가 없는 KBO 보강 시즌도 '먼저 뛴 리그' 판정에는 들어간다",
+      "sql": "SELECT playerID FROM analysis_kbo_mlb_hitters WHERE playerID = 'leeda02' AND NOT (direction = 'KBO→MLB' AND kbo_first = 2001 AND mlb_first = 2016 AND mlb_last = 2016) UNION ALL SELECT 'leeda02 없음' WHERE NOT EXISTS (SELECT 1 FROM analysis_kbo_mlb_hitters WHERE playerID = 'leeda02')"
+    },
+    {
+      "description": "두 리그 모두 100타석 이상, OPS+는 값이 있고 −100–400 범위, 차이는 KBO − MLB",
+      "sql": "SELECT playerID FROM analysis_kbo_mlb_hitters WHERE mlb_PA < 100 OR kbo_PA < 100 OR mlb_OPSplus IS NULL OR kbo_OPSplus IS NULL OR mlb_OPSplus NOT BETWEEN -100 AND 400 OR kbo_OPSplus NOT BETWEEN -100 AND 400 OR ABS(ops_plus_diff - (kbo_OPSplus - mlb_OPSplus)) > 1e-9"
+    },
+    {
+      "description": "MLB 선수 ID 하나에 KBO 선수 하나만 이어진다 (연결 중복이면 두 KBO 선수 기록이 섞인다)",
+      "sql": "SELECT lahmanID FROM kbo_people WHERE lahmanID IS NOT NULL GROUP BY lahmanID HAVING COUNT(*) > 1"
+    }
+  ]
+}

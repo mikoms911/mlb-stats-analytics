@@ -132,6 +132,35 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
     print(f"  → {info.relative_to(APP_DIR).as_posix()}  ({edition['edition']})")
 
 
+def load_kbo_for_analyses(con: duckdb.DuckDBPyConnection) -> bool:
+    """KBO·MLB 비교 분석용: KBO 정규화 결과(data/kbo)와 검증을 통과한 KBO 파생값(data/derived/kbo)을
+    kbo_* 테이블로 올린다. 로컬 열람판 전용 — 공개판은 부르지 않는다(MyKBO 약관: 재배포 금지).
+
+    파생값은 `run.py --league kbo` 가 검증을 통과했을 때만 쓰이므로, 그 출력이 있어야 켠다.
+    KBO 선수 ID는 숫자라 VARCHAR로 맞춘다. MLB 선수와는 kbo_people.lahmanID로 잇는다.
+    """
+    kbo_dir = APP_DIR / "data" / "kbo"
+    kbo_derived = APP_DIR / "data" / "derived" / "kbo"
+    files = {
+        "kbo_batting": kbo_dir / "Batting.csv",
+        "kbo_pitching": kbo_dir / "Pitching.csv",
+        "kbo_people": kbo_dir / "People.csv",
+        "kbo_seasons": kbo_dir / "Seasons.csv",
+        "kbo_batting_plus": kbo_derived / "batting_plus.csv",
+        "kbo_pitching_plus": kbo_derived / "pitching_plus.csv",
+    }
+    if not all(p.exists() for p in files.values()):
+        return False
+    for table, path in files.items():
+        con.execute(f"CREATE OR REPLACE TABLE {table} AS SELECT * FROM read_csv('{path.as_posix()}', header = true, "
+                    "auto_detect = true, types = {'playerID': 'VARCHAR'})"
+                    if table != "kbo_seasons" else
+                    f"CREATE OR REPLACE TABLE {table} AS SELECT * FROM read_csv('{path.as_posix()}', header = true)")
+    con.execute("CREATE OR REPLACE TABLE kbo_people AS SELECT * REPLACE (CAST(lahmanID AS VARCHAR) AS lahmanID) "
+                "FROM kbo_people")
+    return True
+
+
 def run_kbo(args: argparse.Namespace) -> int:
     """KBO: data/kbo(pipeline/kbo.py 출력) → data/derived/kbo. 로컬 열람판 전용(공개판에는 KBO 기록이 없다).
 
@@ -256,11 +285,18 @@ def main() -> int:
     print(f"  {'✓ Retrosheet plays: RE24·WPA·LI' if has_pbp else '· Retrosheet plays 없음 (fetch_retrosheet.py 미실행)'}"
           + (f"  ({pbp.last_source} {time.perf_counter() - started:.1f}s)" if has_pbp else ""))
 
+    # KBO 기록(로컬 열람판 + run.py --league kbo 출력이 있을 때만) → KBO·MLB 비교 분석(requires: kbo)
+    if not args.public and load_kbo_for_analyses(con):
+        available = available | {"kbo"}
+        print("  ✓ KBO 기록: 비교 분석용 적재 (data/kbo · data/derived/kbo)")
+    elif not args.public:
+        print("  · KBO 기록 없음 — KBO·MLB 비교 분석 건너뜀 (pipeline/kbo.py → run.py --league kbo 먼저)")
+
     defs = []
     for d in metrics.load_defs():
         missing = [t for t in d.requires if t not in available]
         if missing:
-            print(f"  · metrics/{d.id} 건너뜀 — 외부 데이터 없음: {', '.join(missing)}")
+            print(f"  · metrics/{d.id} 건너뜀 — 필요한 자료 없음: {', '.join(missing)}")
             continue
         started = time.perf_counter()
         metrics.build(con, d)
@@ -271,7 +307,7 @@ def main() -> int:
     for a in analyses.load_defs():
         missing = [t for t in a.requires if t not in available]
         if missing:
-            print(f"  · analyses/{a.id} 건너뜀 — 외부 데이터 없음: {', '.join(missing)}")
+            print(f"  · analyses/{a.id} 건너뜀 — 필요한 자료 없음: {', '.join(missing)}")
             continue
         started = time.perf_counter()
         analyses.build(con, a)
@@ -282,7 +318,7 @@ def main() -> int:
     t0 = time.perf_counter()
     results = [checks.run_all(con)]
     t1 = time.perf_counter()
-    results.append(external.check(con, available - {"pbp"}))   # pbp는 외부(Savant·Chadwick) 검사 대상이 아니다
+    results.append(external.check(con, available - {"pbp", "kbo"}))   # pbp·kbo는 외부(Savant·Chadwick) 검사 대상이 아니다
     if has_splits:
         results.append(retrosplits.check(con))
     if has_pbp:

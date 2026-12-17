@@ -1,0 +1,117 @@
+{
+  "id": "kbo_mlb_environment",
+  "order": 200,
+  "topic": "KBO와 MLB",
+  "headline": "k_gap_latest",
+  "title": "KBO와 MLB의 리그 환경: 득점·홈런·삼진은 어떻게 달랐나",
+  "summary": "2000년 이후 두 리그의 경기당 득점·타율·홈런·삼진·볼넷을 같은 정의로 연도별로 나란히 본다",
+  "description": "두 리그를 같은 식으로 냈다. 타석은 MLB가 타수+볼넷+사구+희생번트+희생플라이(미기록 0), KBO는 원본의 공식 타석이다. 삼진·볼넷·사구·실점·자책은 투구 기록 합계(KBO 타격 기록은 2002–13 보강 시즌에 볼넷·삼진이 일부 비어 있지만 투구 기록은 2000년부터 다 있다), 안타·홈런·타수·루타는 타격 기록 합계다. 경기당 득점은 실점 합을 팀 경기 수 합으로 나눈 한 팀 기준 값이다. MLB는 AL·NL 합계, KBO는 리그 전체 선수가 있는 2000년 이후만(1982–99는 일부 선수뿐). 출루율은 희생플라이가 다 있는 시즌만 낸다(KBO 2000–01 '—'). 볼넷에는 고의사구가 들어 있다. 2020년 MLB는 60경기 단축 시즌이다. KBO 2026 투구 기록은 공식 합계보다 삼진 8개·볼넷 6개가 적다(원본 차이, 비율로는 0.1%p 미만). 리그 환경 비교일 뿐 수준 비교가 아니다 — 두 리그 선수 수준 차이는 'MLB와 KBO를 모두 뛴 타자·투수' 분석에서 같은 선수로 본다. 로컬 열람판 전용(KBO 기록은 MyKBO Stats 개인 열람 조건).",
+  "grain": "league_season",
+  "sql": "kbo_mlb_environment.sql",
+  "requires": ["kbo"],
+  "columns": [
+    { "key": "PA", "label": "타석", "format": "int" },
+    { "key": "r_per_g", "label": "경기당 득점", "format": "rate2", "description": "실점 합 ÷ 팀 경기 수 합 (한 팀 기준)" },
+    { "key": "ba", "label": "타율", "format": "avg" },
+    { "key": "obp", "label": "출루율", "format": "avg", "description": "(안타+볼넷+사구) ÷ (타수+볼넷+사구+희생플라이)" },
+    { "key": "slg", "label": "장타율", "format": "avg" },
+    { "key": "hr_pct", "label": "홈런%", "format": "pct", "description": "홈런 ÷ 타석" },
+    { "key": "k_pct", "label": "삼진%", "format": "pct", "description": "삼진(투구 기록 합) ÷ 타석" },
+    { "key": "bb_pct", "label": "볼넷%", "format": "pct", "description": "볼넷(고의사구 포함, 투구 기록 합) ÷ 타석" },
+    { "key": "era", "label": "평균자책점", "format": "rate2", "description": "리그 전체 자책 × 9 ÷ 이닝" }
+  ],
+  "charts": [
+    {
+      "id": "runs",
+      "title": "경기당 득점 (한 팀 기준)",
+      "x": "yearID",
+      "series": ["r_per_g"],
+      "group_by": "lgID",
+      "group_labels": { "MLB": "MLB", "KBO": "KBO" }
+    },
+    {
+      "id": "hr",
+      "title": "타석당 홈런",
+      "x": "yearID",
+      "series": ["hr_pct"],
+      "group_by": "lgID",
+      "group_labels": { "MLB": "MLB", "KBO": "KBO" }
+    },
+    {
+      "id": "k",
+      "title": "타석당 삼진",
+      "x": "yearID",
+      "series": ["k_pct"],
+      "group_by": "lgID",
+      "group_labels": { "MLB": "MLB", "KBO": "KBO" }
+    }
+  ],
+  "views": [
+    { "id": "kbo", "label": "KBO 연도별", "where": "lgID = 'KBO'", "order_by": "yearID DESC", "limit": 50 },
+    { "id": "mlb", "label": "MLB 연도별", "where": "lgID = 'MLB'", "order_by": "yearID DESC", "limit": 50 },
+    { "id": "runs", "label": "득점 많은 시즌", "order_by": "r_per_g DESC", "limit": 20 }
+  ],
+  "stats": [
+    {
+      "key": "k_gap_latest",
+      "label": "삼진% 차이 (MLB − KBO, %p)",
+      "format": "pct",
+      "description": "두 리그가 모두 있는 최근 시즌",
+      "sql": "SELECT m.k_pct - k.k_pct FROM analysis_kbo_mlb_environment m JOIN analysis_kbo_mlb_environment k USING (yearID) WHERE m.lgID = 'MLB' AND k.lgID = 'KBO' ORDER BY yearID DESC LIMIT 1"
+    },
+    {
+      "key": "k_gap_2000",
+      "label": "삼진% 차이 (2000, %p)",
+      "format": "pct",
+      "sql": "SELECT m.k_pct - k.k_pct FROM analysis_kbo_mlb_environment m JOIN analysis_kbo_mlb_environment k USING (yearID) WHERE m.lgID = 'MLB' AND k.lgID = 'KBO' AND yearID = 2000"
+    },
+    {
+      "key": "kbo_runs_peak",
+      "label": "KBO 득점 최고 시즌",
+      "format": "year",
+      "sql": "SELECT yearID FROM analysis_kbo_mlb_environment WHERE lgID = 'KBO' ORDER BY r_per_g DESC LIMIT 1"
+    },
+    {
+      "key": "kbo_ba_latest",
+      "label": "KBO 타율 (최근 시즌)",
+      "format": "avg",
+      "sql": "SELECT ba FROM analysis_kbo_mlb_environment WHERE lgID = 'KBO' ORDER BY yearID DESC LIMIT 1"
+    },
+    {
+      "key": "mlb_ba_latest",
+      "label": "MLB 타율 (최근 시즌)",
+      "format": "avg",
+      "sql": "SELECT ba FROM analysis_kbo_mlb_environment WHERE lgID = 'MLB' ORDER BY yearID DESC LIMIT 1"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "KBO 2026 정규시즌 리그 안타 13,277·홈런 1,366 (KBO 공식 기록실 팀 기록 합계)",
+      "sql": "SELECT yearID, H, HR FROM analysis_kbo_mlb_environment WHERE lgID = 'KBO' AND yearID = 2026 AND (H <> 13277 OR HR <> 1366) UNION ALL SELECT 2026, NULL, NULL WHERE NOT EXISTS (SELECT 1 FROM analysis_kbo_mlb_environment WHERE lgID = 'KBO' AND yearID = 2026)"
+    },
+    {
+      "reference": true,
+      "description": "KBO 시즌 최다 홈런은 2018년 1,756개",
+      "sql": "SELECT yearID, HR FROM analysis_kbo_mlb_environment WHERE lgID = 'KBO' AND ((yearID = 2018 AND HR <> 1756) OR (yearID <> 2018 AND HR >= 1756))"
+    },
+    {
+      "reference": true,
+      "description": "MLB 2019년 홈런 6,776개, 2018년 삼진 41,207 > 안타 41,018",
+      "sql": "SELECT yearID, H, HR, SO FROM analysis_kbo_mlb_environment WHERE lgID = 'MLB' AND ((yearID = 2019 AND HR <> 6776) OR (yearID = 2018 AND (SO <> 41207 OR H <> 41018)))"
+    },
+    {
+      "reference": true,
+      "description": "MLB 경기당 득점 2000년 5.14, 2014년 4.07 (Baseball-Reference 리그 평균)",
+      "sql": "SELECT * FROM (VALUES (2000, 5.14), (2014, 4.07)) r(y, rg) WHERE NOT EXISTS (SELECT 1 FROM analysis_kbo_mlb_environment a WHERE a.lgID = 'MLB' AND a.yearID = r.y AND ROUND(a.r_per_g, 2) = r.rg)"
+    },
+    {
+      "description": "두 리그 모두 2000년부터 빠진 해 없이 한 행씩 (KBO 2000–2026, MLB 2000–Lahman 마지막 해)",
+      "sql": "SELECT g.lg, t.y FROM (VALUES ('KBO'), ('MLB')) g(lg), range(2000, 2026) t(y) WHERE NOT EXISTS (SELECT 1 FROM analysis_kbo_mlb_environment a WHERE a.lgID = g.lg AND a.yearID = t.y)"
+    },
+    {
+      "description": "비율이 상식 범위 안 (삼진% 10–30%, 볼넷% 5–13%, 홈런% 1–5%, 경기당 득점 3.5–6.5)",
+      "sql": "SELECT yearID, lgID FROM analysis_kbo_mlb_environment WHERE k_pct NOT BETWEEN 0.10 AND 0.30 OR bb_pct NOT BETWEEN 0.05 AND 0.13 OR hr_pct NOT BETWEEN 0.01 AND 0.05 OR r_per_g NOT BETWEEN 3.5 AND 6.5 OR k_pct IS NULL OR r_per_g IS NULL"
+    }
+  ]
+}

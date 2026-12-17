@@ -105,6 +105,8 @@ data/lahman/*.csv
   타자 쪽만 공식 리그 합계로 확인하고 투수 쪽 차이(`Seasons.csv` `pitGap`)는 그대로 둔다
 - **'이 자료에 없음'은 0이 아니다**: 보강 행의 볼넷·선발·완투·완봉, 팀 득실점은 `null`이다. 합계는 하나라도 비면 비우고(`sumAll`·`addAll`),
   볼넷이 없으면 출루율·OPS도 `null`이다(`computeRates`). '그 시대 미기록'(Lahman 옛 시즌, 일부만 더함)과 규칙이 다르니 섞지 말 것
+- **KBO·MLB 비교 분석**(`analyses/kbo_mlb_*`, `requires: ["kbo"]`): MLB `run.py`가 KBO 출력을 `kbo_*` 테이블로 올릴 때만 생긴다 → `run.py --league kbo`를 먼저.
+  공개판에는 없다(`/analysis/kbo_mlb_*` 404). 결과·한계는 `docs/kbo.md` 'KBO·MLB 비교 분석'
 - MLB↔KBO 연결: KBO `People.csv`의 `lahmanID`(Wikidata 공식 ID 대응 → 없으면 생년월일 + 성). 선수 페이지 `CrossLeagueLink`.
   공개판은 KBO 기록 대신 MLB 파이프라인이 만든 `kbo_links.csv`(Wikidata CC0)로 KBO 공식 기록실 링크만 단다
 

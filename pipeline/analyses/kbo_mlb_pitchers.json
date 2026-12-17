@@ -1,0 +1,87 @@
+{
+  "id": "kbo_mlb_pitchers",
+  "order": 220,
+  "topic": "KBO와 MLB",
+  "headline": "gain_mlb_to_kbo",
+  "title": "MLB와 KBO를 모두 뛴 투수: 같은 선수의 ERA+는 얼마나 달라지나",
+  "summary": "두 리그에서 모두 30이닝 이상 던진 투수의 리그별 ERA+와 9이닝당 삼진·볼넷·홈런을 나란히 놓고 비교한다",
+  "description": "ERA+는 그 리그 평균자책점을 100으로 둔 값(높을수록 좋다)이라, 같은 투수가 두 리그에서 받은 ERA+의 차이가 두 리그 수준 차이를 가늠하는 잣대가 된다. 각 리그 ERA+는 시즌 ERA+를 이닝으로 가중 평균했다. MLB는 모든 시즌(구장 보정 포함), KBO는 2000년 이후 보강·완전 시즌(구장 보정 없음). 각 리그에서 ERA+가 있는 시즌 합계 30이닝 이상인 투수만. 차이는 늘 'KBO − MLB'이고, 요약 수치는 두 리그 이닝 중 작은 쪽을 가중치로 한 평균이다. 해석 주의는 타자 분석과 같다 — 선택 편향(KBO 구단은 잘할 것 같은 투수를 고르고, KBO에서 성공해야 MLB로 간다), 평균 회귀, 나이. ERA+는 수비·운의 영향을 크게 받아 OPS+보다 흔들린다. 마무리 투수는 이닝이 적어 극단값이 잘 나온다(오승환 KBO ERA+ 245). '방향'은 첫 투구 시즌으로 정하므로 KBO에서 먼저 뛴 외국인 투수(켈리)도 KBO→MLB다. 로컬 열람판 전용.",
+  "grain": "player_career",
+  "sql": "kbo_mlb_pitchers.sql",
+  "requires": ["kbo"],
+  "columns": [
+    { "key": "direction", "label": "방향", "format": "text", "description": "먼저 뛴 리그 → 나중 리그 (첫 투구 시즌 기준)" },
+    { "key": "mlb_first", "label": "MLB 첫해", "format": "year" },
+    { "key": "mlb_last", "label": "MLB 끝해", "format": "year" },
+    { "key": "kbo_first", "label": "KBO 첫해", "format": "year" },
+    { "key": "kbo_last", "label": "KBO 끝해", "format": "year" },
+    { "key": "mlb_IP", "label": "MLB 이닝", "format": "int", "description": "ERA+가 있는 시즌 합" },
+    { "key": "mlb_ERAplus", "label": "MLB ERA+", "format": "int", "description": "시즌 ERA+의 이닝 가중 평균 (구장 보정)" },
+    { "key": "kbo_IP", "label": "KBO 이닝", "format": "int", "description": "ERA+가 있는 시즌(2000–) 합" },
+    { "key": "kbo_ERAplus", "label": "KBO ERA+", "format": "int", "description": "시즌 ERA+의 이닝 가중 평균 (구장 보정 없음)" },
+    { "key": "era_plus_diff", "label": "차이", "format": "signed1", "description": "KBO ERA+ − MLB ERA+" },
+    { "key": "weight_IP", "label": "비교 이닝", "format": "int", "description": "두 리그 이닝 중 작은 쪽 — 요약 평균의 가중치" },
+    { "key": "mlb_k9", "label": "MLB K/9", "format": "rate2" },
+    { "key": "kbo_k9", "label": "KBO K/9", "format": "rate2" },
+    { "key": "mlb_bb9", "label": "MLB BB/9", "format": "rate2" },
+    { "key": "kbo_bb9", "label": "KBO BB/9", "format": "rate2" },
+    { "key": "mlb_hr9", "label": "MLB HR/9", "format": "rate2" },
+    { "key": "kbo_hr9", "label": "KBO HR/9", "format": "rate2" }
+  ],
+  "views": [
+    { "id": "to_kbo", "label": "MLB → KBO", "where": "direction = 'MLB→KBO'", "order_by": "weight_IP DESC", "limit": 200 },
+    { "id": "to_mlb", "label": "KBO → MLB", "where": "direction = 'KBO→MLB'", "order_by": "weight_IP DESC", "limit": 50 },
+    { "id": "gap", "label": "차이 큰 순", "order_by": "era_plus_diff DESC", "limit": 30 }
+  ],
+  "stats": [
+    {
+      "key": "gain_mlb_to_kbo",
+      "label": "MLB→KBO ERA+ 변화",
+      "format": "signed1",
+      "description": "KBO ERA+ − MLB ERA+, 비교 이닝 가중 평균",
+      "sql": "SELECT SUM(era_plus_diff * weight_IP) / SUM(weight_IP) FROM analysis_kbo_mlb_pitchers WHERE direction = 'MLB→KBO'"
+    },
+    {
+      "key": "gap_kbo_to_mlb",
+      "label": "KBO→MLB ERA+ 차이",
+      "format": "signed1",
+      "description": "KBO ERA+ − MLB ERA+ (KBO 먼저 뛴 투수), 비교 이닝 가중 평균",
+      "sql": "SELECT SUM(era_plus_diff * weight_IP) / SUM(weight_IP) FROM analysis_kbo_mlb_pitchers WHERE direction = 'KBO→MLB'"
+    },
+    {
+      "key": "n_to_kbo",
+      "label": "MLB→KBO 투수 수",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_kbo_mlb_pitchers WHERE direction = 'MLB→KBO'"
+    },
+    {
+      "key": "k9_change",
+      "label": "MLB→KBO K/9 변화",
+      "format": "signed1",
+      "description": "KBO K/9 − MLB K/9, 비교 이닝 가중 평균",
+      "sql": "SELECT SUM((kbo_k9 - mlb_k9) * weight_IP) / SUM(weight_IP) FROM analysis_kbo_mlb_pitchers WHERE direction = 'MLB→KBO'"
+    },
+    {
+      "key": "median_to_kbo",
+      "label": "MLB→KBO 변화 (중앙값)",
+      "format": "signed1",
+      "sql": "SELECT MEDIAN(era_plus_diff) FROM analysis_kbo_mlb_pitchers WHERE direction = 'MLB→KBO'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "류현진: KBO 2006 데뷔(18승 6패·평균자책 2.23·204삼진) → MLB 2013–2023(2019년 평균자책 2.32) → KBO 복귀",
+      "sql": "SELECT playerID FROM analysis_kbo_mlb_pitchers WHERE playerID = 'ryuhy01' AND NOT (direction = 'KBO→MLB' AND kbo_first = 2006 AND mlb_first = 2013 AND mlb_last = 2023 AND kbo_last >= 2024) UNION ALL SELECT 'ryuhy01 없음' WHERE NOT EXISTS (SELECT 1 FROM analysis_kbo_mlb_pitchers WHERE playerID = 'ryuhy01') UNION ALL SELECT 'ryuhy01 2006' WHERE NOT EXISTS (SELECT 1 FROM kbo_pitching b JOIN kbo_people p ON p.playerID = b.playerID WHERE p.lahmanID = 'ryuhy01' AND b.yearID = 2006 AND b.W = 18 AND b.L = 6 AND b.SO = 204 AND ROUND(b.ER * 27.0 / b.IPouts, 2) = 2.23) UNION ALL SELECT 'ryuhy01 2019' WHERE NOT EXISTS (SELECT 1 FROM pitching WHERE playerID = 'ryuhy01' AND yearID = 2019 AND ROUND(ER * 27.0 / IPouts, 2) = 2.32)"
+    },
+    {
+      "reference": true,
+      "description": "켈리: KBO SK 2015–2018 → MLB 2019 애리조나 데뷔",
+      "sql": "SELECT playerID FROM analysis_kbo_mlb_pitchers WHERE playerID = 'kellyme01' AND NOT (direction = 'KBO→MLB' AND kbo_first = 2015 AND kbo_last = 2018 AND mlb_first = 2019) UNION ALL SELECT 'kellyme01 없음' WHERE NOT EXISTS (SELECT 1 FROM analysis_kbo_mlb_pitchers WHERE playerID = 'kellyme01')"
+    },
+    {
+      "description": "두 리그 모두 30이닝 이상, ERA+는 값이 있고 0–500 범위, 차이는 KBO − MLB",
+      "sql": "SELECT playerID FROM analysis_kbo_mlb_pitchers WHERE mlb_IP < 30 OR kbo_IP < 30 OR mlb_ERAplus IS NULL OR kbo_ERAplus IS NULL OR mlb_ERAplus NOT BETWEEN 0 AND 500 OR kbo_ERAplus NOT BETWEEN 0 AND 500 OR ABS(era_plus_diff - (kbo_ERAplus - mlb_ERAplus)) > 1e-9"
+    }
+  ]
+}

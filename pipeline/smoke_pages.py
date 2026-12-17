@@ -314,7 +314,16 @@ KBO_FORBIDDEN = [
     ("/players/ryuhy01", ">HLD</th>"),                     # MLB 투구표에는 홀드 칸이 없다
 ]
 # 공개판: KBO 기록실이 없고, MLB 선수 페이지에는 KBO 공식 기록실 링크만 (Wikidata CC0 연결표)
-PUBLIC_KBO_STATUS = {"/kbo": 404, "/kbo/players/71564": 404, "/kbo/leaders": 404, "/kbo/teams": 404}
+# KBO·MLB 비교 분석(analyses/kbo_mlb_*, requires kbo) — 로컬 열람판에만 있다
+KBO_ANALYSIS_CELLS = [
+    ("/analysis/kbo_mlb_environment", 0, "연도", "2026"),                 # 기본 뷰 = KBO 연도별
+    ("/analysis/kbo_mlb_hitters?view=to_kbo", 0, "선수", "Shin-Soo Choo"),  # 비교 타석 1843 — 가장 많다
+    ("/analysis/kbo_mlb_hitters?view=to_kbo", 1, "KBO 첫해", "2014"),     # 테임즈
+    ("/analysis/kbo_mlb_pitchers?view=to_mlb", 0, "선수", "Hyun Jin Ryu"),
+    ("/analysis/kbo_mlb_pitchers?view=to_mlb", 0, "KBO 첫해", "2006"),
+]
+PUBLIC_KBO_STATUS = {"/kbo": 404, "/kbo/players/71564": 404, "/kbo/leaders": 404, "/kbo/teams": 404,
+                     "/analysis/kbo_mlb_hitters": 404, "/analysis/kbo_mlb_environment": 404}
 PUBLIC_KBO_PAGE_TEXT = [
     ("/players/leeda02", "koreabaseball.com/Record/Player/HitterDetail/Basic.aspx?playerId=71564"),
     ("/players/ryuhy01", "koreabaseball.com/Record/Player/PitcherDetail/Basic.aspx?playerId=76715"),
@@ -416,6 +425,7 @@ def main() -> int:
     elif kbo_data:
         status |= KBO_STATUS
         leaders = leaders + KBO_LEADERS
+        analysis_cells = analysis_cells + KBO_ANALYSIS_CELLS
         page_text = page_text + KBO_PAGE_TEXT
         forbidden = forbidden + KBO_FORBIDDEN
         print("  · KBO 기록실: 상태·리더보드·기록표·연결 검사 포함 (data/kbo)")

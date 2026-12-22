@@ -92,6 +92,9 @@ data/lahman/*.csv
 ### KBO 기록실 (리그 추상화)
 
 설계·결정 이유·진행 상황은 `docs/kbo.md`, 데이터원 조사·이용 조건은 `docs/kbo-data.md`.
+NPB 데이터 후보·수집 방법은 `docs/npb.md`(조사 단계, 구현 없음).
+베이지안 분석(표본 크기·4월 성적·클러치·좌우·다음 시즌 예측·통산 기록 도달 확률)의 모형·채점 결과·함정은 `docs/bayes.md` —
+**`projection.py`·`milestones.py`를 고치기 전에 읽을 것**(도달 확률은 확인용 시점을 모두 써 버렸다 — 2026년 이후 기록으로만 다시 확인할 수 있다).
 
 - `lahman.ts`·`derived.ts`·`leaders.ts`는 **폴더를 받는 공장 함수**(`createRecordSource`·`createDerivedSource`·`createLeaderSource`)다.
   파일 아래의 이름 붙은 함수(`getPlayerBio` 등)는 MLB 한 벌을 그대로 내보낸 것 → MLB 화면 코드는 그대로 쓴다.
@@ -109,7 +112,8 @@ data/lahman/*.csv
 - **KBO 팀 성적은 선수 기록을 더하지 않는다**: 원본(MyKBO·수집본)이 이적 선수의 한 해를 마지막 팀 한 행으로 싣는다 → 선수 합 팀 승패가 틀린다
   (2021 LG 66–56, 공식 72–58–14). 승·패·무·순위는 MyKBO 구단 쪽(`fetch_kbo.py --teams`), **팀 득실점은 내지 않는다**. 로스터도 이적 선수는 마지막 팀에만
 - **2014–2025 MyKBO 오류는 수집본으로 바로잡는다**(가짜 행·두 출처가 섞인 행·야수 투구 누락, `docs/kbo-data.md` 'MyKBO 원본 품질'). 2026은 수집본이 없어
-  타자 쪽만 공식 리그 합계로 확인하고 투수 쪽 차이(`Seasons.csv` `pitGap`)는 그대로 둔다
+  타자 쪽은 공식 리그 합계로 확인하고, 투수 쪽은 1이닝 미만 이닝 표기만 고친다(`kbo.py` `fix_short_innings`). 남은 차이(`Seasons.csv` `pitGap`)는
+  정상인 자책점 차이다. MyKBO에 없는 홍민기 한 줄은 로컬 파일 `data/raw/kbo_manual/pitching.csv`로 채운다(`docs/kbo.md` '2026 투수 기록 대조')
 - **'이 자료에 없음'은 0이 아니다**: 보강 행의 볼넷·선발·완투·완봉, 팀 득실점은 `null`이다. 합계는 하나라도 비면 비우고(`sumAll`·`addAll`),
   볼넷이 없으면 출루율·OPS도 `null`이다(`computeRates`). '그 시대 미기록'(Lahman 옛 시즌, 일부만 더함)과 규칙이 다르니 섞지 말 것
 - **KBO·MLB 비교 분석**(`analyses/kbo_mlb_*`, `requires: ["kbo"]`): MLB `run.py`가 KBO 출력을 `kbo_*` 테이블로 올릴 때만 생긴다 → `run.py --league kbo`를 먼저.

@@ -232,7 +232,10 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 `three_outcomes`(삼진·볼넷·홈런 시계열) · `starter_workload`(완투·경기당 투수·선발 이닝 시계열) ·
 `home_advantage`(홈 승률) · `rule_changes`(2023 규칙 변경: 도루·좌우 BABIP) · `competitive_balance`(Noll–Scully 전력 평준화) ·
 `contact_rebound`(30세 이상 고컨택 타자의 컨택 부진 뒤 wRC+ — 유형별) ·
-`arm_slot_trend`·`arm_slot_compare`·`arm_slot_pitchers`(사이드암·언더핸드, Savant 팔 각도 — 로컬판) · `submarine_history`(언더핸드 투수 100년, 위키백과 명단).
+`arm_slot_trend`·`arm_slot_compare`·`arm_slot_pitchers`(사이드암·언더핸드, Savant 팔 각도 — 로컬판) · `submarine_history`(언더핸드 투수 100년, 위키백과 명단) ·
+`stat_reliability`(지표별 필요한 표본 크기) · `april_start`(4월 타율과 남은 시즌) · `clutch_real`·`platoon_real`(득점권·좌우 차이에서 실력의 몫) ·
+`next_season_bat`·`next_season_pit`·`projection_score`(다음 시즌 예측과 채점) · `milestone_hr`·`milestone_hits`·`milestone_score`(통산 기록 도달 확률과 채점) —
+모형·결과·함정은 `docs/bayes.md`.
 여러 분석이 같은 재료를 쓰면 공통 SQL을 앞에 둔다(`arm_slot_base.sql` → `arm_slot_ps`).
 공개 사이트 기준값 파일은 `pipeline/reference/`에 두고 SQL에서 `'{reference_dir}/파일.csv'`로 읽는다(출처는 그 폴더 README).
 
@@ -260,7 +263,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | `views[]` | 탭 하나 = `id` · `label` · `where` · `order_by` · `limit`(≤200) · `description`. 파이프라인이 뷰마다 CSV로 내보낸다 |
 | `stats[]` | 요약 수치 카드: `key` · `label` · `format` · `sql`(값 하나) · `description` |
 | `checks[]` | 위반 행을 돌려주는 `sql`. **`reference: true`(알려진 값과 대조) 검사가 최소 1개 없으면 정의를 거부한다** |
-| `requires` | 필요한 자료(없으면 건너뜀): 외부 데이터 테이블(`player_ids`·`savant_bat` 등)·`pbp`(Retrosheet)·`kbo`(KBO 기록 — 로컬 열람판, `run.py --league kbo` 출력이 있을 때만. `kbo_batting`·`kbo_pitching`·`kbo_people`·`kbo_seasons`·`kbo_batting_plus`·`kbo_pitching_plus`) |
+| `requires` | 필요한 자료(없으면 건너뜀): 외부 데이터 테이블(`player_ids`·`savant_bat` 등)·`pbp`(Retrosheet)·`splits`(retrosplits)·`kbo`(KBO 기록 — 로컬 열람판, `run.py --league kbo` 출력이 있을 때만. `kbo_batting`·`kbo_pitching`·`kbo_people`·`kbo_seasons`·`kbo_batting_plus`·`kbo_pitching_plus`) |
 | `order` | 분석 목록 순서(작을수록 앞, 기본 100) |
 | `charts[]` | 시계열 선 그래프(선택). 아래 '그래프' 참고 |
 | `topic` | 주제 묶음(분석 목록·사이트맵의 절, 기본 '기타'). 절 순서는 그 주제 분석들의 가장 작은 `order` |
@@ -604,6 +607,7 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py   # data/raw/retro
   - `pbp_li` 레버리지 = 상태별 한 타석 |WE 변화| 기대값 ÷ 평균. **당긴 뒤 타석 가중 평균으로 나눈다**(먼저 나누면 평균이 0.92가 된다 — 실제로 겪음)
   - `pbp_pa` 타석별 RE24·WPA → `pbp_batting`·`pbp_pitching`(선수 × 연도 × Lahman 팀, `Teams.teamIDretro`)
   - `pbp_pitcher_gmli` 구원 등판(팀의 첫 투수가 아닌 등판)마다 처음 상대한 타석의 LI 평균 + 찾은 비율(÷ Lahman G − GS)
+  - `pbp_early_batting` 선수 시즌의 4월까지·5월부터 타수·안타와 첫 45타수 안타 → 분석 `april_start`
 - 사용자 지표 `pbp_batting`·`pbp_pitching`(RE24·WPA·gmLI, 세이버 탭): 그 팀-시즌 타석(BFP)의 90% 이상 있는 행만, 통산은 전 시즌이 그럴 때만
 - **WAR**: `war_pitching.sql`이 `pbp_pitcher_gmli`(찾은 비율 ≥ `pbp_min_coverage` 0.9)를 세이브 근사 대신 쓴다. 테이블이 비면 예전 근사
 - 검사(`pbp.check`): RE 순서·범위, 타석 RE24 합 ≈ 0, 타석당 RE24 ↔ wOBA 상관 ≥ 0.9(실측 .905), WPA 평균 ≈ 0, LI 평균 1,
@@ -613,6 +617,15 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py   # data/raw/retro
 - WAR 영향: 리베라 55.2 → 51.4(실측 1.54 < 근사 1.8, bbref 56.3) · 에커슬리 68.5 → 67.0(bbref 62.1) · 고시지 35.1 → 39.9.
   bbref 대조 목록(50 WAR+)에 구원 투수가 셋뿐이라 정확도가 나아졌는지는 판단 못 한다. 팀 WAR 정합성·bbref 상관은 거의 그대로
 - 라이선스: Retrosheet 고지문(상업 이용까지 허용) → 공개판에도 쓴다
+
+## 예측 모형 — 다음 시즌·통산 기록 (2026-12-23)
+
+`run.py`가 상황 기록 다음, 사용자 지표 앞에서 `projection.build` → `milestones.build`를 부른다. Lahman만 쓰므로 두 판에 같은 값이 나온다. 상세·채점은 `docs/bayes.md`.
+
+- `projection.py`: 지표마다 '해마다 변하는 실력 + 운' 상태공간 모형. 표 `proj_obs`(관측) · `proj_prior`(시즌 직전 예측) · `proj_state`(시즌 뒤 실력) · `proj_param` · `proj_lg`.
+  모수는 `reference/projection_params.json`에 고정, 다시 추정은 `projection.py --fit`
+- `milestones.py`: 현역 타자의 남은 경력 추첨. 표 `mile_next`·`mile_dist`·`mile_test`·`mile_age`(노장 출전 보정 계수), 캐시 `pipeline/build/milestone_cache`(계산 약 30초, 캐시되면 0초)
+- 두 모듈 모두 표준 라이브러리만 쓴다. 파이썬에서 만든 많은 행은 `_bulk`(임시 CSV)로 넣는다 — `executemany`는 수십만 행에서 너무 느리다
 
 ## 성능 정리 (2026-12-14)
 
@@ -666,6 +679,9 @@ pipeline/.venv/Scripts/python -I pipeline/run.py --league kbo     # data/kbo →
 - **선수 ID = KBO 공식 선수 ID**(MyKBO 페이지의 koreabaseball.com 링크). 같은 KBO ID가 두 페이지에 있으면 멈춘다
 - **구단**: MyKBO 팀 ID(1–24)를 팀 코드로, 인수 계보를 프랜차이즈로 묶는다(`kbo.py`의 `TEAMS`·`FRANCHISES`). SK(2000)·히어로즈(2008)는 KBO 연혁대로 창단 구단.
   새 팀 ID가 나오면 해석이 멈춘다 — 표에 추가할 것
+- **1이닝 미만 투구**: MyKBO가 2026년의 1/3·2/3이닝을 1·2이닝으로 적는다 → `fix_short_innings`가 '상대 타자 − 피안타 − 볼넷 − 사구'로 가려 고친다(8행)
+- **MyKBO에 없는 투수 시즌**은 `data/raw/kbo_manual/pitching.csv`(git 제외, 지금 한 행)로 채운다 → `load_manual_pitching`. 모르는 칸은 비우고, MyKBO에 행이 생기면 쓰지 않는다
+- **자책점 합 ≠ 공식 팀 합계는 정상**: 팀 자책점은 투수 개인 자책점의 합보다 작을 수 있다(MLB도 같다). `pitGap`의 ER+는 오류가 아니다
 - **빈 칸 = 미기록**: 옛 시즌의 PA·SH·SF·IBB는 MyKBO가 비워 둔다 → 그대로 빈 칸. 공식 타석(PA)이 있으면 앱이 규정타석 판정에 그 값을 쓴다
 - **시즌 수준**: full = 타자 쪽 안타·홈런 합 = 투수 쪽 합(두 쪽은 서로 독립인 기록이라 한쪽 선수만 빠져도 맞지 않는다), 모든 팀의 구단 쪽 성적이 있고 경기 수가 같고,
   출전이 적지 않은 행(타석 10·10이닝 이상)에 리더보드 칸이 비지 않을 때. 수집본이 없는 해(2026)는 타자 쪽 합을 공식 리그 합계(`kbo.py` `OFFICIAL_LEAGUE_TOTALS`)와 맞추고

@@ -1,0 +1,179 @@
+{
+  "id": "next_season_bat",
+  "order": 140,
+  "topic": "예측",
+  "headline": "cover",
+  "title": "다음 시즌 타자들은 얼마나 칠까 — 2026년 예상과 80% 범위",
+  "summary": "지난 기록 전부와 나이를 넣어 타자마다 다음 시즌 wRC+·타율·홈런을 예상하고, 빗나갈 폭까지 함께 적는다",
+  "description": "마지막 시즌에 100타석 이상 나온 타자의 다음 시즌 예상이다. 타자의 실력은 해마다 조금씩 변하고(나이 변화 + 그해의 변동), 기록은 그 실력에 운이 더해진 것으로 본다. 시즌이 하나 끝날 때마다 새 기록만큼 실력 추정을 고친다(칼만 필터 — 해마다 이어지는 베이지안 갱신). 그래서 한 해 반짝한 타자는 평균 쪽으로 돌아오고, 부진했던 강타자는 다시 오른다. 실력이 해마다 변하는 크기와 나이 효과는 1985년 이후 데뷔한 타자의 2014년까지 기록에서 정했다. '80% 범위'는 500타석을 나왔을 때의 폭이다 — 이만큼 넓은 것이 정상이다. 구장은 wRC+에만 반영돼 있고, 부상·은퇴·타격 자세 변화는 모른다. 타율·출루율·홈런은 마지막 시즌의 리그 평균이 이어진다고 본 값이다. 자료는 2025년까지다. 2026년 시즌은 이미 끝났지만 Lahman 자료에는 아직 없어, 새 자료가 나오면 이 예상도 '다음 시즌 예측은 얼마나 맞나'의 채점에 들어간다.",
+  "grain": "player_career",
+  "sql": "next_season_bat.sql",
+  "params": {
+    "range_pa": 500,
+    "min_pa": 100
+  },
+  "columns": [
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "int",
+      "description": "다음 시즌의 나이(6월 30일 기준)"
+    },
+    {
+      "key": "pa_last",
+      "label": "지난 타석",
+      "format": "int"
+    },
+    {
+      "key": "wrc_last",
+      "label": "지난 wRC+",
+      "format": "int"
+    },
+    {
+      "key": "wrc_exp",
+      "label": "예상 wRC+",
+      "format": "int"
+    },
+    {
+      "key": "wrc_lo",
+      "label": "80% 아래",
+      "format": "int",
+      "description": "500타석일 때 80% 범위의 아래 끝"
+    },
+    {
+      "key": "wrc_hi",
+      "label": "80% 위",
+      "format": "int",
+      "description": "500타석일 때 80% 범위의 위 끝"
+    },
+    {
+      "key": "avg_exp",
+      "label": "타율",
+      "format": "avg"
+    },
+    {
+      "key": "obp_exp",
+      "label": "출루율",
+      "format": "avg"
+    },
+    {
+      "key": "hr600",
+      "label": "홈런 (600타석)",
+      "format": "dec1",
+      "description": "600타석 나왔을 때의 예상 홈런"
+    },
+    {
+      "key": "k_exp",
+      "label": "삼진율",
+      "format": "pct"
+    },
+    {
+      "key": "bb_exp",
+      "label": "볼넷율",
+      "format": "pct"
+    },
+    {
+      "key": "hr_last",
+      "label": "지난 홈런",
+      "format": "int"
+    }
+  ],
+  "views": [
+    {
+      "id": "top",
+      "label": "예상 wRC+ 높은 순",
+      "order_by": "wrc_exp DESC",
+      "limit": 200
+    },
+    {
+      "id": "hr",
+      "label": "예상 홈런 많은 순",
+      "order_by": "hr600 DESC",
+      "limit": 100,
+      "description": "600타석을 나왔다고 볼 때. 실제 출전 시간은 예상하지 않는다"
+    },
+    {
+      "id": "up",
+      "label": "오를 타자",
+      "where": "pa_last >= 300",
+      "order_by": "change DESC",
+      "limit": 50,
+      "description": "지난 시즌 300타석 이상, 예상이 지난 wRC+보다 많이 높은 순"
+    },
+    {
+      "id": "down",
+      "label": "내려올 타자",
+      "where": "pa_last >= 300",
+      "order_by": "change",
+      "limit": 50,
+      "description": "지난 시즌 300타석 이상, 예상이 지난 wRC+보다 많이 낮은 순"
+    },
+    {
+      "id": "young",
+      "label": "25세 이하",
+      "where": "age <= 25",
+      "order_by": "wrc_exp DESC",
+      "limit": 100
+    }
+  ],
+  "stats": [
+    {
+      "key": "cover",
+      "label": "과거 시험: 80% 범위에 든 비율",
+      "format": "pct",
+      "description": "2015년 이후, 80%에 가까울수록 폭이 알맞다",
+      "sql": "SELECT AVG((ABS(y_act - m) <= 1.2816 * sd)::INTEGER) FROM projection_pairs WHERE role = '타자' AND stat = 'wrc'"
+    },
+    {
+      "key": "best",
+      "label": "가장 높은 예상 wRC+",
+      "format": "int",
+      "sql": "SELECT MAX(wrc_exp) FROM analysis_next_season_bat"
+    },
+    {
+      "key": "half",
+      "label": "80% 범위의 절반 폭 (wRC+)",
+      "format": "int",
+      "sql": "SELECT MEDIAN((wrc_hi - wrc_lo) / 2) FROM analysis_next_season_bat WHERE pa_last >= 400"
+    },
+    {
+      "key": "back",
+      "label": "지난 wRC+ 150 이상 → 예상 평균",
+      "format": "int",
+      "description": "300타석 이상",
+      "sql": "SELECT AVG(wrc_exp) FROM analysis_next_season_bat WHERE wrc_last >= 150 AND pa_last >= 300"
+    },
+    {
+      "key": "peak",
+      "label": "타격 전성기 (세)",
+      "format": "int",
+      "description": "나이 효과가 오르막에서 내리막으로 바뀌는 나이",
+      "sql": "SELECT 27 - c0 / c1 FROM proj_param WHERE role = '타자' AND stat = 'wrc'"
+    },
+    {
+      "key": "n",
+      "label": "대상 타자",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_next_season_bat"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "2025년 홈런 — 롤리 60 · 슈와버 56 · 오타니 55 · 저지 53 (이도류가 빠지지 않았는지도 본다)",
+      "sql": "SELECT * FROM (VALUES ('raleica01', 60), ('schwaky01', 56), ('ohtansh01', 55), ('judgeaa01', 53)) r(p, hr) WHERE (SELECT MAX(yearID) FROM batting) = 2025 AND NOT EXISTS (SELECT 1 FROM analysis_next_season_bat a WHERE a.playerID = r.p AND a.hr_last = r.hr)"
+    },
+    {
+      "description": "타격 전성기가 26–31세 사이로 추정된다",
+      "sql": "SELECT c0, c1 FROM proj_param WHERE role = '타자' AND stat = 'wrc' AND NOT (c1 < 0 AND 27 - c0 / c1 BETWEEN 26 AND 31)"
+    },
+    {
+      "description": "타석으로 가중한 예상 wRC+ 평균이 100 근처(95–106)",
+      "sql": "SELECT SUM(wrc_exp * pa_last) / SUM(pa_last) AS m FROM analysis_next_season_bat HAVING m NOT BETWEEN 95 AND 106"
+    },
+    {
+      "description": "예상값이 상식 범위 안",
+      "sql": "SELECT playerID FROM analysis_next_season_bat WHERE wrc_exp NOT BETWEEN 20 AND 230 OR avg_exp NOT BETWEEN 0.12 AND 0.36 OR hr600 NOT BETWEEN 0 AND 65"
+    }
+  ]
+}

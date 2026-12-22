@@ -1,0 +1,152 @@
+{
+  "id": "clutch_real",
+  "order": 132,
+  "topic": "실력과 운",
+  "headline": "share",
+  "title": "득점권에 강한 타자는 정말 있나 — 통산 기록에서 실력의 몫",
+  "summary": "득점권 타율이 유난히 높은 타자들의 차이 가운데 실력으로 볼 수 있는 몫과, 그만큼만 인정했을 때 남는 강점을 선수별로 낸다",
+  "description": "1969년 이후 득점권(2루나 3루에 주자)과 주자 없는 상황에서 각각 500타수 이상 나온 타자의 통산 기록이다. 타자는 대체로 득점권에서 조금 더 잘 친다(수비 위치가 묶이고, 흔들린 투수를 만난다). 그래서 강점은 '득점권 타율 − 주자 없음 타율'이 보통 타자보다 얼마나 큰지로 잰다. 그런데 500타수씩 나눠 치면 실력이 똑같은 타자들도 운만으로 큰 차이가 난다. 실제로 관측된 선수 간 흩어짐에서 운으로 생길 흩어짐을 빼면 진짜 실력 차이의 크기가 남고, 선수마다 표본 크기에 맞춰 관측된 강점의 일부만 인정한 것이 '추정 강점'이다(정규-정규 모형, 경험적 베이즈). ± 는 80% 범위다. 추정 강점보다 ± 가 크면 강하다고도 약하다고도 말할 수 없다. 단위 포인트는 타율 .001이다. 확인 하나 더: 같은 선수의 홀수 해와 짝수 해를 따로 세어 견주면 타율은 서로 많이 닮지만 득점권 강점은 거의 닮지 않는다. 경기 막판 접전 같은 다른 '클러치' 정의는 보지 않았다. 기록은 Chadwick retrosplits(Retrosheet)에서 왔다.",
+  "grain": "player_career",
+  "sql": "clutch_real.sql",
+  "requires": [
+    "splits"
+  ],
+  "params": {
+    "min_ab": 500
+  },
+  "columns": [
+    {
+      "key": "ab_risp",
+      "label": "득점권 타수",
+      "format": "int"
+    },
+    {
+      "key": "avg_risp",
+      "label": "득점권 타율",
+      "format": "avg"
+    },
+    {
+      "key": "avg_empty",
+      "label": "주자 없음 타율",
+      "format": "avg"
+    },
+    {
+      "key": "edge",
+      "label": "관측 강점",
+      "format": "signed1",
+      "description": "(득점권 − 주자 없음) 차이가 보통 타자보다 큰 정도. 포인트 = 타율 .001"
+    },
+    {
+      "key": "share",
+      "label": "실력의 몫",
+      "format": "pct",
+      "description": "관측 강점 가운데 실력으로 인정할 비중. 표본이 클수록 크다"
+    },
+    {
+      "key": "edge_est",
+      "label": "추정 강점",
+      "format": "signed1",
+      "description": "관측 강점 × 실력의 몫 (포인트)"
+    },
+    {
+      "key": "edge_pm",
+      "label": "± (80%)",
+      "format": "dec1",
+      "description": "추정 강점의 80% 범위 (포인트)"
+    },
+    {
+      "key": "last_year",
+      "label": "마지막 시즌",
+      "format": "year"
+    }
+  ],
+  "views": [
+    {
+      "id": "top",
+      "label": "추정 강점 높은 순",
+      "order_by": "edge_est DESC",
+      "limit": 100
+    },
+    {
+      "id": "raw",
+      "label": "관측 강점 높은 순",
+      "order_by": "edge DESC",
+      "limit": 100,
+      "description": "겉으로 보이는 강점은 크지만 실력으로 인정되는 몫은 작다"
+    },
+    {
+      "id": "bottom",
+      "label": "득점권에 약했던 순",
+      "order_by": "edge_est",
+      "limit": 100
+    },
+    {
+      "id": "active",
+      "label": "최근 시즌에 뛴 타자",
+      "where": "last_year = (SELECT MAX(last_year) FROM analysis_clutch_real)",
+      "order_by": "edge_est DESC",
+      "limit": 200
+    }
+  ],
+  "stats": [
+    {
+      "key": "share",
+      "label": "득점권 강점에서 실력의 몫",
+      "format": "pct",
+      "description": "선수 평균. 나머지는 운",
+      "sql": "SELECT AVG(share) FROM analysis_clutch_real"
+    },
+    {
+      "key": "best",
+      "label": "가장 큰 추정 강점 (포인트)",
+      "format": "signed1",
+      "description": "타율로 .001 단위",
+      "sql": "SELECT MAX(edge_est) FROM analysis_clutch_real"
+    },
+    {
+      "key": "sure",
+      "label": "80% 범위로 강하다고 말할 수 있는 타자",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_clutch_real WHERE edge_est > edge_pm"
+    },
+    {
+      "key": "n",
+      "label": "대상 타자",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_clutch_real"
+    },
+    {
+      "key": "r_clutch",
+      "label": "홀수 해 ↔ 짝수 해 상관: 득점권 강점",
+      "format": "rate2",
+      "sql": "SELECT CORR(a.h_risp / a.ab_risp - a.h_empty / a.ab_empty, b.h_risp / b.ab_risp - b.h_empty / b.ab_empty) FROM clutch_half a JOIN clutch_half b USING (playerID) WHERE a.odd = 0 AND b.odd = 1 AND LEAST(a.ab_risp, b.ab_risp, a.ab_empty, b.ab_empty) >= {min_ab}"
+    },
+    {
+      "key": "r_avg",
+      "label": "홀수 해 ↔ 짝수 해 상관: 타율",
+      "format": "rate2",
+      "sql": "SELECT CORR((a.h_risp + a.h_empty) / (a.ab_risp + a.ab_empty), (b.h_risp + b.h_empty) / (b.ab_risp + b.ab_empty)) FROM clutch_half a JOIN clutch_half b USING (playerID) WHERE a.odd = 0 AND b.odd = 1 AND LEAST(a.ab_risp, b.ab_risp, a.ab_empty, b.ab_empty) >= {min_ab}"
+    },
+    {
+      "key": "mu",
+      "label": "보통 타자의 득점권 − 주자 없음 (포인트)",
+      "format": "signed1",
+      "sql": "SELECT ANY_VALUE(mu) FROM analysis_clutch_real"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "retrosplits를 주자 상황으로 나눠도 통산 안타가 맞다 — 토니 그윈 3,141 · 조지 브렛 3,154 · 데릭 지터 3,465",
+      "sql": "SELECT * FROM (VALUES ('gwynnto01', 3141), ('brettge01', 3154), ('jeterde01', 3465)) r(p, h) WHERE h <> (SELECT SUM(H) FROM rs_batting WHERE playerID = r.p AND split IN ('empty', 'menon'))"
+    },
+    {
+      "description": "득점권 강점의 홀짝 상관이 타율보다 훨씬 낮다(.3 미만 대 .6 초과)",
+      "sql": "SELECT c, a FROM (SELECT (SELECT CORR(a.h_risp / a.ab_risp - a.h_empty / a.ab_empty, b.h_risp / b.ab_risp - b.h_empty / b.ab_empty) FROM clutch_half a JOIN clutch_half b USING (playerID) WHERE a.odd = 0 AND b.odd = 1 AND LEAST(a.ab_risp, b.ab_risp, a.ab_empty, b.ab_empty) >= {min_ab}) AS c, (SELECT CORR((a.h_risp + a.h_empty) / (a.ab_risp + a.ab_empty), (b.h_risp + b.h_empty) / (b.ab_risp + b.ab_empty)) FROM clutch_half a JOIN clutch_half b USING (playerID) WHERE a.odd = 0 AND b.odd = 1 AND LEAST(a.ab_risp, b.ab_risp, a.ab_empty, b.ab_empty) >= {min_ab}) AS a) WHERE NOT (c < 0.3 AND a > 0.6)"
+    },
+    {
+      "description": "실력의 몫은 0–1, 추정 강점은 관측 강점보다 작다",
+      "sql": "SELECT playerID FROM analysis_clutch_real WHERE share NOT BETWEEN 0 AND 1 OR ABS(edge_est) > ABS(edge) + 1e-9"
+    }
+  ]
+}

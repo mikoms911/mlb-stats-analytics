@@ -1,0 +1,160 @@
+{
+  "id": "stat_reliability",
+  "order": 130,
+  "topic": "실력과 운",
+  "headline": "k_half",
+  "title": "야구 기록은 몇 타석부터 믿을 수 있나 — 지표별 실력과 운의 비중",
+  "summary": "삼진율은 50타석이면 절반이 실력이지만 투수의 BABIP은 1,500타구가 있어야 한다. 지표마다 필요한 표본 크기와, 그 비중대로 섞은 예측이 다음 시즌을 얼마나 잘 맞히는지 본다",
+  "description": "적은 표본의 기록에는 실력과 운이 섞여 있다. 선수들의 진짜 비율이 리그 평균 둘레에 퍼져 있다고 보고(베타분포), 기록은 그 비율로 뽑힌 결과(이항분포)로 보면, 실제로 관측된 선수 간 차이에서 운으로 생길 차이를 빼 실력 차이의 크기를 알 수 있다. '50% 지점'은 본인 기록과 리그 평균을 반씩 믿어야 하는 표본 크기다 — 그보다 적으면 리그 평균 쪽이, 많으면 본인 기록 쪽이 더 믿을 만하다. '70% 지점'은 본인 기록의 몫이 70%가 되는 곳으로, 같은 크기의 표본 둘을 견주면 상관이 .70이 된다. 공개 기준값은 러셀 칼턴이 정한 안정화 지점(상관 .70, FanGraphs Sample Size)이다. 계산 방법과 대상 선수가 달라 같지는 않지만 열 지표 모두 우리의 50% 지점과 70% 지점 사이에 있다. 표본 크기는 2000–2014년 자료로 정하고, 예측 시험은 겹치지 않는 2015–2025년으로 했다: 직전 3년 기록을 이 비중대로 리그 평균과 섞어 다음 시즌을 맞힌다(나이·구장은 넣지 않았다). 오차는 '직전 시즌 기록을 그대로 다음 시즌 예상으로 쓸 때'를 100%로 본 크기다. 다음 시즌에 300번 이상 나온 선수만 채점하므로 부진해 빠진 선수는 없다. 80% 구간은 실제로 80%가 들어야 맞는데 삼진율은 62–64%에 그친다 — 실력이 해마다 변하는 것을 이 모형이 모르기 때문이다. 표본 크기는 추정 기간에 따라 달라진다(투수 BABIP은 1,200–1,800타구). 타자 쪽은 투수의 타격을 뺐다. 메이저리그만.",
+  "grain": "category",
+  "sql": [
+    "bayes_base.sql",
+    "stat_reliability.sql"
+  ],
+  "params": {
+    "test_from": 2015,
+    "test_to": 2025,
+    "min_n": 100,
+    "min_next": 300,
+    "w2": 0.8,
+    "w3": 0.6
+  },
+  "columns": [
+    {
+      "key": "unit",
+      "label": "세는 단위",
+      "format": "text"
+    },
+    {
+      "key": "half_n",
+      "label": "50% 지점",
+      "format": "int",
+      "description": "본인 기록의 몫이 절반이 되는 표본 크기"
+    },
+    {
+      "key": "r70_n",
+      "label": "70% 지점",
+      "format": "int",
+      "description": "본인 기록의 몫이 70%가 되는 표본 크기"
+    },
+    {
+      "key": "published",
+      "label": "공개 기준값",
+      "format": "int",
+      "description": "러셀 칼턴의 안정화 지점(상관 .70) — FanGraphs Sample Size"
+    },
+    {
+      "key": "share_100",
+      "label": "실력 몫 (100번)",
+      "format": "pct",
+      "description": "기회 100번일 때 본인 기록을 믿을 비중. 나머지는 리그 평균"
+    },
+    {
+      "key": "share_season",
+      "label": "실력 몫 (한 시즌)",
+      "format": "pct",
+      "description": "주전 한 시즌(타자 500타석 이상·투수 600타자 이상 선수의 중앙값)일 때의 비중"
+    },
+    {
+      "key": "err_lg",
+      "label": "오차: 리그 평균",
+      "format": "pct",
+      "description": "모두 리그 평균으로 예상할 때의 오차. 직전 시즌 기록을 그대로 쓸 때 = 100%"
+    },
+    {
+      "key": "err_bayes",
+      "label": "오차: 섞은 예측",
+      "format": "pct",
+      "description": "직전 3년 기록과 리그 평균을 비중대로 섞을 때의 오차. 직전 시즌 기록을 그대로 쓸 때 = 100%"
+    },
+    {
+      "key": "cover80",
+      "label": "80% 구간 적중",
+      "format": "pct",
+      "description": "80% 예측 구간에 실제 값이 든 비율. 80%보다 낮으면 구간이 좁다"
+    },
+    {
+      "key": "n_pairs",
+      "label": "시험 수",
+      "format": "int",
+      "description": "채점한 선수 시즌"
+    }
+  ],
+  "views": [
+    {
+      "id": "all",
+      "label": "전체 지표",
+      "order_by": "ord",
+      "limit": 20
+    },
+    {
+      "id": "fast",
+      "label": "빨리 믿을 수 있는 순",
+      "order_by": "half_n",
+      "limit": 20,
+      "description": "50% 지점이 작은 순서"
+    },
+    {
+      "id": "gain",
+      "label": "예측 이득 큰 순",
+      "order_by": "err_bayes",
+      "limit": 20,
+      "description": "직전 시즌 기록을 그대로 믿으면 가장 손해인 지표부터"
+    }
+  ],
+  "stats": [
+    {
+      "key": "k_half",
+      "label": "타자 삼진율 50% 지점 (타석)",
+      "format": "int",
+      "description": "이만큼 나오면 본인 기록이 절반을 차지한다",
+      "sql": "SELECT half_n FROM analysis_stat_reliability WHERE role = '타자' AND stat = 'k'"
+    },
+    {
+      "key": "avg_half",
+      "label": "타율 50% 지점 (타수)",
+      "format": "int",
+      "sql": "SELECT half_n FROM analysis_stat_reliability WHERE role = '타자' AND stat = 'avg'"
+    },
+    {
+      "key": "pbabip_half",
+      "label": "투수 BABIP 50% 지점 (타구)",
+      "format": "int",
+      "description": "선발 투수 세 시즌치쯤",
+      "sql": "SELECT half_n FROM analysis_stat_reliability WHERE role = '투수' AND stat = 'babip'"
+    },
+    {
+      "key": "avg_season",
+      "label": "한 시즌 타율에서 실력의 몫",
+      "format": "pct",
+      "sql": "SELECT share_season FROM analysis_stat_reliability WHERE role = '타자' AND stat = 'avg'"
+    },
+    {
+      "key": "best_gain",
+      "label": "섞은 예측의 오차 (지표 평균)",
+      "format": "pct",
+      "description": "직전 시즌 기록을 그대로 쓸 때 = 100%",
+      "sql": "SELECT AVG(err_bayes) FROM analysis_stat_reliability"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "러셀 칼턴의 안정화 지점(FanGraphs Sample Size, 상관 .70)이 열 지표 모두 우리 50% 지점과 70% 지점 사이",
+      "sql": "SELECT category, half_n, published, r70_n FROM analysis_stat_reliability WHERE published NOT BETWEEN half_n AND r70_n UNION ALL SELECT 'rows', COUNT(*), 10, 10 FROM analysis_stat_reliability HAVING COUNT(*) <> 10"
+    },
+    {
+      "reference": true,
+      "description": "잘 알려진 순서 — 타자는 삼진율이 가장 빨리, 투수는 BABIP이 가장 늦게 안정된다",
+      "sql": "SELECT category FROM analysis_stat_reliability WHERE role = '타자' AND stat <> 'k' AND half_n <= (SELECT half_n FROM analysis_stat_reliability WHERE role = '타자' AND stat = 'k') UNION ALL SELECT category FROM analysis_stat_reliability WHERE NOT (role = '투수' AND stat = 'babip') AND half_n >= (SELECT half_n FROM analysis_stat_reliability WHERE role = '투수' AND stat = 'babip')"
+    },
+    {
+      "description": "섞은 예측이 모든 지표에서 직전 시즌·리그 평균보다 정확하다(추정에 쓰지 않은 기간)",
+      "sql": "SELECT category, rmse_prev, rmse_lg, rmse_bayes FROM analysis_stat_reliability WHERE rmse_bayes >= LEAST(rmse_prev, rmse_lg)"
+    },
+    {
+      "description": "시험 표본 1,000 이상, 80% 구간 적중 55–85%",
+      "sql": "SELECT category, n_pairs, cover80 FROM analysis_stat_reliability WHERE n_pairs < 1000 OR cover80 NOT BETWEEN 0.55 AND 0.85"
+    }
+  ]
+}

@@ -26,7 +26,9 @@ import analyses  # noqa: E402
 import checks  # noqa: E402
 import external  # noqa: E402
 import metrics  # noqa: E402
+import milestones  # noqa: E402
 import pbp  # noqa: E402
+import projection  # noqa: E402
 import retrosplits  # noqa: E402
 
 # -I 모드에서는 PYTHONIOENCODING이 무시되므로 콘솔 한글 깨짐을 여기서 막는다.
@@ -275,6 +277,8 @@ def main() -> int:
 
     # Chadwick retrosplits (Retrosheet 기반, ODbL) — 공개판에도 쓴다. 파일이 없으면 건너뜀
     has_splits = retrosplits.load(con)
+    if has_splits:
+        available = available | {"splits"}
     print(f"  {'✓ retrosplits: 1969~ 스플릿 적재' if has_splits else '· retrosplits 없음 (fetch_retrosplits.py 미실행)'}")
 
     # Retrosheet 타석 단위 기록 → RE24·WPA·레버리지 (공개판에도 쓴다). 사용자 지표(WAR 레버리지)보다 먼저
@@ -284,6 +288,12 @@ def main() -> int:
         available = available | {"pbp"}
     print(f"  {'✓ Retrosheet plays: RE24·WPA·LI' if has_pbp else '· Retrosheet plays 없음 (fetch_retrosheet.py 미실행)'}"
           + (f"  ({pbp.last_source} {time.perf_counter() - started:.1f}s)" if has_pbp else ""))
+
+    # 다음 시즌 예측·통산 기록 도달 확률 (Lahman 만 쓴다 — 두 판 공통). 분석 projection_*·next_season_*·milestone_* 가 읽는다
+    started = time.perf_counter()
+    projection.build(con)
+    source = milestones.build(con)
+    print(f"  ✓ 예측 모형: 다음 시즌 · 통산 기록 도달 확률  ({source} {time.perf_counter() - started:.1f}s)")
 
     # KBO 기록(로컬 열람판 + run.py --league kbo 출력이 있을 때만) → KBO·MLB 비교 분석(requires: kbo)
     if not args.public and load_kbo_for_analyses(con):
@@ -318,7 +328,7 @@ def main() -> int:
     t0 = time.perf_counter()
     results = [checks.run_all(con)]
     t1 = time.perf_counter()
-    results.append(external.check(con, available - {"pbp", "kbo"}))   # pbp·kbo는 외부(Savant·Chadwick) 검사 대상이 아니다
+    results.append(external.check(con, available - {"pbp", "kbo", "splits"}))   # pbp·kbo·splits는 외부(Savant·Chadwick) 검사 대상이 아니다
     if has_splits:
         results.append(retrosplits.check(con))
     if has_pbp:

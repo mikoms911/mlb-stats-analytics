@@ -1,0 +1,169 @@
+{
+  "id": "platoon_real",
+  "order": 133,
+  "topic": "실력과 운",
+  "headline": "share_l",
+  "title": "좌우 투수 상대 성적 차이는 얼마나 실력인가",
+  "summary": "좌타자와 우타자가 반대 손 투수에게 얼마나 더 강한지, 선수마다 다른 차이 가운데 실력의 몫은 얼마인지를 통산 기록으로 낸다",
+  "description": "1969년 이후 좌투수·우투수를 각각 500타석 이상 상대한 좌타자와 우타자의 통산 기록이다(스위치 타자는 늘 반대쪽에 서므로 뺐다). 차이는 '반대 손 투수 상대 출루율 − 같은 손 투수 상대 출루율'이고, 고의4구는 감독의 선택이라 뺐다. 선수마다 다른 차이에는 운이 섞여 있어서, 관측된 흩어짐에서 운으로 생길 흩어짐을 빼 실력 차이의 크기를 구하고 표본 크기에 맞춰 좌타자·우타자 각각의 평균 쪽으로 당긴 것이 '추정 차이'다(정규-정규 모형, 경험적 베이즈). ± 는 80% 범위다. 단위 포인트는 출루율 .001이다. 거꾸로 같은 손 투수에게 더 강했던 타자도 있지만, 추정하면 거의 모두 반대 손 투수에게 강한 쪽으로 돌아온다. 같은 손 투수를 자주 피한 타자(플래툰 기용)는 표본이 적어 평균 쪽으로 많이 당겨진다. 기록은 Chadwick retrosplits(Retrosheet)에서 왔다.",
+  "grain": "player_career",
+  "sql": "platoon_real.sql",
+  "requires": [
+    "splits"
+  ],
+  "params": {
+    "min_pa": 500
+  },
+  "columns": [
+    {
+      "key": "hand",
+      "label": "타석",
+      "format": "text"
+    },
+    {
+      "key": "n_opp",
+      "label": "반대 손 타석",
+      "format": "int",
+      "description": "고의4구·희생번트 제외"
+    },
+    {
+      "key": "obp_opp",
+      "label": "반대 손 출루율",
+      "format": "avg"
+    },
+    {
+      "key": "n_same",
+      "label": "같은 손 타석",
+      "format": "int"
+    },
+    {
+      "key": "obp_same",
+      "label": "같은 손 출루율",
+      "format": "avg"
+    },
+    {
+      "key": "diff",
+      "label": "관측 차이",
+      "format": "signed1",
+      "description": "반대 손 − 같은 손. 포인트 = 출루율 .001"
+    },
+    {
+      "key": "share",
+      "label": "실력의 몫",
+      "format": "pct",
+      "description": "관측 차이를 믿을 비중. 나머지는 같은 쪽 타자의 평균"
+    },
+    {
+      "key": "diff_est",
+      "label": "추정 차이",
+      "format": "signed1",
+      "description": "평균 쪽으로 당긴 값 (포인트)"
+    },
+    {
+      "key": "diff_pm",
+      "label": "± (80%)",
+      "format": "dec1",
+      "description": "추정 차이의 80% 범위 (포인트)"
+    },
+    {
+      "key": "last_year",
+      "label": "마지막 시즌",
+      "format": "year"
+    }
+  ],
+  "views": [
+    {
+      "id": "left",
+      "label": "좌타자: 차이 큰 순",
+      "where": "hand = '좌타'",
+      "order_by": "diff_est DESC",
+      "limit": 100
+    },
+    {
+      "id": "right",
+      "label": "우타자: 차이 큰 순",
+      "where": "hand = '우타'",
+      "order_by": "diff_est DESC",
+      "limit": 100
+    },
+    {
+      "id": "reverse",
+      "label": "차이가 작은 타자",
+      "order_by": "diff_est",
+      "limit": 100,
+      "description": "같은 손 투수에게도 약하지 않은 타자"
+    },
+    {
+      "id": "active",
+      "label": "최근 시즌에 뛴 타자",
+      "where": "last_year = (SELECT MAX(last_year) FROM analysis_platoon_real)",
+      "order_by": "diff_est DESC",
+      "limit": 200
+    }
+  ],
+  "stats": [
+    {
+      "key": "share_l",
+      "label": "실력의 몫 (좌타자)",
+      "format": "pct",
+      "description": "선수 간 차이에서 실력으로 볼 비중",
+      "sql": "SELECT AVG(share) FROM analysis_platoon_real WHERE hand = '좌타'"
+    },
+    {
+      "key": "share_r",
+      "label": "실력의 몫 (우타자)",
+      "format": "pct",
+      "sql": "SELECT AVG(share) FROM analysis_platoon_real WHERE hand = '우타'"
+    },
+    {
+      "key": "mu_l",
+      "label": "보통 좌타자의 차이 (포인트)",
+      "format": "signed1",
+      "sql": "SELECT ANY_VALUE(mu) FROM analysis_platoon_real WHERE hand = '좌타'"
+    },
+    {
+      "key": "mu_r",
+      "label": "보통 우타자의 차이 (포인트)",
+      "format": "signed1",
+      "sql": "SELECT ANY_VALUE(mu) FROM analysis_platoon_real WHERE hand = '우타'"
+    },
+    {
+      "key": "rev_raw",
+      "label": "같은 손 투수에게 더 강했던 타자 (관측)",
+      "format": "pct",
+      "sql": "SELECT AVG((diff < 0)::INTEGER) FROM analysis_platoon_real"
+    },
+    {
+      "key": "rev_est",
+      "label": "같은 손 투수에게 더 강한 타자 (추정)",
+      "format": "pct",
+      "sql": "SELECT AVG((diff_est < 0)::INTEGER) FROM analysis_platoon_real"
+    },
+    {
+      "key": "r_half",
+      "label": "홀수 해 ↔ 짝수 해 상관 (좌타자)",
+      "format": "rate2",
+      "sql": "SELECT CORR(a.k_opp / a.n_opp - a.k_same / a.n_same, b.k_opp / b.n_opp - b.k_same / b.n_same) FROM platoon_half a JOIN platoon_half b USING (playerID) WHERE a.odd = 0 AND b.odd = 1 AND LEAST(a.n_opp, b.n_opp, a.n_same, b.n_same) >= {min_pa} AND a.bats = 'L'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "retrosplits를 투수 손으로 나눠도 통산 안타가 맞다 — 토니 그윈 3,141 · 조지 브렛 3,154 · 데릭 지터 3,465",
+      "sql": "SELECT * FROM (VALUES ('gwynnto01', 3141), ('brettge01', 3154), ('jeterde01', 3465)) r(p, h) WHERE h <> (SELECT SUM(H) FROM rs_batting WHERE playerID = r.p AND split IN ('vsL', 'vsR'))"
+    },
+    {
+      "reference": true,
+      "description": "타석 방향 적재 — 그윈·브렛 좌타, 지터·리키 헨더슨 우타(좌투우타), 스위치 타자 치퍼 존스·에디 머리는 없음",
+      "sql": "SELECT * FROM (VALUES ('gwynnto01', '좌타'), ('brettge01', '좌타'), ('jeterde01', '우타'), ('henderi01', '우타')) r(p, h) WHERE NOT EXISTS (SELECT 1 FROM analysis_platoon_real a WHERE a.playerID = r.p AND a.hand = r.h) UNION ALL SELECT playerID, hand FROM analysis_platoon_real WHERE playerID IN ('jonesch06', 'murraed02')"
+    },
+    {
+      "description": "반대 손이 유리하고(평균 차이 > 0) 좌타자의 차이가 우타자보다 크다",
+      "sql": "SELECT l, r FROM (SELECT ANY_VALUE(mu) FILTER (WHERE hand = '좌타') AS l, ANY_VALUE(mu) FILTER (WHERE hand = '우타') AS r FROM analysis_platoon_real) WHERE NOT (r > 0 AND l > r)"
+    },
+    {
+      "description": "실력의 몫은 0–1, 추정 차이는 관측 차이와 평균 사이",
+      "sql": "SELECT playerID FROM analysis_platoon_real WHERE share NOT BETWEEN 0 AND 1 OR diff_est NOT BETWEEN LEAST(diff, mu) - 1e-9 AND GREATEST(diff, mu) + 1e-9"
+    }
+  ]
+}

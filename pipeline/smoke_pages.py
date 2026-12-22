@@ -77,6 +77,30 @@ ANALYSIS_CELLS = [
     ("/analysis/contact_rebound?view=obp", 0, "wRC+ 다음 해", "135"),
     ("/analysis/submarine_history", 0, "선수", "Jack Warhop"),            # 위키백과 명단, 1908 데뷔 선발형
     ("/analysis/submarine_history", 7, "세이브", "244"),                  # 퀴즌베리 (데뷔 순 8번째)
+    # 베이지안 분석 (docs/bayes.md)
+    ("/analysis/stat_reliability", 0, "구분", "타자 삼진율"),
+    ("/analysis/stat_reliability", 0, "50% 지점", "51"),
+    ("/analysis/stat_reliability", 9, "공개 기준값", "2,000"),            # 투수 BABIP (Carleton)
+    ("/analysis/april_start", 0, "선수", "Hank Aaron"),                   # 1959년 4월 .508
+    ("/analysis/april_start", 0, "시즌 타율", ".355"),
+    ("/analysis/clutch_real", 0, "선수", "Freddie Freeman"),
+    ("/analysis/clutch_real?view=raw", 0, "추정 강점", "+5.1"),           # 관측 +60.8 → 추정 +5.1
+    ("/analysis/platoon_real", 0, "선수", "Jim Thome"),
+    ("/analysis/platoon_real?view=reverse", 0, "선수", "Ichiro Suzuki"),  # 같은 손 투수에게 더 강했던 대표 사례
+    ("/analysis/next_season_bat", 0, "선수", "Aaron Judge"),
+    ("/analysis/next_season_bat", 2, "선수", "Shohei Ohtani"),            # 이도류가 타자 자료에서 빠지지 않는다
+    ("/analysis/next_season_bat", 2, "지난 홈런", "55"),
+    ("/analysis/next_season_pit?view=starter", 0, "지난 이닝", "112.7"),  # 커쇼 (2025년 뒤 은퇴 — 모형은 모른다)
+    ("/analysis/projection_score", 0, "구분", "타자 wRC+"),
+    ("/analysis/projection_score", 0, "마르셀", "77.8%"),
+    ("/analysis/milestone_hr", 0, "선수", "Aaron Judge"),
+    ("/analysis/milestone_hr", 0, "지금 홈런", "368"),
+    ("/analysis/milestone_hits", 0, "선수", "Freddie Freeman"),
+    ("/analysis/milestone_hits", 0, "지금 안타", "2,431"),
+    ("/analysis/milestone_score?view=target", 3, "구분", "홈런 500"),
+    ("/analysis/milestone_score?view=target", 3, "실제 인원", "42"),
+    ("/analysis/milestone_score?view=target", 14, "구분", "홈런 500 · 2010년 뒤"),
+    ("/analysis/milestone_score?view=target", 14, "실제 인원", "7"),
 ]
 # 로컬판 전용 분석 (Savant 팔 각도 — 공개판에는 페이지가 없다)
 SAVANT_ANALYSIS_CELLS = [

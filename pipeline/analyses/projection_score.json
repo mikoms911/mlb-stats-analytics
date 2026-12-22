@@ -1,0 +1,110 @@
+{
+  "id": "projection_score",
+  "order": 142,
+  "topic": "예측",
+  "headline": "ours",
+  "title": "다음 시즌 예측은 얼마나 맞나 — 2015년 이후 채점",
+  "summary": "이 사이트의 예측을 널리 쓰이는 공개 예측법(마르셀)·직전 시즌 그대로·리그 평균과 같은 선수로 견준다",
+  "description": "예측 모형의 모수는 2014년까지의 기록으로 정하고, 그 뒤 시즌을 전 해까지의 기록만으로 예측해 채점했다. 오차는 '직전 시즌 기록을 그대로 다음 시즌 예상으로 쓸 때'를 100%로 본 크기다(기회 수 가중 RMSE). 마르셀은 톰 탱고가 2004년에 공개한 단순한 예측법으로, 다른 예측을 견주는 기준으로 자주 쓰인다: 최근 3년을 가중하고 리그 평균 1,200타석을 섞은 뒤 나이를 보정한다. 원문은 타석당 기록만 다루므로 타수·이닝이 분모인 지표는 같은 양으로 환산했고, wRC+와 조정 평균자책점에는 같은 식을 그대로 썼다. 결과는 비슷하다 — 두 방법의 차이는 대개 몇 %이고, wRC+·출루율·투수 평균자책점·볼넷율은 마르셀이 조금 낫다. 우리 모형의 장점은 정확도보다 빗나갈 폭을 함께 준다는 점이다: 80% 범위에 실제 값이 든 비율이 80%에 가깝다. 다음 시즌에 300타석(BABIP 200타구, 평균자책점 70이닝) 이상 나온 선수만 채점하므로 부진해 빠진 선수는 없다 — 그래서 투수는 실제가 예상보다 조금 좋게 나온다.",
+  "grain": "category",
+  "sql": [
+    "bayes_base.sql",
+    "projection_score.sql"
+  ],
+  "params": {
+    "test_from": 2015
+  },
+  "columns": [
+    {
+      "key": "n_pairs",
+      "label": "채점 수",
+      "format": "int",
+      "description": "선수 시즌"
+    },
+    {
+      "key": "err_lg",
+      "label": "리그 평균",
+      "format": "pct",
+      "description": "모두 리그 평균으로 예상할 때의 오차. 직전 시즌 그대로 = 100%"
+    },
+    {
+      "key": "err_marcel",
+      "label": "마르셀",
+      "format": "pct",
+      "description": "공개 예측법 마르셀의 오차. 직전 시즌 그대로 = 100%"
+    },
+    {
+      "key": "err_ours",
+      "label": "이 사이트",
+      "format": "pct",
+      "description": "이 사이트 예측의 오차. 직전 시즌 그대로 = 100%"
+    },
+    {
+      "key": "vs_marcel",
+      "label": "마르셀 대비",
+      "format": "pctp",
+      "description": "마르셀 오차보다 큰 정도. 음수면 이 사이트가 더 정확하다"
+    },
+    {
+      "key": "cover80",
+      "label": "80% 범위 적중",
+      "format": "pct",
+      "description": "80%에 가까울수록 좋다"
+    }
+  ],
+  "views": [
+    {
+      "id": "all",
+      "label": "전체 지표",
+      "order_by": "ord",
+      "limit": 20
+    }
+  ],
+  "stats": [
+    {
+      "key": "ours",
+      "label": "이 사이트 예측의 오차 (지표 평균)",
+      "format": "pct",
+      "description": "직전 시즌 그대로 = 100%",
+      "sql": "SELECT AVG(err_ours) FROM analysis_projection_score"
+    },
+    {
+      "key": "marcel",
+      "label": "마르셀의 오차 (지표 평균)",
+      "format": "pct",
+      "sql": "SELECT AVG(err_marcel) FROM analysis_projection_score"
+    },
+    {
+      "key": "wins",
+      "label": "마르셀보다 정확한 지표 (12개 중)",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_projection_score WHERE vs_marcel < 0"
+    },
+    {
+      "key": "cover",
+      "label": "80% 범위 적중 (지표 평균)",
+      "format": "pct",
+      "sql": "SELECT AVG(cover80) FROM analysis_projection_score"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "마르셀 원문의 벨트란 2004년 예제 재현 — 가중 홈런 318 · 가중 타석 7,938 · 홈런/타석 .0386",
+      "sql": "SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM marcel WHERE playerID = 'beltrca01' AND yearID = 2004 AND role = '타자' AND stat = 'hr' AND wk = 318 AND wn = 7938 AND ROUND(rate0, 4) = 0.0386)"
+    },
+    {
+      "reference": true,
+      "description": "같은 원문의 리그 홈런/타석(투수 타격 제외) — 2001년 .0300 · 2002년 .0279 · 2003년 .0285",
+      "sql": "SELECT * FROM (VALUES (2001, 0.0300), (2002, 0.0279), (2003, 0.0285)) r(y, v) WHERE NOT EXISTS (SELECT 1 FROM bayes_lg WHERE role = '타자' AND stat = 'hr' AND yearID = r.y AND ABS(mean - r.v) < 0.0001)"
+    },
+    {
+      "description": "모든 지표에서 직전 시즌 그대로·리그 평균보다 정확하다",
+      "sql": "SELECT category, err_ours, err_lg FROM analysis_projection_score WHERE err_ours >= LEAST(1, err_lg)"
+    },
+    {
+      "description": "80% 범위 적중 75–86%",
+      "sql": "SELECT category, cover80 FROM analysis_projection_score WHERE cover80 NOT BETWEEN 0.75 AND 0.86"
+    }
+  ]
+}

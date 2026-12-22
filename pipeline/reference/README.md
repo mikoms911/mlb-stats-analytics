@@ -35,3 +35,8 @@ bbref는 자동 요청을 막아(403) 원 사이트에서 직접 받지 못했�
 | 범위 | KBO ID가 있는 인물 2,177명 중 bbref 메이저리그 ID도 있는 331행(역할별). 한 KBO ID에 bbref ID가 여럿인 행은 뺀다 |
 | 값 | `kboID`(koreabaseball.com playerId) · `kboRole`(hitter·pitcher — 공식 선수 페이지 주소가 다르다) · `bbrefID`(Lahman `People.bbrefID`) · `wikidata`(QID) |
 | 쓰는 곳 | `kbo.py`(KBO 선수 ↔ Lahman 선수 연결 1순위) · `run.py`가 `data/derived*/kbo_links.csv`로 내보내 **공개판** MLB 선수 페이지에 KBO 공식 기록실 링크를 단다(KBO 기록 자체는 공개판에 없다) |
+
+## `projection_params.json` — 다음 시즌 예측 모형의 모수
+
+위 파일들과 달리 외부 값이 아니라 **우리가 추정해 고정한 값이고 계산에 쓴다**. `projection.py --fit`이 1985년 이후 데뷔한 선수의 2014년까지 기록으로 낸다.
+2015년 이후 자료로 다시 추정하면 `projection_score`의 채점이 무의미해진다. 상세는 `docs/bayes.md`.

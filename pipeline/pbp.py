@@ -42,7 +42,7 @@ CACHE_DIR = APP_DIR / "pipeline" / "build" / "pbp_cache"
 # 큰 중간 표(pbp_plays 1,500만 행·pbp_pa·pbp_wpa)는 넣지 않는다 — check()는 연도별 요약(pbp_pa_year)을 쓴다
 CACHED_TABLES = [
     "pbp_re", "pbp_li", "pbp_pa_year", "pbp_batting", "pbp_pitching", "pbp_pitcher_gmli",
-    "pbp_game_starters", "pbp_team_starters", "pbp_game_results", "pbp_hand_batting",
+    "pbp_game_starters", "pbp_team_starters", "pbp_game_results", "pbp_hand_batting", "pbp_early_batting",
 ]
 # 이번 실행에서 표를 어디서 얻었나 ("캐시" / "계산") — run.py 로그용
 last_source = ""
@@ -67,6 +67,8 @@ def _placeholder(con: duckdb.DuckDBPyConnection) -> None:
     # 분석 home_advantage·rule_changes 가 쓴다 (없으면 빈 표 — 그 칸만 '—')
     con.execute("""CREATE OR REPLACE TABLE pbp_game_results (
         yearID INTEGER, gid VARCHAR, home_team VARCHAR, home_lg VARCHAR, away_team VARCHAR, final_h INTEGER, final_v INTEGER)""")
+    con.execute("""CREATE OR REPLACE TABLE pbp_early_batting (
+        playerID VARCHAR, yearID INTEGER, ab_apr BIGINT, h_apr BIGINT, ab_rest BIGINT, h_rest BIGINT, h45 BIGINT)""")
     con.execute("""CREATE OR REPLACE TABLE pbp_hand_batting (
         yearID INTEGER, teamID VARCHAR, lgID VARCHAR, bathand VARCHAR,
         pa INTEGER, ab INTEGER, h INTEGER, hr INTEGER, k INTEGER, sf INTEGER)""")
@@ -348,6 +350,24 @@ def _compute(con: duckdb.DuckDBPyConnection) -> None:
         FROM r JOIN pbp_teammap t ON t.yearID = r.yearID AND t.retro_team = r.batteam
         JOIN teams tm ON tm.yearID = r.yearID AND tm.teamID = t.teamID
         GROUP BY ALL;
+
+        -- 시즌 초 타격: 4월까지(3월 경기 포함)와 5월부터의 타수·안타, 5월 안에 채운 첫 45타수의 안타(Efron–Morris 대조용)
+        CREATE OR REPLACE TABLE pbp_early_batting AS
+        WITH p AS (
+            SELECT m.playerID, p.yearID, p.seq, SUBSTR(p.gid, 4, 9) AS d, SUBSTR(p.gid, 8, 2)::INTEGER AS mo, p.h
+            FROM pbp_plays p JOIN pbp_idmap m ON m.retroID = p.batter AND m.yearID = p.yearID
+            WHERE p.ab = 1
+        ), f45 AS (
+            SELECT playerID, yearID, SUM(h) AS h45 FROM (
+                SELECT playerID, yearID, h, ROW_NUMBER() OVER (PARTITION BY playerID, yearID ORDER BY d, seq) AS i
+                FROM p WHERE mo <= 5) WHERE i <= 45
+            GROUP BY ALL HAVING COUNT(*) = 45
+        ), s AS (
+            SELECT playerID, yearID, COUNT(*) FILTER (WHERE mo <= 4) AS ab_apr, COALESCE(SUM(h) FILTER (WHERE mo <= 4), 0) AS h_apr,
+                   COUNT(*) FILTER (WHERE mo > 4) AS ab_rest, COALESCE(SUM(h) FILTER (WHERE mo > 4), 0) AS h_rest
+            FROM p GROUP BY ALL
+        )
+        SELECT s.*, f45.h45 FROM s LEFT JOIN f45 USING (playerID, yearID);
     """)
 
 

@@ -1,0 +1,144 @@
+{
+  "id": "next_season_pit",
+  "order": 141,
+  "topic": "예측",
+  "headline": "best",
+  "title": "다음 시즌 투수들은 얼마나 막을까 — 2026년 예상과 80% 범위",
+  "summary": "투수마다 다음 시즌 평균자책점·삼진율·볼넷율을 예상한다. 평균자책점은 한 시즌 운이 커서 범위가 넓다",
+  "description": "마지막 시즌에 30이닝 이상 던진 투수의 다음 시즌 예상이다. 방법은 타자 예상과 같다(해마다 변하는 실력 + 운, 시즌마다 베이지안 갱신). 평균자책점은 구장과 리그를 보정한 비율로 예측한 뒤 마지막 시즌 메이저리그 평균자책점을 곱했다 — 중립 구장에서 던졌을 때의 값이다. '80% 범위'는 100이닝을 던졌을 때의 폭이다. 범위가 넓은 것은 모형 탓만이 아니라 100이닝 평균자책점 자체가 운에 크게 흔들리기 때문이다. 선발과 구원을 나누지 않으므로 보직이 바뀌면 어긋난다. 부상과 은퇴는 모른다 — 2025년을 끝으로 은퇴한 클레이튼 커쇼도 들어 있다. 과거 시험에서 평균자책점과 볼넷율은 단순한 공개 예측법(마르셀)보다 조금 덜 정확했다('다음 시즌 예측은 얼마나 맞나' 참고). 자료는 2025년까지다. 2026년 시즌은 이미 끝났지만 Lahman 자료에는 아직 없어, 새 자료가 나오면 이 예상도 '다음 시즌 예측은 얼마나 맞나'의 채점에 들어간다.",
+  "grain": "player_career",
+  "sql": "next_season_pit.sql",
+  "params": {
+    "range_ip": 100,
+    "min_ip": 30
+  },
+  "columns": [
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "int",
+      "description": "다음 시즌의 나이(6월 30일 기준)"
+    },
+    {
+      "key": "ip_last",
+      "label": "지난 이닝",
+      "format": "dec1"
+    },
+    {
+      "key": "era_last",
+      "label": "지난 ERA",
+      "format": "rate2"
+    },
+    {
+      "key": "era_exp",
+      "label": "예상 ERA",
+      "format": "rate2",
+      "description": "중립 구장, 마지막 시즌 리그 평균 기준"
+    },
+    {
+      "key": "era_lo",
+      "label": "80% 아래",
+      "format": "rate2",
+      "description": "100이닝일 때 80% 범위"
+    },
+    {
+      "key": "era_hi",
+      "label": "80% 위",
+      "format": "rate2",
+      "description": "100이닝일 때 80% 범위"
+    },
+    {
+      "key": "eraplus_exp",
+      "label": "예상 ERA+",
+      "format": "int"
+    },
+    {
+      "key": "k_exp",
+      "label": "삼진율",
+      "format": "pct"
+    },
+    {
+      "key": "bb_exp",
+      "label": "볼넷율",
+      "format": "pct"
+    },
+    {
+      "key": "hr_exp",
+      "label": "피홈런율",
+      "format": "pct",
+      "description": "상대 타자당"
+    }
+  ],
+  "views": [
+    {
+      "id": "top",
+      "label": "예상 ERA 낮은 순",
+      "order_by": "era_exp",
+      "limit": 200
+    },
+    {
+      "id": "starter",
+      "label": "100이닝 이상",
+      "where": "ip_last >= 100",
+      "order_by": "era_exp",
+      "limit": 150
+    },
+    {
+      "id": "k",
+      "label": "예상 삼진율 높은 순",
+      "order_by": "k_exp DESC",
+      "limit": 100
+    },
+    {
+      "id": "young",
+      "label": "25세 이하",
+      "where": "age <= 25",
+      "order_by": "era_exp",
+      "limit": 100
+    }
+  ],
+  "stats": [
+    {
+      "key": "best",
+      "label": "가장 낮은 예상 ERA",
+      "format": "rate2",
+      "sql": "SELECT MIN(era_exp) FROM analysis_next_season_pit"
+    },
+    {
+      "key": "under2",
+      "label": "지난 시즌 2점대 이하 → 예상 평균",
+      "format": "rate2",
+      "description": "100이닝 이상",
+      "sql": "SELECT AVG(era_exp) FROM analysis_next_season_pit WHERE era_last < 3 AND ip_last >= 100"
+    },
+    {
+      "key": "half",
+      "label": "80% 범위의 절반 폭 (ERA)",
+      "format": "rate2",
+      "sql": "SELECT MEDIAN((era_hi - era_lo) / 2) FROM analysis_next_season_pit WHERE ip_last >= 100"
+    },
+    {
+      "key": "cover",
+      "label": "과거 시험: 80% 범위에 든 비율",
+      "format": "pct",
+      "sql": "SELECT AVG((ABS(y_act - m) <= 1.2816 * sd)::INTEGER) FROM projection_pairs WHERE role = '투수' AND stat = 'era'"
+    },
+    {
+      "key": "n",
+      "label": "대상 투수",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_next_season_pit"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "2025년 평균자책점 — 스킨스 1.97 · 스쿠벌 2.21",
+      "sql": "SELECT * FROM (VALUES ('skenepa01', 1.97), ('skubata01', 2.21)) r(p, era) WHERE (SELECT MAX(yearID) FROM batting) = 2025 AND NOT EXISTS (SELECT 1 FROM analysis_next_season_pit a WHERE a.playerID = r.p AND ROUND(a.era_last, 2) = r.era)"
+    },
+    {
+      "description": "예상값이 상식 범위 안",
+      "sql": "SELECT playerID FROM analysis_next_season_pit WHERE era_exp NOT BETWEEN 1.5 AND 9 OR k_exp NOT BETWEEN 0.05 AND 0.5 OR bb_exp NOT BETWEEN 0.02 AND 0.25"
+    }
+  ]
+}

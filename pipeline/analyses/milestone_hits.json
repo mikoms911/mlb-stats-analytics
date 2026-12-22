@@ -1,0 +1,170 @@
+{
+  "id": "milestone_hits",
+  "order": 144,
+  "topic": "예측",
+  "headline": "expect",
+  "title": "3,000안타는 다시 나올까 — 현역 타자의 도달 확률",
+  "summary": "현역 타자마다 남은 경력을 4,000번 추첨해 통산 2,000·2,500·3,000안타에 닿을 확률을 낸다",
+  "description": "현역 타자의 남은 경력을 4,000번 추첨해 센 비율이다. 한 번의 추첨에서 (1) 나이·최근 두 해 타석·타격 수준이 비슷했던 역대 타자를 뽑아 그 선수의 다음 3년 출전을 빌려 오고 (2) 타석당 안타 비율은 다음 시즌 예측과 같은 모형으로 해마다 옮기며(나이 변화 + 변동) (3) 그해 안타를 뽑는다. 은퇴할 때까지 되풀이한다. 요즘은 31세를 넘긴 주전이 비슷한 옛 선수들보다 덜 뛴다: 최근 10개 시점의 3년 예측에서 31–33세는 예상의 88%, 34세 이상은 84%만 나왔다. 이 흐름이 이어질지는 지난 기록으로 가릴 수 없어서, 추첨의 절반은 '옛날처럼'(역대 평균만큼 출전), 절반은 '최근처럼'(줄어든 만큼만 출전)으로 돌리고 확률은 둘의 평균으로 적었다. 두 가정의 값도 따로 보인다. 앞으로도 162경기와 지금의 리그 평균이 이어진다고 본다. 선수 개인의 부상 이력·계약·은퇴 선언은 모른다. 과거 시점으로 채점하면 1980–2005년에는 실제가 예상보다 조금 많았고 2010–2016년에는 예상의 76%에 그쳤다. 다만 3,000안타만 보면 두 시기 모두 실제가 더 많았다(예상 30명 · 실제 49명, 예상 12명 · 실제 14명. 같은 선수가 시점마다 세어진다). 노장의 출전 감소가 그 뒤에야 드러나 그때의 보정에는 들어가지 못했기 때문이다. 감소가 계속된다면 '최근처럼' 쪽이 더 가깝고, 그래도 조금 높을 수 있다. 채점은 '통산 기록 도달 확률은 맞았나'에 있다. 자료는 2025년까지다.",
+  "grain": "player_career",
+  "sql": "milestone_hits.sql",
+  "columns": [
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "int",
+      "description": "마지막 시즌의 나이"
+    },
+    {
+      "key": "now",
+      "label": "지금 안타",
+      "format": "int"
+    },
+    {
+      "key": "final_mid",
+      "label": "최종 예상",
+      "format": "int",
+      "description": "추첨 결과의 한가운데 값"
+    },
+    {
+      "key": "final_lo",
+      "label": "80% 아래",
+      "format": "int"
+    },
+    {
+      "key": "final_hi",
+      "label": "80% 위",
+      "format": "int"
+    },
+    {
+      "key": "p1500",
+      "label": "1,500",
+      "format": "pct",
+      "description": "안타 1,500개 도달 확률. 이미 넘었으면 100%"
+    },
+    {
+      "key": "p2000",
+      "label": "2,000",
+      "format": "pct",
+      "description": "안타 2,000개 도달 확률. 이미 넘었으면 100%"
+    },
+    {
+      "key": "p2500",
+      "label": "2,500",
+      "format": "pct",
+      "description": "안타 2,500개 도달 확률. 이미 넘었으면 100%"
+    },
+    {
+      "key": "p3000",
+      "label": "3,000",
+      "format": "pct",
+      "description": "3,000안타 도달 확률 (두 가정의 평균). 이미 넘었으면 100%"
+    },
+    {
+      "key": "p3000_old",
+      "label": "3,000 옛날처럼",
+      "format": "pct",
+      "description": "노장이 역대 평균만큼 출전한다고 볼 때의 3,000안타 도달 확률"
+    },
+    {
+      "key": "p3000_new",
+      "label": "3,000 최근처럼",
+      "format": "pct",
+      "description": "노장의 출전이 최근처럼 적다고 볼 때의 3,000안타 도달 확률"
+    },
+    {
+      "key": "p3500",
+      "label": "3,500",
+      "format": "pct",
+      "description": "안타 3,500개 도달 확률. 이미 넘었으면 100%"
+    }
+  ],
+  "views": [
+    {
+      "id": "p3000",
+      "label": "3,000안타 확률",
+      "where": "now < 3000 AND p3000 > 0",
+      "order_by": "p3000 DESC",
+      "limit": 100
+    },
+    {
+      "id": "p2000",
+      "label": "2,000안타 확률",
+      "where": "now < 2000 AND p2000 > 0",
+      "order_by": "p2000 DESC",
+      "limit": 100
+    },
+    {
+      "id": "p2500",
+      "label": "2,500안타 확률",
+      "where": "now < 2500 AND p2500 > 0",
+      "order_by": "p2500 DESC",
+      "limit": 100
+    },
+    {
+      "id": "final",
+      "label": "최종 예상 많은 순",
+      "order_by": "final_mid DESC",
+      "limit": 100
+    },
+    {
+      "id": "young",
+      "label": "25세 이하",
+      "where": "age <= 25",
+      "order_by": "p3000 DESC",
+      "limit": 50
+    }
+  ],
+  "stats": [
+    {
+      "key": "expect",
+      "label": "현역 가운데 3,000안타에 닿을 인원 (예상)",
+      "format": "dec1",
+      "description": "확률의 합 (두 가정의 평균)",
+      "sql": "SELECT SUM(p3000) FROM analysis_milestone_hits WHERE now < 3000"
+    },
+    {
+      "key": "recent",
+      "label": "노장 출전이 최근처럼 적다면 (예상 인원)",
+      "format": "dec1",
+      "description": "'최근처럼' 확률의 합",
+      "sql": "SELECT SUM(p3000_new) FROM analysis_milestone_hits WHERE now < 3000"
+    },
+    {
+      "key": "club",
+      "label": "지금까지 3,000안타 달성",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM (SELECT playerID FROM batting GROUP BY 1 HAVING SUM(H) >= 3000)"
+    },
+    {
+      "key": "half",
+      "label": "확률이 50%를 넘는 선수",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_milestone_hits WHERE now < 3000 AND p3000 >= 0.5"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "3,000안타 타자는 2025년까지 33명",
+      "sql": "SELECT COUNT(*) AS n FROM (SELECT playerID FROM batting WHERE yearID <= 2025 GROUP BY 1 HAVING SUM(H) >= 3000) HAVING n <> 33"
+    },
+    {
+      "reference": true,
+      "description": "2025년까지 통산 안타 — 프리먼 2,431 · 알투베 2,388",
+      "sql": "SELECT * FROM (VALUES ('freemfr01', 2431), ('altuvjo01', 2388)) r(p, h) WHERE (SELECT MAX(yearID) FROM batting) = 2025 AND NOT EXISTS (SELECT 1 FROM analysis_milestone_hits a WHERE a.playerID = r.p AND a.now = r.h)"
+    },
+    {
+      "description": "확률이 0–1이고 목표가 높을수록 작거나 같다",
+      "sql": "SELECT playerID FROM analysis_milestone_hits WHERE p1500 > 1 OR p3500 < 0 OR p1500 < p2000 OR p2000 < p2500 OR p2500 < p3000 OR p3000 < p3500"
+    },
+    {
+      "description": "최종 예상이 지금 기록보다 작지 않다",
+      "sql": "SELECT playerID FROM analysis_milestone_hits WHERE final_lo < now OR final_mid < final_lo OR final_hi < final_mid"
+    },
+    {
+      "description": "확률은 두 가정의 평균이다",
+      "sql": "SELECT playerID FROM analysis_milestone_hits WHERE ABS(p3000 - (p3000_old + p3000_new) / 2) > 1e-9"
+    }
+  ]
+}

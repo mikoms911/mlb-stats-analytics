@@ -78,6 +78,7 @@ SELECT
     birthYear::INTEGER  AS birthYear,
     birthMonth::INTEGER AS birthMonth,
     birthDay::INTEGER   AS birthDay,
+    bats,                       -- L·R·B(스위치)
     TRY_CAST(debut AS DATE)     AS debut,
     TRY_CAST(finalGame AS DATE) AS finalGame
 FROM read_csv('{lahman}/People.csv', header = true, nullstr = '', all_varchar = true);

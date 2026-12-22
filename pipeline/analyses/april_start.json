@@ -1,0 +1,188 @@
+{
+  "id": "april_start",
+  "order": 131,
+  "topic": "실력과 운",
+  "headline": "hot_rest",
+  "title": "4월의 4할 타자는 남은 시즌에 얼마를 치나 — 시즌 초 타율의 무게",
+  "summary": "1950년 이후 4월에 4할을 넘긴 타자들이 5월부터 친 타율과, 시즌 전 예상에 4월 성적을 섞은 예측이 얼마나 맞는지 본다",
+  "description": "4월까지(3월 경기 포함) 60타수 이상, 5월부터 200타수 이상인 1950년 이후 선수 시즌. 시즌 전 예상은 직전 3년 타율(최근일수록 무겁게 1 · 0.8 · 0.6)을 리그 평균과 섞은 값이고, 4월 뒤 예상은 여기에 4월의 타수·안타를 더한 값이다(베타-이항 갱신). 섞는 비중은 '기록은 몇 타석부터 믿을 수 있나'에서 구한 타율의 표본 크기를 그대로 쓴다. 5월 이후 기록은 예상에 쓰지 않았으므로 남은 시즌 타율과의 차이가 곧 채점이다. '4월의 몫'은 4월 뒤 예상에서 4월 성적이 차지하는 비중으로, 기록이 쌓인 선수일수록 작다. 5월 이후 200타수를 채운 선수만 보므로 부진해 자리를 잃거나 다친 선수는 빠진다 — 4월에 못 친 쪽의 남은 시즌 타율은 실제보다 조금 높게 보인다. 월별 기록은 Retrosheet 타석 기록에서 센다. 4월 하순에 개막한 1995년과 7월에 개막한 2020년은 기준을 채운 선수가 없다.",
+  "grain": "player_season",
+  "sql": [
+    "bayes_base.sql",
+    "april_start.sql"
+  ],
+  "requires": [
+    "pbp"
+  ],
+  "params": {
+    "from_year": 1950,
+    "min_apr": 60,
+    "min_rest": 200,
+    "w2": 0.8,
+    "w3": 0.6
+  },
+  "columns": [
+    {
+      "key": "ab_apr",
+      "label": "4월 타수",
+      "format": "int"
+    },
+    {
+      "key": "avg_apr",
+      "label": "4월 타율",
+      "format": "avg",
+      "description": "3월 경기 포함"
+    },
+    {
+      "key": "avg_pre",
+      "label": "시즌 전 예상",
+      "format": "avg",
+      "description": "직전 3년 타율과 리그 평균을 섞은 값"
+    },
+    {
+      "key": "avg_post",
+      "label": "4월 뒤 예상",
+      "format": "avg",
+      "description": "시즌 전 예상에 4월 성적을 더한 값"
+    },
+    {
+      "key": "avg_rest",
+      "label": "남은 시즌",
+      "format": "avg",
+      "description": "5월부터 실제로 친 타율"
+    },
+    {
+      "key": "ab_rest",
+      "label": "남은 타수",
+      "format": "int"
+    },
+    {
+      "key": "avg_season",
+      "label": "시즌 타율",
+      "format": "avg"
+    },
+    {
+      "key": "april_share",
+      "label": "4월의 몫",
+      "format": "pct",
+      "description": "4월 뒤 예상에서 4월 성적이 차지하는 비중"
+    }
+  ],
+  "views": [
+    {
+      "id": "hot",
+      "label": "4월 .400 이상",
+      "where": "avg_apr >= 0.4",
+      "order_by": "avg_apr DESC",
+      "limit": 200
+    },
+    {
+      "id": "warm",
+      "label": "4월 .350–.399",
+      "where": "avg_apr >= 0.35 AND avg_apr < 0.4",
+      "order_by": "avg_apr DESC",
+      "limit": 200,
+      "description": "4월 타율 높은 순 200명"
+    },
+    {
+      "id": "cold",
+      "label": "4월 .200 미만",
+      "where": "avg_apr < 0.2",
+      "order_by": "avg_apr",
+      "limit": 200,
+      "description": "4월 타율 낮은 순 200명"
+    },
+    {
+      "id": "kept",
+      "label": "뜨거운 4월을 지킨 타자",
+      "where": "avg_apr >= 0.35",
+      "order_by": "avg_rest DESC",
+      "limit": 50,
+      "description": "4월 .350 이상 가운데 남은 시즌 타율이 높은 순"
+    },
+    {
+      "id": "recent",
+      "label": "최근 시즌",
+      "where": "yearID = (SELECT MAX(yearID) FROM analysis_april_start)",
+      "order_by": "avg_apr DESC",
+      "limit": 200
+    }
+  ],
+  "stats": [
+    {
+      "key": "hot_rest",
+      "label": "4월 .400 이상 → 남은 시즌 타율",
+      "format": "avg",
+      "description": "타수 가중 평균",
+      "sql": "SELECT SUM(h_rest) / SUM(ab_rest) FROM analysis_april_start WHERE avg_apr >= 0.4"
+    },
+    {
+      "key": "hot_post",
+      "label": "4월 .400 이상 → 4월 뒤 예상",
+      "format": "avg",
+      "sql": "SELECT SUM(avg_post * ab_rest) / SUM(ab_rest) FROM analysis_april_start WHERE avg_apr >= 0.4"
+    },
+    {
+      "key": "hot_n",
+      "label": "4월 .400 이상 타자",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_april_start WHERE avg_apr >= 0.4"
+    },
+    {
+      "key": "hot_finish",
+      "label": "그중 시즌 .400",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_april_start WHERE avg_apr >= 0.4 AND avg_season >= 0.4"
+    },
+    {
+      "key": "hot_300",
+      "label": "그중 시즌 .300 이상",
+      "format": "pct",
+      "sql": "SELECT AVG((avg_season >= 0.3)::INTEGER) FROM analysis_april_start WHERE avg_apr >= 0.4"
+    },
+    {
+      "key": "cold_rest",
+      "label": "4월 .200 미만 → 남은 시즌 타율",
+      "format": "avg",
+      "sql": "SELECT SUM(h_rest) / SUM(ab_rest) FROM analysis_april_start WHERE avg_apr < 0.2"
+    },
+    {
+      "key": "err",
+      "label": "예상 오차 (4월 타율 그대로 = 100%)",
+      "format": "pct",
+      "description": "4월 뒤 예상의 오차 ÷ 4월 타율을 그대로 믿을 때의 오차",
+      "sql": "SELECT SQRT(SUM(ab_rest * (avg_post - avg_rest) ** 2) / SUM(ab_rest * (avg_apr - avg_rest) ** 2)) FROM analysis_april_start"
+    },
+    {
+      "key": "share",
+      "label": "4월의 몫 (평균)",
+      "format": "pct",
+      "sql": "SELECT AVG(april_share) FROM analysis_april_start"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "Efron–Morris(1975)의 1970년 자료 — 로베르토 클레멘테는 첫 45타수 18안타(.400), 남은 시즌 367타수 127안타(.346)",
+      "sql": "SELECT playerID, h45, h_apr + h_rest, ab_apr + ab_rest FROM pbp_early_batting WHERE playerID = 'clemero01' AND yearID = 1970 AND NOT (h45 = 18 AND h_apr + h_rest - h45 = 127 AND ab_apr + ab_rest - 45 = 367) UNION ALL SELECT 'missing', 0, 0, 0 WHERE NOT EXISTS (SELECT 1 FROM pbp_early_batting WHERE playerID = 'clemero01' AND yearID = 1970)"
+    },
+    {
+      "reference": true,
+      "description": "1941년 테드 윌리엄스 뒤로 4할 타자는 없다",
+      "sql": "SELECT playerID, yearID, avg_season FROM analysis_april_start WHERE avg_season >= 0.4"
+    },
+    {
+      "reference": true,
+      "description": "알려진 시즌 타율 — 1959 애런 .355, 1997 래리 워커 .366, 1993 올러루드 .363, 2000 어스태드 .355",
+      "sql": "SELECT * FROM (VALUES ('aaronha01', 1959, 0.355), ('walkela01', 1997, 0.366), ('olerujo01', 1993, 0.363), ('erstada01', 2000, 0.355)) r(p, y, v) WHERE NOT EXISTS (SELECT 1 FROM analysis_april_start a WHERE a.playerID = r.p AND a.yearID = r.y AND ROUND(a.avg_season, 3) = r.v)"
+    },
+    {
+      "description": "월별 타수 합이 Lahman 시즌 타수의 99.9% 이상(1950년~)",
+      "sql": "SELECT SUM(e.ab_apr + e.ab_rest) / SUM(b.ab) AS r FROM pbp_early_batting e JOIN (SELECT playerID, yearID, SUM(AB) AS ab FROM batting GROUP BY ALL) b USING (playerID, yearID) WHERE yearID >= 1950 HAVING r NOT BETWEEN 0.999 AND 1.001"
+    },
+    {
+      "description": "4월 뒤 예상이 시즌 전 예상·4월 타율·리그 평균보다 정확하다",
+      "sql": "SELECT SUM(ab_rest * (avg_post - avg_rest) ** 2) AS post, SUM(ab_rest * (avg_pre - avg_rest) ** 2) AS pre, SUM(ab_rest * (avg_apr - avg_rest) ** 2) AS apr, SUM(ab_rest * (lg_avg - avg_rest) ** 2) AS lg FROM analysis_april_start HAVING post >= LEAST(pre, apr, lg)"
+    }
+  ]
+}

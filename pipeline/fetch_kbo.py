@@ -3,6 +3,7 @@
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py                 # 아직 안 받은 선수 페이지만
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --limit 5       # 시험으로 5쪽만
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --refresh-year 2026   # 그 시즌에 뛴 선수 페이지만 다시
+    pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --players 1952  # 이 선수(MyKBO ID) 페이지만 다시 (쉼표로 여럿)
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --sitemap       # 사이트맵을 다시 받아 새 선수 찾기
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --teams         # 구단 시즌 성적 쪽(현 10개 구단 × 2014–)
 
@@ -264,6 +265,7 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0, help="이번에 받을 최대 쪽 수 (시험용)")
     ap.add_argument("--sitemap", action="store_true", help="사이트맵을 다시 받는다")
     ap.add_argument("--refresh-year", type=int, default=0, help="그 시즌 기록이 있는 선수 페이지를 다시 받는다")
+    ap.add_argument("--players", default="", help="이 선수(MyKBO ID, 쉼표로 여럿) 페이지만 다시 받는다")
     ap.add_argument("--links", action="store_true", help="Wikidata 연결표(KBO ID ↔ bbref ID)만 받는다")
     ap.add_argument("--teams", action="store_true", help="구단 시즌 성적 쪽·시즌 상대 전적표만 받는다(현 10개 구단 × 2014–)")
     ap.add_argument("--refresh-latest", action="store_true", help="--teams 와 함께: 최신 시즌 쪽을 다시 받는다")
@@ -284,7 +286,10 @@ def main() -> int:
 
     ids = player_ids_from_sitemap()
     missing = load_missing()
-    if args.refresh_year:
+    if args.players:
+        todo = [int(x) for x in args.players.split(",")]
+        print(f"지정한 선수 {len(todo)}명 다시 받기")
+    elif args.refresh_year:
         todo = players_in_year(args.refresh_year)
         print(f"{args.refresh_year} 시즌 선수 {len(todo)}명 다시 받기")
     else:

@@ -67,6 +67,9 @@ WIKIDATA_LINKS = APP_DIR / "pipeline" / "reference" / "kbo_wikidata_links.csv"
 LAHMAN_DIR = APP_DIR / "data" / "lahman"
 OUT_DIR = APP_DIR / "data" / "kbo"
 HF_DIR = APP_DIR / "data" / "raw" / "hf_juhonov"   # 보강 수집본 (없으면 보강 안 함)
+# MyKBO에 없는 투구 행을 손으로 채우는 로컬 파일(git 제외, 없으면 건너뜀). 값은 공식 기록실 화면에서 본 것만 적고
+# 화면에 없던 칸은 비워 둔다(0이 아니다). 칸: mykboID, yearID, teamID, PIT_OUT의 일부 — docs/kbo.md '2026 투수 기록 대조'
+MANUAL_PIT = APP_DIR / "data" / "raw" / "kbo_manual" / "pitching.csv"
 LEAGUE = "KBO"
 
 # 보강 시즌(core): 수집본이 주 원천이다. MyKBO에는 2009~10년 이후 뛴 선수만 있다
@@ -91,7 +94,8 @@ MINOR_PA = 10
 MINOR_OUTS = 30
 # 수집본이 없는 해의 공식 리그 합계 — KBO 공식 기록실 '팀 기록 > 투수' 정규시즌 합계 행 (2026-12-14 열람, 10쪽 한도의 10번째).
 # 한 경기의 안타·홈런은 타자 쪽과 투수 쪽에 똑같이 잡히므로 타자 쪽 합이 이 값과 같으면 모든 타자가 있다.
-# 투수 쪽은 MyKBO 값 그대로다 — 공식과의 차이를 Seasons.csv pitGap 에 남긴다(2026: 롯데 투수 한 줄 누락·공식 기록 정정 미반영으로 보임)
+# 투수 쪽은 1이닝 미만 표기 오류만 고친다(fix_short_innings). 남은 차이는 Seasons.csv pitGap 에 남긴다.
+# 자책점(ER)은 같지 않은 것이 정상이다: 팀 자책점은 투수 개인 자책점의 합보다 작을 수 있다(공식 기록실·MLB도 같다)
 OFFICIAL_LEAGUE_TOTALS: dict[int, dict[str, int]] = {
     2026: {"H": 13277, "HR": 1366, "BB": 5319, "SO": 11054, "IPouts": 12760 * 3 + 2, "R": 7301, "ER": 6606,
            "W": 703, "L": 703, "SV": 317, "HLD": 746},
@@ -220,6 +224,19 @@ def parse_ip(text: str) -> int | None:
     t = t.strip()
     whole = int(t) if t else 0
     return whole * 3 + frac
+
+
+def fix_short_innings(row: dict) -> bool:
+    """MyKBO가 1이닝 미만을 아웃 수 그대로 이닝으로 적은 행(2/3이닝 → '2')을 바로잡는다. 고쳤으면 True.
+    잡은 아웃은 대략 '상대 타자 − 피안타 − 볼넷 − 사구'다. 이닝이 1·2(정수)인데 이 값이 3·6이 아니라 1·2면 아웃 수를 잘못 적은 것이다.
+    2026년 8행에 있고, 수집본과 대조되는 2000–25년에는 해당 행도, 잘못 잡히는 정상 행(195개)도 없다 (docs/kbo.md '2026 투수 기록 대조')"""
+    outs, faced = row.get("IPouts"), [row.get(k) for k in ("BFP", "H", "BB", "HBP")]
+    if outs not in (3, 6) or None in faced:
+        return False
+    if faced[0] - sum(faced[1:]) != outs // 3:
+        return False
+    row["IPouts"] = outs // 3
+    return True
 
 
 def to_int(text: str) -> int | None:
@@ -766,6 +783,26 @@ def safe(s: str) -> str:
     return s.replace(",", " ").strip()
 
 
+def load_manual_pitching(ids: dict[int, str], pit: list[dict]) -> list[dict]:
+    """손으로 적은 투구 행. MyKBO에 그 선수 시즌이 생기면 MyKBO를 쓰고 수동 행은 버린다"""
+    if not MANUAL_PIT.exists():
+        return []
+    have = {(r["playerID"], r["yearID"]) for r in pit}
+    codes = {code for code, _, _ in TEAMS.values()}
+    out = []
+    with MANUAL_PIT.open(encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            pid, year = ids.get(int(r["mykboID"])), int(r["yearID"])
+            if pid is None or r["teamID"] not in codes:
+                raise SystemExit(f"수동 투구 행의 선수·팀을 모른다: {r}")
+            if (pid, year) in have:
+                print(f"수동 투구 행 무시 — MyKBO에 {year} {pid} 기록이 생겼다")
+                continue
+            stats = {k: to_int(r.get(k) or "") for k in PIT_OUT if k not in ("playerID", "yearID", "stint", "teamID", "lgID")}
+            out.append({**stats, "playerID": pid, "yearID": year, "stint": 1, "teamID": r["teamID"], "lgID": LEAGUE})
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--report", action="store_true", help="파일을 쓰지 않고 요약만")
@@ -782,16 +819,23 @@ def main() -> int:
     if unknown:
         raise SystemExit(f"모르는 MyKBO 팀 ID: {sorted(unknown)} — TEAMS 표에 추가할 것")
 
-    bat, pit = [], []
+    bat, pit, short_ip = [], [], []
     for p in pages:
         pid = ids[p.mykbo_id]
         for r in with_stints(p.batting):
             bat.append({**{k: r.get(k) for k in BAT_COLS.values()}, "playerID": pid, "yearID": r["year"],
                         "stint": r["stint"], "teamID": TEAMS[r["team"]][0], "lgID": LEAGUE})
         for r in with_stints(p.pitching):
+            if fix_short_innings(r):
+                short_ip.append(f"{r['year']} {p.name_ko}")
             pit.append({**{k: r.get(k) for k in PIT_COLS.values() if k != "IP"}, "IPouts": r.get("IPouts"),
                         "playerID": pid, "yearID": r["year"], "stint": r["stint"],
                         "teamID": TEAMS[r["team"]][0], "lgID": LEAGUE})
+    print(f"1이닝 미만 표기를 고친 투구 행 {len(short_ip)}개: " + ", ".join(short_ip))
+    manual = load_manual_pitching(ids, pit)
+    if manual:
+        pit += manual
+        print(f"수동 투구 행 {len(manual)}개 추가: " + ", ".join(f"{r['yearID']} {r['playerID']}" for r in manual))
     hf_names: dict[str, str] = {}
     supplement = load_hf()
     if supplement:

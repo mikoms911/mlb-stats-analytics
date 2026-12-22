@@ -95,6 +95,12 @@ def check_completeness(con: duckdb.DuckDBPyConnection, kbo_dir: Path) -> bool:
         got = con.execute(f"SELECT teamGames FROM kbo_seasons WHERE yearID = {year}").fetchone()
         if not got or got[0] != games:
             ok = _fail(f"{year} 팀당 경기 수 {got[0] if got else None} ≠ 공식 {games}")
+    # 1이닝 미만을 아웃 수 그대로 이닝으로 적은 행(MyKBO 원본 오류)이 남아 있으면 안 된다 — kbo.py fix_short_innings
+    short_ip = con.execute(
+        f"SELECT playerID, yearID FROM {pit} WHERE IPouts IN (3, 6) AND BFP - H - BB - HBP = IPouts / 3"
+    ).fetchall()
+    if short_ip:
+        ok = _fail(f"1이닝 미만이 3배로 실린 투구 행 {len(short_ip)}개: {short_ip[:5]} — kbo.py fix_short_innings 확인")
     # 팀 성적(구단 쪽): 완전한 시즌은 모든 팀이 승 + 패 + 무 = 팀 경기 수, 리그 승 합 = 패 합
     teams = f"read_csv('{kbo_dir.as_posix()}/Teams.csv', header = true, nullstr = '')"
     bad_teams = [r[0] for r in con.execute(
@@ -103,7 +109,7 @@ def check_completeness(con: duckdb.DuckDBPyConnection, kbo_dir: Path) -> bool:
     ).fetchall()]
     if bad_teams:
         ok = _fail(f"팀 성적이 맞지 않는 완전한 시즌: {bad_teams} — 구단 쪽 수집(fetch_kbo.py --teams)·해석(kbo.py) 확인")
-    # 수집본이 없는 해: 투수 쪽은 MyKBO 값 그대로 — 공식 합계와의 차이를 알린다(실패 아님, docs/kbo.md '남은 한계')
+    # 수집본이 없는 해: 투수 쪽은 1이닝 미만 표기만 고친 값 — 공식 합계와의 차이를 알린다(실패 아님, docs/kbo.md '남은 한계')
     for year, gap in con.execute(
         f"SELECT yearID, pitGap FROM read_csv('{kbo_dir.as_posix()}/Seasons.csv', header = true, nullstr = '', "
         "all_varchar = true) WHERE pitGap IS NOT NULL ORDER BY 1"

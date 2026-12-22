@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { TeamSeason } from "@/lib/lahman";
 import {
   computeTeamCareerTotals,
@@ -30,6 +31,23 @@ interface TeamRow {
   wsWin: boolean;
   /** 팀 성적을 믿을 수 있는 시즌인지 (KBO 일부 시즌은 false → 성적 칸 '—') */
   complete: boolean;
+  /** 포스트시즌 최종 결과 ('WS 우승'·'ALCS 패' — lib/postseason.ts). 나가지 않았으면 null */
+  post: string | null;
+  /** 그 시즌 감독들 (부임 순서, Lahman Managers) */
+  managers: TeamSeasonManager[];
+}
+
+export interface TeamSeasonManager {
+  playerID: string;
+  name: string;
+  W: number;
+  L: number;
+}
+
+/** 표 바깥에서 만들어 넘기는 시즌별 부가 정보 (MLB만 — 원본 Managers·SeriesPost) */
+export interface TeamSeasonExtras {
+  post: string | null;
+  managers: TeamSeasonManager[];
 }
 
 type ColumnKey = keyof TeamRow;
@@ -48,16 +66,18 @@ const COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: "runDiff", label: "득실마진" },
   { key: "pythWinPct", label: "피타고리안 승률" },
   { key: "attendance", label: "관중" },
+  { key: "post", label: "포스트시즌" },
+  { key: "managers", label: "감독" },
 ];
 
-const LEFT_ALIGN: Set<ColumnKey> = new Set(["teamID", "lgID", "divID"]);
+const LEFT_ALIGN: Set<ColumnKey> = new Set(["teamID", "lgID", "divID", "post", "managers"]);
 
 /** 리그마다 있는 칸: KBO는 리그·지구·관중 기록이 없고 무승부가 있다 */
 function columnsFor(league: LeagueId) {
   // KBO: 리그·지구·관중 자료가 없고, 팀 득실점을 내지 않는다(원본이 이적 선수를 한 팀에 몰아 실어 팀별 합이 틀린다 — pipeline/kbo.py)
   return COLUMNS.filter((c) =>
     league === "kbo"
-      ? !["lgID", "divID", "attendance", "runDiff", "pythWinPct"].includes(c.key)
+      ? !["lgID", "divID", "attendance", "runDiff", "pythWinPct", "post", "managers"].includes(c.key)
       : c.key !== "T",
   );
 }
@@ -66,6 +86,7 @@ function columnsFor(league: LeagueId) {
 const RESULT_KEYS: Set<ColumnKey> = new Set(["rank", "G", "W", "L", "T", "winPct", "runDiff", "pythWinPct"]);
 
 function renderCell(key: ColumnKey, value: TeamRow[ColumnKey]): string {
+  if (key === "post") return (value as string | null) ?? "";
   if (value === null || value === undefined || value === "") return "—";
   if (key === "winPct" || key === "pythWinPct") return formatAvg(value as number);
   if (key === "runDiff") return formatSigned(value as number);
@@ -92,6 +113,20 @@ function hasUnclaimedBestRecord(row: TeamRow): boolean {
 
 function renderCellContent(col: ColumnKey, row: TeamRow, isCareer: boolean, league: LeagueId) {
   if (!row.complete && RESULT_KEYS.has(col)) return "—";
+  if (col === "managers") {
+    if (isCareer) return "";
+    if (row.managers.length === 0) return "—";
+    // 시즌 중 교체되면 부임 순서대로, 각자 맡은 기간의 승패를 붙인다
+    return row.managers.map((m, i) => (
+      <span key={`${m.playerID}-${i}`}>
+        {i > 0 && ", "}
+        <Link href={`/players/${m.playerID}`} className="text-blue-600 hover:underline">
+          {m.name}
+        </Link>
+        {row.managers.length > 1 && <span className="text-gray-500"> ({m.W}–{m.L})</span>}
+      </span>
+    ));
+  }
   const text = renderCell(col, row[col]);
 
   if (col === "year" && !isCareer && row.wsWin) {
@@ -142,7 +177,16 @@ function RowView({
   );
 }
 
-export function TeamStatsTable({ seasons, league = "mlb" }: { seasons: TeamSeason[]; league?: LeagueId }) {
+export function TeamStatsTable({
+  seasons,
+  league = "mlb",
+  extras,
+}: {
+  seasons: TeamSeason[];
+  league?: LeagueId;
+  /** 연도 → 포스트시즌 결과·감독 (MLB 구단 페이지가 넘긴다) */
+  extras?: Map<number, TeamSeasonExtras>;
+}) {
   const columns = columnsFor(league);
   // 최근 시즌이 먼저 보이도록 내림차순
   const sorted = [...seasons].sort((a, b) => b.year - a.year);
@@ -168,6 +212,8 @@ export function TeamStatsTable({ seasons, league = "mlb" }: { seasons: TeamSeaso
     lgWin: s.lgWin,
     wsWin: s.wsWin,
     complete: s.complete,
+    post: extras?.get(s.year)?.post ?? null,
+    managers: extras?.get(s.year)?.managers ?? [],
   }));
 
   const careerTotals = computeTeamCareerTotals(counted);
@@ -191,11 +237,13 @@ export function TeamStatsTable({ seasons, league = "mlb" }: { seasons: TeamSeaso
     lgWin: false,
     wsWin: false,
     complete: true,
+    post: null,
+    managers: [],
   };
 
   return (
     <div className="overflow-x-auto border border-gray-300 rounded">
-      <table className="stat-table min-w-full text-sm">
+      <table data-stat-table="team" className="stat-table min-w-full text-sm">
         <thead className="bg-gray-100 text-gray-700">
           <tr>
             {columns.map((col) => (

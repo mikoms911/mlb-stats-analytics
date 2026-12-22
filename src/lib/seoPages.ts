@@ -4,6 +4,9 @@ import { describePlayer } from "./careerSummary";
 import { computeTeamCareerTotals } from "./teamStats";
 import { formatAvg } from "./stats";
 import { formatAnalysisValue } from "./analysisFormat";
+import { bbrefPlayerUrl, formatPlace, retrosheetPlayerUrl } from "./places";
+import { getPostseasonOverview, seriesScore } from "./postseason";
+import { mlbRecords } from "./lahman";
 import { getHeadlineStat, type AnalysisDef } from "./analysis";
 import type { GlossarySection } from "./glossary";
 import {
@@ -29,9 +32,17 @@ export function playerMetadata(leagueId: LeagueId, playerID: string): Metadata {
   const summary = league && bio ? describePlayer(leagueId, playerID) : null;
   if (!league || !bio || !summary) return {};
   const name = bio.altName ? `${bio.fullName}(${bio.altName})` : bio.fullName;
+  // 화면에 실제로 있는 표만 적는다 (감독만 한 사람은 감독 기록뿐)
+  const played = league.records.getPlayerBattingSeasons(playerID).length + league.records.getPlayerPitchingSeasons(playerID).length > 0;
+  const managed = league.records.getManagerSeasons(playerID).length > 0;
+  const tables = [
+    played ? `시즌별 타격·투구${league.features.fielding ? "·수비" : ""}` : "",
+    league.records.getPlayerPostseasonBatting(playerID).length + league.records.getPlayerPostseasonPitching(playerID).length > 0 ? "포스트시즌" : "",
+    managed ? "감독" : "",
+  ].filter(Boolean);
   return pageMetadata({
     title: leagueId === "kbo" ? `${bio.fullName} KBO 기록` : `${bio.fullName} 기록`,
-    description: `${name} — ${summary.text} 시즌별 타격·투구${league.features.fielding ? "·수비" : ""} 기록.`,
+    description: `${name} — ${summary.text}${tables.length > 0 ? ` ${tables.join("·")} 기록.` : ""}`,
     path: playerHref(leagueId, playerID),
     type: "profile",
   });
@@ -44,17 +55,24 @@ export function playerJsonLd(leagueId: LeagueId, playerID: string): object[] {
   const summary = league && bio ? describePlayer(leagueId, playerID) : null;
   if (!league || !bio || !summary) return [];
   const path = playerHref(leagueId, playerID);
+  const birthPlace = formatPlace(bio.birthCity, bio.birthState, bio.birthCountry);
+  const deathPlace = formatPlace(bio.deathCity, bio.deathState, bio.deathCountry);
+  // 같은 인물의 다른 기록 사이트 — 화면의 외부 기록 링크와 같은 주소 (docs/seo.md)
+  const sameAs = [bbrefPlayerUrl(bio.bbrefID), retrosheetPlayerUrl(bio.retroID)].filter((u): u is string => u !== null);
   const person: Record<string, unknown> = {
     "@type": "Person",
     name: bio.fullName,
     ...(bio.altName ? { alternateName: bio.altName } : {}),
     ...(bio.birthDate ? { birthDate: bio.birthDate } : {}),
     ...(bio.deathDate ? { deathDate: bio.deathDate } : {}),
+    ...(birthPlace ? { birthPlace: { "@type": "Place", name: birthPlace } } : {}),
+    ...(deathPlace ? { deathPlace: { "@type": "Place", name: deathPlace } } : {}),
     ...(bio.heightCm ? { height: { "@type": "QuantitativeValue", value: bio.heightCm, unitCode: "CMT" } } : {}),
     ...(bio.weightKg ? { weight: { "@type": "QuantitativeValue", value: bio.weightKg, unitCode: "KGM" } } : {}),
     jobTitle: `야구 ${summary.role}`,
     description: summary.text,
     url: absoluteUrl(path),
+    ...(sameAs.length > 0 ? { sameAs } : {}),
   };
   return [
     {
@@ -208,4 +226,31 @@ export function glossaryTermIds(section: GlossarySection): string[] {
     seen.set(slug, n);
     return `${section.id}-${slug}${n > 1 ? `-${n}` : ""}`;
   });
+}
+
+// ---------------------------------------------------------------- 포스트시즌
+
+/** 질문 '올해 월드시리즈 우승 팀은? 최다 우승 팀은?'에 대한 답 한 줄 — /postseason 화면 첫 줄과 같은 값 */
+export function postseasonAnswer(): string {
+  const { latestWS, titles } = getPostseasonOverview();
+  const parts: string[] = [];
+  if (latestWS) {
+    parts.push(
+      `${latestWS.year} 월드시리즈 우승 ${mlbRecords.getTeamSeasonName(latestWS.winner, latestWS.year)}(${seriesScore(latestWS)}, 상대 ${mlbRecords.getTeamSeasonName(latestWS.loser, latestWS.year)}).`,
+    );
+  }
+  if (titles[0]) parts.push(`월드시리즈 최다 우승 ${titles[0].name} ${titles[0].years.length}회.`);
+  return parts.join(" ");
+}
+
+export function postseasonMetadata(): Metadata {
+  return pageMetadata({
+    title: "역대 포스트시즌 결과 — 월드시리즈 우승 팀",
+    description: `${postseasonAnswer()} 1884년부터 월드시리즈·리그 챔피언십·디비전·와일드카드·니그로리그 시리즈 결과 전체.`,
+    path: "/postseason",
+  });
+}
+
+export function postseasonJsonLd(): object[] {
+  return [breadcrumbLd([{ name: "포스트시즌", path: "/postseason" }])];
 }

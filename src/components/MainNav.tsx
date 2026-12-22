@@ -10,6 +10,7 @@ import { SITE_NAME } from "@/lib/site";
 const ITEMS = [
   { href: "/leaders", label: "리더보드" },
   { href: "/teams", label: "팀" },
+  { href: "/postseason", label: "포스트시즌" },
   { href: "/analysis", label: "분석" },
   { href: "/kbo", label: "KBO" },
   { href: "/glossary", label: "용어집" },

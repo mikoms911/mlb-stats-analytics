@@ -31,7 +31,7 @@
 | JSON-LD 출력 | `src/components/JsonLd.tsx` | `<script type="application/ld+json">`, `<`를 `<`로 (Next 16 `guides/json-ld.md` 권고) |
 | 기본값 | `src/app/layout.tsx` | `metadataBase`, 제목 템플릿, 색인 정책(robots meta), 사이트 전체 `WebSite` JSON-LD |
 | robots.txt | `src/app/robots.ts` | 공개판: 전부 허용, `/api/`만 막음, sitemap 주소. 로컬판: 전부 막음. AI 크롤러도 막지 않는다(자료가 CC BY-SA) |
-| sitemap.xml | `src/app/sitemap.ts` | 공개판 + `SITE_URL`일 때만. 고정 화면 6 + 분석 + 구단 30 + 선수(데뷔 기록이 있는 약 2만 1천 명). 5만 개 상한 안이라 한 파일 |
+| sitemap.xml | `src/app/sitemap.ts` | 공개판 + `SITE_URL`일 때만. 고정 화면 7(`/postseason` 포함) + 분석 + 구단 30 + 선수(데뷔 기록이 있는 약 2만 1천 명 + 선수 기록 없이 감독만 한 165명). 5만 개 상한 안이라 한 파일 |
 | llms.txt | `src/app/llms.txt/route.ts` | 답변 엔진용 사이트 안내(llmstxt.org 제안 형식): 원 자료·계산 방식 주의, 주요 화면, 분석마다 '질문 → 대표 수치·요약' |
 | 선수 요약 | `src/lib/careerSummary.ts` | 통산 요약 띠와 메타 설명이 같이 쓰는 값(`buildCareerStrips`·`describePlayer`) |
 
@@ -40,8 +40,9 @@
 | 화면 | 제목 | 설명(답) | 정규 주소 | JSON-LD |
 |---|---|---|---|---|
 | 홈 `/` | `기록실 — MLB·니그로리그 기록과 세이버메트릭스 분석` | 사이트 설명 | `/` | `WebSite` |
-| 선수 `/players/[id]` | `{이름} 기록` | `{이름} — {첫해–마지막 해} MLB {포지션}. 통산 타격 WAR … · OPS+ … · 홈런 …` (통산 띠와 같은 값) | `?splitYear` 뺌 | `ProfilePage` + `Person`(생몰일·키·몸무게·요약), `BreadcrumbList` |
+| 선수 `/players/[id]` | `{이름} 기록` | `{이름} — {첫해–마지막 해} MLB {포지션}. 통산 타격 WAR … · OPS+ … · 홈런 …` (통산 띠와 같은 값). 감독 기록이 있으면 `감독 {기간} 통산 W승 L패(승률)`을 덧붙이고, 감독만 한 사람은 역할이 '감독'. 끝에 화면에 실제로 있는 표(시즌별·포스트시즌·감독) | `?splitYear` 뺌 | `ProfilePage` + `Person`(생몰일·출생지·사망지(`Place`)·키·몸무게·요약, `sameAs` = 화면의 bbref·Retrosheet 링크), `BreadcrumbList` |
 | 구단 `/teams/[id]` | `{구단} 구단 기록` | `{첫해–마지막 해} MLB 구단. 통산 W승 L패(승률)` (화면 머리와 같은 집계) | `?rosterYear` 뺌 | `SportsTeam`, `BreadcrumbList` |
+| 포스트시즌 `/postseason` | `역대 포스트시즌 결과 — 월드시리즈 우승 팀` | `{최근 해} 월드시리즈 우승 {팀}({전적}, 상대 {팀}). 월드시리즈 최다 우승 {팀} {n}회.` — 화면 첫 줄과 같은 함수(`postseasonAnswer`) | `/postseason` | `BreadcrumbList` |
 | 리더보드 `/leaders` | `리더보드 — 2000시즌 AL 투구 부문별 순위` | 부문 예시 + 규정 안내 | 기본 보기는 `/leaders`, 그 밖은 정리한 파라미터(`view·group·year·lg`). 잘못된 값은 기본 보기로 | — |
 | 분석 `/analysis/[id]` | 정의의 `title`(질문) | `{대표 수치 이름} {값}. {summary}` | `?view` 뺌 | `Dataset`(요약 수치·컬럼 → `variableMeasured`, Lahman `isBasedOn`, CC BY-SA), `BreadcrumbList` |
 | 용어집 `/glossary` | `용어집 — OPS+·wRC+·ERA+·FIP·WAR 뜻과 계산` | 다루는 지표 나열 | `/glossary` | `DefinedTermSet` — 용어마다 `DefinedTerm`과 행 앵커(`#batting-composite-ops-plus`) |

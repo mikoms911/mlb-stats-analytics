@@ -17,6 +17,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **baseball-stats-mockup**은 Lahman Baseball Database(1871–2025)의 실제 MLB·니그로리그 기록으로
 baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱이다. 로컬 열람판에는 같은 화면 규칙의
 **KBO 기록실**(`/kbo`, MyKBO Stats 원본 — 개인·비상업 열람 전용)이 붙어 있고 두 리그를 모두 뛴 선수는 서로 연결된다.
+외부 연구 자료(SABR·SABR 한국 챕터) 연결 검토와 이용 조건은 `docs/sabr.md` — 그중 1·2번(Lahman 안 쓰던 표: 감독·포스트시즌·구장 관중,
+출생지·bbref/Retrosheet 링크)은 구현했고 SABR 링크는 아직 없다.
 
 - **스택**: Next.js 16.5.0 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
 - **데이터**: `data/lahman/*.csv` — 서버에서 직접 파싱, DB·API 없음
@@ -82,6 +84,9 @@ data/lahman/*.csv
 | `lib/leagues.ts` | **리그 목록**(MLB·KBO). 아래 'KBO 기록실' 참고 |
 | `lib/seo.ts` · `lib/seoPages.ts` | 검색·답변 엔진용 제목·설명·정규 주소·JSON-LD. 아래 '검색(SEO)·답변 엔진(AEO)' 참고 |
 | `lib/careerSummary.ts` | 선수 통산 요약 값 — 통산 띠(`CareerSummary`)와 메타 설명·JSON-LD가 같이 쓴다 |
+| `lib/postseason.ts` | 포스트시즌 라운드 이름·진행 순서·결과 문구, `/postseason` 요약(`getPostseasonOverview`) — 화면·메타 설명이 같이 쓴다 |
+| `lib/places.ts` | 출생지·구장 위치 표기(국가 한국어 이름), bbref·Retrosheet 선수 주소 |
+| `components/PostseasonTables.tsx` · `ManagerRecordTable.tsx` · `TeamSeasonInfo.tsx` | 선수 포스트시즌 기록, 감독 기록, 구단 시즌 정보(감독·홈구장 관중·시리즈) |
 | `components/views/*View.tsx` | 선수·리더보드·구단 화면 본문. MLB 경로와 `/kbo` 경로의 page.tsx가 리그 id만 바꿔 같이 쓴다 |
 
 ### KBO 기록실 (리그 추상화)
@@ -143,8 +148,16 @@ data/lahman/*.csv
   표시할 상은 `MAJOR_AWARDS`. 올스타는 경기 단위로 센다(1959–62년 두 경기 → 애런 25회, 공식 집계와 같다). 파일이 없으면 줄만 안 보인다
 - 스플릿 표(`components/SplitsTable.tsx`, `lib/splits.ts`)는 1969년~ Chadwick retrosplits(Retrosheet 기반) → 파이프라인 `splits_*.csv`.
   **Retrosheet 고지문을 화면에 눈에 띄게 달아야 한다**(이용 조건) — 표 아래와 `SiteFooter`. 1969년 전에도 뛴 선수가 있어 기본 범위는 '통산'이 아니라 '합계' 
-- 선수 페이지 기록표 순서는 주 포지션으로 정한다(투수면 투구표 먼저). 각 표의 `<table>`에 `data-stat-table`(batting·pitching·fielding)이 있고
+- 선수 페이지 기록표 순서는 주 포지션으로 정한다(투수면 투구표 먼저). 각 표의 `<table>`에 `data-stat-table`(batting·pitching·fielding·
+  post-batting·post-pitching·post-fielding·managing, 구단 team, `/postseason` postseason·ws-titles)이 있고
   `smoke_pages.py`는 순서가 아니라 이 속성으로 표를 찾는다 — 표를 새로 만들면 속성을 달 것
+- **포스트시즌·감독·구장**(Lahman `SeriesPost`·`BattingPost`·`PitchingPost`·`FieldingPost`·`Managers`·`AwardsManagers`·`HomeGames`·`Parks`, `docs/sabr.md` '구현 기록'):
+  선수 페이지 포스트시즌 표(시리즈마다 한 줄, 1위 강조 없음)·감독 표, 구단 표의 포스트시즌·감독 칸과 시즌 정보 상자, `/postseason`(정적 화면).
+  월드시리즈 **우승 횟수는 1903년~만** 센다(MLB 공식 집계 — 양키스 27회). 감독 표의 순위는 팀 최종 순위이고 포스트시즌 결과는 그해 마지막 감독 행에만.
+  구장별 관중(HomeGames)은 경기별 합이라 시즌 공식 관중(Teams)과 다르다 — 시즌 표는 Teams 값 그대로, 1910년대 이전 관중 0은 미기록(null).
+  파일이 없으면(KBO 포함) 그 칸·표만 안 보인다. 선수 기록 없이 감독만 한 사람(165명)은 감독 표가 본문이고 `sitemap.xml`에도 들어간다
+- 선수 머리의 출생지·외부 기록 링크는 People의 `birthCity·birthState·birthCountry`·`bbrefID`·`retroID`(`lib/places.ts`).
+  bbref 링크는 **playerID가 아니라 bbrefID**로(499명이 다르다). 링크만 달고 그쪽 데이터는 가져오지 않는다 — 두 사이트 링크 조건은 `docs/sabr.md`
 
 ### 검색(SEO)·답변 엔진(AEO)
 
@@ -285,8 +298,11 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 # 3) 쓰는 파일만 복사
 #    People / Batting / Pitching / Fielding / Teams / TeamsFranchises + readme
 #    + Appearances · FieldingOFsplit (파이프라인 WAR 포지션 보정·Total Zone 전용 — 앱은 읽지 않는다)
-#    + HallOfFame · AwardsSharePlayers · BattingPost · PitchingPost (파이프라인 분석 전용)
+#    + HallOfFame · AwardsSharePlayers (파이프라인 분석 전용)
+#    + BattingPost · PitchingPost (파이프라인 분석 + 선수 페이지 포스트시즌 표)
 #    + AwardsPlayers · AllstarFull (선수 페이지 수상·올스타 — 배포 파일 이름이 readme의 AllStarFull과 대소문자가 다르다)
+#    + Managers · AwardsManagers · SeriesPost · FieldingPost · Parks · HomeGames (감독·포스트시즌·구장 관중 — 앱이 읽는다)
+#    목록은 pipeline/fetch_lahman.py의 APP_FILES·PIPELINE_FILES와 같게 둘 것
 
 # 4) pipeline/.venv/Scripts/python -I pipeline/run.py   ← 파생 지표 재생성 + bbref 대조
 #    (01_staging.sql이 쓰는 컬럼이 사라졌으면 여기서 실패한다)
@@ -340,7 +356,8 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 3. **404 확인**: `/players/__nope__`·`/teams/__nope__`·`/teams/BSN`(해체 구단)이 모두 404여야 한다
 4. **잘못된 파라미터**: `?year=bogus`·`?lg=ZZZ`·`?rosterYear=bogus`가 기본값으로 폴백되는지
 5. **기록 정확성 스팟 체크**: 루스 1927년 60홈런·통산 714, 본즈 762, 로즈 4256안타,
-   라이언 5714삼진, 사이영 511승, 오지 스미스 1980년 621어시스트
+   라이언 5714삼진, 사이영 511승, 오지 스미스 1980년 621어시스트.
+   포스트시즌·감독: 양키스 월드시리즈 우승 27회, 지터 포스트시즌 200안타, 리베라 42세이브·ERA 0.70, 맥 감독 3,731승 3,948패
 6. **강조 회귀**: 헨더슨 1989년 개별 행 미강조 + `2TM` 합계 77도루 강조,
    1884년 도루 `—` 미강조, 리더보드 리그 1위와 기록표 강조 일치
 7. **파생 지표 스모크**: `npx next start -p 3457` 후 `pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py`.

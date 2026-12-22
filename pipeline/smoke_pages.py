@@ -41,6 +41,9 @@ STATUS = {
     "/sitemap": 200,
     "/analysis/award_mvp?view=bogus": 200,   # 없는 뷰는 첫 뷰로 폴백
     "/analysis/__nope__": 404,
+    # 포스트시즌·감독 (Lahman SeriesPost·Managers 등 — docs/sabr.md 1·2번)
+    "/postseason": 200,
+    "/players/mccarjo99": 200,                 # 선수 기록 없이 감독만 한 사람
 }
 
 # 분석 표 셀: (경로, 행 번호(0부터), 헤더, 기대 텍스트)
@@ -210,6 +213,48 @@ SPLIT_CELLS = [
     ("/players/riverma01", "splits-pitching", "상대 좌타자", "PA", None),                    # 표가 있는지만
 ]
 
+# 포스트시즌·감독·구장·출생지·외부 링크 (2026-12-22 추가). 기대값은 원본 CSV를 직접 합산한 값 —
+# 양키스 27회·지터 200안타·리베라 42세이브(ERA 0.70)·맥 3,731승 3,948패·매카시 .615는 MLB 공식 집계와도 같다.
+# 토레는 Lahman 2,322승 1,995패(bbref 2,326–1,997 — 데이터셋 차이)
+# (경로, 표 종류 data-stat-table, 행 조건 {헤더: 칸 텍스트}, 컬럼, 기대값)
+EXTRA_CELLS = [
+    ("/players/jeterde01", "post-batting", {"연도": "통산"}, "H", "200"),
+    ("/players/jeterde01", "post-batting", {"연도": "통산"}, "HR", "20"),
+    ("/players/jacksre01", "post-batting", {"연도": "통산"}, "HR", "18"),
+    ("/players/riverma01", "post-pitching", {"연도": "통산"}, "SV", "42"),
+    ("/players/riverma01", "post-pitching", {"연도": "통산"}, "ERA", "0.70"),
+    ("/players/jeterde01", "post-fielding", {"연도": "통산", "Pos": "SS"}, "G", "157"),
+    ("/players/torrejo01", "managing", {"연도": "통산"}, "W", "2322"),
+    ("/players/torrejo01", "managing", {"연도": "통산"}, "L", "1995"),
+    ("/players/torrejo01", "managing", {"연도": "1996"}, "포스트시즌", "WS 우승"),
+    ("/players/mackco01", "managing", {"연도": "통산"}, "W", "3731"),
+    ("/players/mackco01", "managing", {"연도": "통산"}, "L", "3948"),
+    ("/players/mccarjo99", "managing", {"연도": "통산"}, "W-L%", ".615"),
+    ("/teams/NYY", "team", {"연도": "1927 🏆"}, "포스트시즌", "WS 우승"),
+    ("/teams/NYY", "team", {"연도": "1927 🏆"}, "감독", "Miller Huggins"),
+    ("/postseason", "ws-titles", {"구단": "New York Yankees"}, "우승", "27"),
+    ("/postseason", "ws-titles", {"구단": "Los Angeles Dodgers"}, "우승", "9"),
+    ("/postseason", "postseason", {"연도": "1927"}, "승리 팀", "New York Yankees"),   # 그해 첫 행 = 월드시리즈
+    ("/postseason", "postseason", {"연도": "1927"}, "전적", "4–0"),
+]
+EXTRA_PAGE_TEXT = [
+    ("/players/ruthba01", "Baltimore, MD · 미국"),
+    ("/players/parkch01", "Gongju, South Chungcheong Province · 대한민국"),
+    ("/players/ruthba01", 'href="https://www.baseball-reference.com/players/r/ruthba01.shtml"'),
+    ("/players/ruthba01", 'href="https://www.retrosheet.org/boxesetc/R/Pruthb101.htm"'),
+    ("/players/ruthba01", '"sameAs":["https://www.baseball-reference.com/players/r/ruthba01.shtml"'),   # JSON-LD
+    ("/players/torrejo01", "올해의 감독 (BBWAA)"),
+    ("/players/mccarjo99", "감독 기록 (Managerial Record)"),
+    ("/postseason", "2025 월드시리즈 우승 Los Angeles Dodgers(4–3, 상대 Toronto Blue Jays)"),
+    ("/postseason", "월드시리즈 최다 우승 New York Yankees 27회"),
+    ("/teams/NYY?rosterYear=1927", "Yankee Stadium I"),
+    ("/teams/NYY?rosterYear=1927", "관중 1,442,141"),                 # HomeGames (Teams 공식 관중과 다를 수 있다)
+    ("/teams/LAD?rosterYear=2024", "Gocheok Sky Dome"),               # 2024 서울 개막전
+    ("/sitemap", 'href="/postseason"'),
+    ("/glossary", 'id="postseason"'),
+    ("/glossary", 'id="managing"'),
+]
+
 SAVANT_PAGE_TEXT = [
     ("/players/judgeaa01", 'data-col-group="statcast"'),
     ("/players/judgeaa01", ">Statcast</button>"),
@@ -313,6 +358,8 @@ KBO_PAGE_TEXT = [
 ]
 KBO_FORBIDDEN = [
     ("/players/ryuhy01", ">HLD</th>"),                     # MLB 투구표에는 홀드 칸이 없다
+    ("/kbo/teams/LG", ">감독</th>"),                       # KBO에는 감독·포스트시즌 자료가 없다 → 칸도 없다
+    ("/kbo/players/71564", "외부 기록:"),                  # bbref·Retrosheet 링크는 MLB(Lahman) 선수만
 ]
 # 공개판: KBO 기록실이 없고, MLB 선수 페이지에는 KBO 공식 기록실 링크만 (Wikidata CC0 연결표)
 # KBO·MLB 비교 분석(analyses/kbo_mlb_*, requires kbo) — 로컬 열람판에만 있다
@@ -343,6 +390,8 @@ SEO_PAGES = [
      "2000시즌 AL 투구", "평균자책점", []),
     ("/analysis/three_outcomes?view=zzz", "/analysis/three_outcomes", "세 가지 결과", "삼진% (최근 시즌)", ["Dataset", "BreadcrumbList"]),
     ("/glossary", "/glossary", "용어집", "wRC+", ["DefinedTermSet"]),
+    ("/postseason", "/postseason", "역대 포스트시즌 결과", "월드시리즈 우승 Los Angeles Dodgers", ["BreadcrumbList"]),
+    ("/players/mccarjo99", "/players/mccarjo99", "Joe McCarthy 기록", "감독 1926–1950 통산 2,125승", ["ProfilePage", "BreadcrumbList"]),
 ]
 KBO_SEO_PAGES = [
     ("/kbo/players/71564", "/kbo/players/71564", "이대호 KBO 기록", "홈런 374", ["ProfilePage", "BreadcrumbList"]),
@@ -585,10 +634,28 @@ def main() -> int:
             failures.append(f"스플릿 {path} {label} {column}: {got} (기대 {value})")
     print(f"  스플릿 {len(SPLIT_CELLS)}건 확인")
 
-    for path, text in page_text:
+    for path, kind, match, column, value in EXTRA_CELLS:
+        found = parse_tables(fetch(base, path)[1], kind)
+        label = f"{path} {kind} {match} {column}"
+        if not found or column not in found[0][0]:
+            failures.append(f"{label}: 표·컬럼 없음")
+            continue
+        head, rows = found[0]
+        if any(h not in head for h in match):
+            failures.append(f"{label}: 조건 컬럼 없음")
+            continue
+        row = next((r for r in rows if all(r[head.index(h)][0] == v for h, v in match.items())), None)
+        got = row[head.index(column)][0] if row else None
+        # 감독 칸은 시즌 중 교체되면 여러 이름이 붙는다 → 첫 이름만 본다
+        ok = got is not None and (got.startswith(value) if column == "감독" else got == value)
+        if not ok:
+            failures.append(f"{label}: {got} (기대 {value})")
+    print(f"  포스트시즌·감독 표 {len(EXTRA_CELLS)}건 확인")
+
+    for path, text in page_text + EXTRA_PAGE_TEXT:
         if text not in html.unescape(fetch(base, path)[1]):
             failures.append(f"문구 {path}: '{text}' 없음")
-    print(f"  페이지 문구 {len(page_text)}건 확인")
+    print(f"  페이지 문구 {len(page_text) + len(EXTRA_PAGE_TEXT)}건 확인")
 
     for path, text in forbidden:
         if text in html.unescape(fetch(base, path)[1]):

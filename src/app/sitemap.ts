@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { INDEXABLE, SITE_URL } from "@/lib/seo";
-import { getActiveFranchises, getPlayerSearchIndex } from "@/lib/lahman";
+import { getActiveFranchises, getPlayerSearchIndex, mlbRecords } from "@/lib/lahman";
 import { getAnalyses } from "@/lib/analysis";
 
 // sitemap.xml — 공개판 + SITE_URL이 있을 때만 채운다(절대 주소가 필요하다). docs/seo.md
@@ -14,14 +14,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: url("/leaders"), changeFrequency: "monthly", priority: 0.8 },
     { url: url("/analysis"), changeFrequency: "monthly", priority: 0.8 },
     { url: url("/teams"), changeFrequency: "yearly", priority: 0.7 },
+    { url: url("/postseason"), changeFrequency: "yearly", priority: 0.7 },
     { url: url("/glossary"), changeFrequency: "yearly", priority: 0.7 },
     { url: url("/sitemap"), changeFrequency: "yearly", priority: 0.3 },
   ];
   const analyses = getAnalyses().map((a) => ({ url: url(`/analysis/${a.id}`), changeFrequency: "yearly" as const, priority: 0.7 }));
   const teams = getActiveFranchises().map((f) => ({ url: url(`/teams/${f.franchID}`), changeFrequency: "yearly" as const, priority: 0.6 }));
-  // 경기 기록이 있는 선수만(데뷔일 없는 인물 — 감독·심판 등 — 은 빈 화면이라 뺀다)
+  // 경기 기록이 있는 선수 + 감독 기록이 있는 사람(선수 기록 없이 감독만 한 165명은 감독 표가 본문). 그 밖의 인물은 빈 화면이라 뺀다
   const players = getPlayerSearchIndex()
-    .filter((p) => p.debut)
+    .filter((p) => p.debut || mlbRecords.getManagerSeasons(p.playerID).length > 0)
     .map((p) => ({ url: url(`/players/${p.playerID}`), changeFrequency: "yearly" as const, priority: 0.5 }));
   return [...fixed, ...analyses, ...teams, ...players];
 }

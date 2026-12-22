@@ -8,6 +8,8 @@ import { RecordPlayerView } from "@/components/RecordPlayerView";
 import { CareerSummary } from "@/components/CareerSummary";
 import { PlayerHonors } from "@/components/PlayerHonors";
 import { SplitsTable } from "@/components/SplitsTable";
+import { ManagerRecordTable } from "@/components/ManagerRecordTable";
+import { PostseasonTables } from "@/components/PostseasonTables";
 import { JsonLd } from "@/components/JsonLd";
 import { playerJsonLd } from "@/lib/seoPages";
 import {
@@ -90,6 +92,8 @@ export function PlayerView({
   const primaryPosition = records.getPlayerPrimaryPosition(id);
   const hasNoRecords =
     battingSeasons.length === 0 && pitchingSeasons.length === 0 && fieldingSeasons.length === 0;
+  // 감독 기록 (Lahman Managers) — 선수 기록 없이 감독만 한 사람(165명)은 이 표가 본문이다
+  const managed = records.getManagerSeasons(id).length > 0;
   const lastSeason = hasNoRecords
     ? null
     : Math.max(...[...battingSeasons, ...pitchingSeasons, ...fieldingSeasons].map((s) => s.year));
@@ -155,6 +159,7 @@ export function PlayerView({
         latestSeason={records.getLatestSeasonYear()}
         league={leagueId}
         startUnknown={league.isPartialCareer(id)}
+        roleLabel={managed ? "감독" : undefined}
       />
       <CrossLeagueLink league={leagueId} playerID={id} />
       {supplementNote}
@@ -192,7 +197,10 @@ export function PlayerView({
         </section>
       )}
 
-      {hasNoRecords && (
+      <PostseasonTables league={leagueId} playerID={id} pitcherFirst={primaryPosition === "P"} />
+      <ManagerRecordTable league={leagueId} playerID={id} />
+
+      {hasNoRecords && !managed && (
         <p className="text-gray-500 text-sm">타격·투구·수비 기록이 없습니다.</p>
       )}
     </main>

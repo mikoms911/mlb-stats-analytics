@@ -1,5 +1,5 @@
 import path from "node:path";
-import { readCsv, toInt, toIntOrNull } from "./csv";
+import { readCsv, toInt, toIntOrNull, type CsvTable } from "./csv";
 import {
   computeRates,
   computePitchingRates,
@@ -123,6 +123,17 @@ export interface PlayerBio {
   mlbID: string;
   /** 원본 (KBO: mykbo = 선수 페이지, hf = 2000–13 보강 수집본에만 있는 선수). Lahman은 빈 문자열 */
   source: string;
+  /** 출생지·사망지 (Lahman People). 없는 칸·없는 리그(KBO)는 빈 문자열 — 화면은 lib/places.ts로 묶어 쓴다 */
+  birthCity: string;
+  birthState: string;
+  birthCountry: string;
+  deathCity: string;
+  deathState: string;
+  deathCountry: string;
+  /** Baseball-Reference 선수 ID (Lahman playerID와 499명이 다르다 — 링크는 이 값으로). 없으면 빈 문자열 */
+  bbrefID: string;
+  /** Retrosheet 선수 ID. 없으면 빈 문자열 */
+  retroID: string;
 }
 
 export interface PlayerSearchEntry {
@@ -227,6 +238,128 @@ export interface PlayerHonors {
   /** 명예의 전당 입성 연도 (선수 부문). 없으면 null */
   hallOfFameYear: number | null;
 }
+
+/** 감독 한 시즌 (Lahman Managers — 시즌 중 감독이 바뀌면 한 팀에 여러 행, inseason = 부임 순서) */
+export interface ManagerSeason {
+  playerID: string;
+  year: number;
+  teamID: string;
+  lgID: string;
+  /** 그해 그 팀의 몇 번째 감독인지. 1이고 그 팀 감독이 한 명뿐이면 시즌 전체 */
+  inseason: number;
+  G: number;
+  W: number;
+  L: number;
+  /** 그 팀의 시즌 최종 순위 (감독이 맡은 기간의 순위가 아니다) */
+  rank: number | null;
+  /** 선수 겸 감독 */
+  playerManager: boolean;
+}
+
+/** 포스트시즌 시리즈 한 개 (Lahman SeriesPost). 라운드 이름·순서는 lib/postseason.ts */
+export interface PostseasonSeries {
+  year: number;
+  round: string;
+  winner: string;
+  lgWinner: string;
+  loser: string;
+  lgLoser: string;
+  /** 승리 팀 기준 승·패·무 */
+  wins: number;
+  losses: number;
+  ties: number;
+}
+
+/** 포스트시즌 타격 한 줄 (Lahman BattingPost — 시리즈(라운드)마다 한 줄). 옛 시리즈는 CS·SO·HBP·SH·SF가 빈 칸 */
+export interface PostseasonBatting {
+  playerID: string;
+  year: number;
+  round: string;
+  teamID: string;
+  lgID: string;
+  G: number;
+  AB: number;
+  R: number;
+  H: number;
+  doubles: number;
+  triples: number;
+  HR: number;
+  RBI: Stat;
+  SB: Stat;
+  CS: Stat;
+  BB: Stat;
+  SO: Stat;
+  HBP: Stat;
+  SH: Stat;
+  SF: Stat;
+}
+
+/** 포스트시즌 투구 한 줄 (Lahman PitchingPost) */
+export interface PostseasonPitching {
+  playerID: string;
+  year: number;
+  round: string;
+  teamID: string;
+  lgID: string;
+  W: number;
+  L: number;
+  G: number;
+  GS: Stat;
+  CG: Stat;
+  SHO: Stat;
+  SV: number;
+  IPouts: number;
+  H: number;
+  ER: number;
+  HR: Stat;
+  BB: number;
+  SO: number;
+}
+
+/** 포스트시즌 수비 한 줄 (Lahman FieldingPost — 시리즈·포지션마다 한 줄) */
+export interface PostseasonFielding {
+  playerID: string;
+  year: number;
+  round: string;
+  teamID: string;
+  lgID: string;
+  pos: string;
+  G: number;
+  GS: Stat;
+  innOuts: Stat;
+  PO: Stat;
+  A: Stat;
+  E: Stat;
+  DP: Stat;
+}
+
+/** 팀 시즌의 홈구장 하나 (Lahman HomeGames + Parks). 해외 개막전·중립 경기장도 따로 한 줄 */
+export interface TeamHomePark {
+  parkkey: string;
+  parkName: string;
+  city: string;
+  state: string;
+  /** Parks.csv 국가 코드 (US·CA·JP 등) */
+  country: string;
+  games: number;
+  /** 유료 관중 경기 수 (더블헤더 때문에 경기 수보다 작을 수 있다) */
+  openings: number;
+  /**
+   * 관중 — 경기별 관중을 더한 값이라 시즌 공식 관중(Teams.attendance)과 조금 다를 수 있다.
+   * 1871–1910년대의 0(유료 경기 수도 0)은 '기록 없음'이라 null. 2020년의 0은 무관중 시즌의 실제 0이다
+   */
+  attendance: number | null;
+  /** 그 구장 첫·마지막 경기 날짜 (YYYY-MM-DD) */
+  spanFirst: string;
+  spanLast: string;
+}
+
+/** 감독 주요 상 — 키는 Lahman AwardsManagers awardID, 값은 화면 이름 (순서 = 표시 순서) */
+export const MANAGER_AWARDS: Record<string, string> = {
+  "BBWAA Manager of the Year": "올해의 감독 (BBWAA)",
+  "TSN Manager of the Year": "올해의 감독 (스포팅뉴스)",
+  "This Year in Baseball Manager of the Year": "올해의 감독 (This Year in Baseball)",
+};
 
 /** "Rodriguez"로 "Rodríguez"를 찾을 수 있도록 악센트를 벗기고 소문자로 맞춘다.
  *  한글은 NFD에서 자모로 풀리지만 검색어도 같이 풀리므로 부분 일치('이대' → '이대호')가 그대로 된다. */
@@ -431,6 +564,14 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
       kboID: opt("kboID"),
       mlbID: opt("lahmanID"),
       source: opt("source"),
+      birthCity: opt("birthCity"),
+      birthState: opt("birthState"),
+      birthCountry: opt("birthCountry"),
+      deathCity: opt("deathCity"),
+      deathState: opt("deathState"),
+      deathCountry: opt("deathCountry"),
+      bbrefID: opt("bbrefID"),
+      retroID: opt("retroID"),
     };
     // 키·몸무게 단위: Lahman은 in·lb, KBO(정규화 출력)는 cm·kg
     const metric = c.nameFull >= 0;
@@ -466,6 +607,14 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
         kboID: get(r, c.kboID),
         mlbID: get(r, c.mlbID),
         source: get(r, c.source),
+        birthCity: get(r, c.birthCity),
+        birthState: get(r, c.birthState),
+        birthCountry: get(r, c.birthCountry),
+        deathCity: get(r, c.deathCity),
+        deathState: get(r, c.deathState),
+        deathCountry: get(r, c.deathCountry),
+        bbrefID: get(r, c.bbrefID),
+        retroID: get(r, c.retroID),
       });
     }
     return index;
@@ -761,6 +910,252 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
     };
   }
 
+  // ---------------------------------------------------------------- 감독 (Managers.csv · AwardsManagers.csv)
+  // 파일이 없거나(KBO) 감독 기록이 없는 사람은 빈 목록 — 선수 페이지 감독 표·구단 시즌 감독 줄만 안 보인다
+
+  const managers = lazy(() => {
+    const t = readOptionalCsv("Managers.csv");
+    const rows: ManagerSeason[] = [];
+    if (t) {
+      const c = {
+        playerID: t.col("playerID"), year: t.col("yearID"), teamID: t.col("teamID"), lgID: t.col("lgID"),
+        inseason: t.col("inseason"), G: t.col("G"), W: t.col("W"), L: t.col("L"), rank: t.col("rank"), plyrMgr: t.col("plyrMgr"),
+      };
+      for (const r of t.rows) {
+        rows.push({
+          playerID: r[c.playerID],
+          year: toInt(r[c.year]),
+          teamID: r[c.teamID],
+          lgID: r[c.lgID],
+          inseason: toInt(r[c.inseason]),
+          G: toInt(r[c.G]),
+          W: toInt(r[c.W]),
+          L: toInt(r[c.L]),
+          rank: toIntOrNull(r[c.rank]),
+          playerManager: r[c.plyrMgr] === "Y",
+        });
+      }
+    }
+    const byPlayer = groupBy(rows, (m) => m.playerID);
+    for (const list of byPlayer.values()) list.sort((a, b) => a.year - b.year || a.inseason - b.inseason);
+    const byTeamYear = groupBy(rows, (m) => teamYearKey(m.teamID, m.year));
+    for (const list of byTeamYear.values()) list.sort((a, b) => a.inseason - b.inseason);
+    return { byPlayer, byTeamYear };
+  });
+
+  /** 감독 경력 (연도·부임 순서 오름차순) */
+  function getManagerSeasons(playerID: string): ManagerSeason[] {
+    return managers().byPlayer.get(playerID) ?? [];
+  }
+
+  /** 그 팀 시즌의 감독들 (부임 순서). 감독이 알려지지 않은 팀은 빈 목록(readme) */
+  function getTeamYearManagers(teamID: string, year: number): ManagerSeason[] {
+    return managers().byTeamYear.get(teamYearKey(teamID, year)) ?? [];
+  }
+
+  const managerAwardsByPlayer = lazy(() => {
+    const t = readOptionalCsv("AwardsManagers.csv");
+    const out = new Map<string, Map<string, number[]>>();
+    if (!t) return out;
+    const [iP, iA, iY] = [t.col("playerID"), t.col("awardID"), t.col("yearID")];
+    for (const r of t.rows) {
+      if (!(r[iA] in MANAGER_AWARDS)) continue;
+      let m = out.get(r[iP]);
+      if (!m) out.set(r[iP], (m = new Map()));
+      const years = m.get(r[iA]) ?? [];
+      years.push(toInt(r[iY]));
+      m.set(r[iA], years);
+    }
+    return out;
+  });
+
+  /** 감독 수상: 화면 이름 → 연도(오름차순). MANAGER_AWARDS 순서 */
+  function getManagerAwards(playerID: string): { label: string; years: number[] }[] {
+    const byAward = managerAwardsByPlayer().get(playerID);
+    return Object.entries(MANAGER_AWARDS).flatMap(([id, label]) => {
+      const years = byAward?.get(id);
+      return years ? [{ label, years: [...years].sort((a, b) => a - b) }] : [];
+    });
+  }
+
+  // ---------------------------------------------------------------- 포스트시즌 (SeriesPost · BattingPost · PitchingPost · FieldingPost)
+
+  const postseasonSeries = lazy((): PostseasonSeries[] => {
+    const t = readOptionalCsv("SeriesPost.csv");
+    if (!t) return [];
+    const c = {
+      year: t.col("yearID"), round: t.col("round"), winner: t.col("teamIDwinner"), lgWinner: t.col("lgIDwinner"),
+      loser: t.col("teamIDloser"), lgLoser: t.col("lgIDloser"), wins: t.col("wins"), losses: t.col("losses"), ties: t.col("ties"),
+    };
+    return t.rows.map((r) => ({
+      year: toInt(r[c.year]),
+      round: r[c.round],
+      winner: r[c.winner],
+      lgWinner: r[c.lgWinner],
+      loser: r[c.loser],
+      lgLoser: r[c.lgLoser],
+      wins: toInt(r[c.wins]),
+      losses: toInt(r[c.losses]),
+      ties: toInt(r[c.ties]),
+    }));
+  });
+
+  const seriesByTeamYear = lazy(() => {
+    const map = new Map<string, PostseasonSeries[]>();
+    for (const s of postseasonSeries()) {
+      for (const team of [s.winner, s.loser]) {
+        const key = teamYearKey(team, s.year);
+        const list = map.get(key);
+        if (list) list.push(s);
+        else map.set(key, [s]);
+      }
+    }
+    return map;
+  });
+
+  /** 그 팀 시즌이 치른 포스트시즌 시리즈 (순서 정렬은 화면이 lib/postseason.ts로) */
+  function getTeamYearPostseason(teamID: string, year: number): PostseasonSeries[] {
+    return seriesByTeamYear().get(teamYearKey(teamID, year)) ?? [];
+  }
+
+  /** 시리즈마다 한 줄인 포스트시즌 표를 선수별로 묶는다. 파일이 없으면 빈 색인 */
+  function postStore<T extends { playerID: string }>(name: string, parse: (t: CsvTable) => T[]) {
+    return lazy(() => {
+      const t = readOptionalCsv(name);
+      return groupBy(t ? parse(t) : [], (row) => row.playerID);
+    });
+  }
+
+  const battingPost = postStore("BattingPost.csv", (t): PostseasonBatting[] => {
+    const c = {
+      playerID: t.col("playerID"), year: t.col("yearID"), round: t.col("round"), teamID: t.col("teamID"), lgID: t.col("lgID"),
+      G: t.col("G"), AB: t.col("AB"), R: t.col("R"), H: t.col("H"), doubles: t.col("2B"), triples: t.col("3B"), HR: t.col("HR"),
+      RBI: t.col("RBI"), SB: t.col("SB"), CS: t.col("CS"), BB: t.col("BB"), SO: t.col("SO"),
+      HBP: t.col("HBP"), SH: t.col("SH"), SF: t.col("SF"),
+    };
+    return t.rows.map((r) => ({
+      playerID: r[c.playerID],
+      year: toInt(r[c.year]),
+      round: r[c.round],
+      teamID: r[c.teamID],
+      lgID: r[c.lgID],
+      G: toInt(r[c.G]),
+      AB: toInt(r[c.AB]),
+      R: toInt(r[c.R]),
+      H: toInt(r[c.H]),
+      doubles: toInt(r[c.doubles]),
+      triples: toInt(r[c.triples]),
+      HR: toInt(r[c.HR]),
+      RBI: toIntOrNull(r[c.RBI]),
+      SB: toIntOrNull(r[c.SB]),
+      CS: toIntOrNull(r[c.CS]),
+      BB: toIntOrNull(r[c.BB]),
+      SO: toIntOrNull(r[c.SO]),
+      HBP: toIntOrNull(r[c.HBP]),
+      SH: toIntOrNull(r[c.SH]),
+      SF: toIntOrNull(r[c.SF]),
+    }));
+  });
+
+  const pitchingPost = postStore("PitchingPost.csv", (t): PostseasonPitching[] => {
+    const c = {
+      playerID: t.col("playerID"), year: t.col("yearID"), round: t.col("round"), teamID: t.col("teamID"), lgID: t.col("lgID"),
+      W: t.col("W"), L: t.col("L"), G: t.col("G"), GS: t.col("GS"), CG: t.col("CG"), SHO: t.col("SHO"), SV: t.col("SV"),
+      IPouts: t.col("IPouts"), H: t.col("H"), ER: t.col("ER"), HR: t.col("HR"), BB: t.col("BB"), SO: t.col("SO"),
+    };
+    return t.rows.map((r) => ({
+      playerID: r[c.playerID],
+      year: toInt(r[c.year]),
+      round: r[c.round],
+      teamID: r[c.teamID],
+      lgID: r[c.lgID],
+      W: toInt(r[c.W]),
+      L: toInt(r[c.L]),
+      G: toInt(r[c.G]),
+      GS: toIntOrNull(r[c.GS]),
+      CG: toIntOrNull(r[c.CG]),
+      SHO: toIntOrNull(r[c.SHO]),
+      SV: toInt(r[c.SV]),
+      IPouts: toInt(r[c.IPouts]),
+      H: toInt(r[c.H]),
+      ER: toInt(r[c.ER]),
+      HR: toIntOrNull(r[c.HR]),
+      BB: toInt(r[c.BB]),
+      SO: toInt(r[c.SO]),
+    }));
+  });
+
+  const fieldingPost = postStore("FieldingPost.csv", (t): PostseasonFielding[] => {
+    const c = {
+      playerID: t.col("playerID"), year: t.col("yearID"), round: t.col("round"), teamID: t.col("teamID"), lgID: t.col("lgID"),
+      pos: t.col("POS"), G: t.col("G"), GS: t.col("GS"), innOuts: t.col("InnOuts"),
+      PO: t.col("PO"), A: t.col("A"), E: t.col("E"), DP: t.col("DP"),
+    };
+    return t.rows.map((r) => ({
+      playerID: r[c.playerID],
+      year: toInt(r[c.year]),
+      round: r[c.round],
+      teamID: r[c.teamID],
+      lgID: r[c.lgID],
+      pos: r[c.pos],
+      G: toInt(r[c.G]),
+      GS: toIntOrNull(r[c.GS]),
+      innOuts: toIntOrNull(r[c.innOuts]),
+      PO: toIntOrNull(r[c.PO]),
+      A: toIntOrNull(r[c.A]),
+      E: toIntOrNull(r[c.E]),
+      DP: toIntOrNull(r[c.DP]),
+    }));
+  });
+
+  // ---------------------------------------------------------------- 홈구장·관중 (HomeGames.csv + Parks.csv)
+
+  const homeParksByTeamYear = lazy(() => {
+    const out = new Map<string, TeamHomePark[]>();
+    const games = readOptionalCsv("HomeGames.csv");
+    if (!games) return out;
+    const parks = new Map<string, { name: string; city: string; state: string; country: string }>();
+    const p = readOptionalCsv("Parks.csv");
+    if (p) {
+      const [cK, cN, cC, cS, cCo] = [p.col("parkkey"), p.col("parkname"), p.col("city"), p.col("state"), p.col("country")];
+      for (const r of p.rows) parks.set(r[cK], { name: r[cN], city: r[cC], state: r[cS], country: r[cCo] });
+    }
+    const c = {
+      year: games.col("yearkey"), team: games.col("teamkey"), park: games.col("parkkey"), first: games.col("spanfirst"),
+      last: games.col("spanlast"), games: games.col("games"), openings: games.col("openings"), attendance: games.col("attendance"),
+    };
+    for (const r of games.rows) {
+      const year = toInt(r[c.year]);
+      const openings = toInt(r[c.openings]);
+      const attendance = toIntOrNull(r[c.attendance]);
+      const park = parks.get(r[c.park]);
+      const key = teamYearKey(r[c.team], year);
+      const entry: TeamHomePark = {
+        parkkey: r[c.park],
+        parkName: park?.name ?? r[c.park],
+        city: park?.city ?? "",
+        state: park?.state ?? "",
+        country: park?.country ?? "",
+        games: toInt(r[c.games]),
+        openings,
+        // 옛 시즌의 0은 관중 기록이 없다는 뜻(유료 경기 수도 0). 무관중 시즌(2020) 전에는 실제 0이 없다
+        attendance: attendance === 0 && openings === 0 && year < 2020 ? null : attendance,
+        spanFirst: r[c.first],
+        spanLast: r[c.last],
+      };
+      const list = out.get(key);
+      if (list) list.push(entry);
+      else out.set(key, [entry]);
+    }
+    for (const list of out.values()) list.sort((a, b) => b.games - a.games);
+    return out;
+  });
+
+  /** 그 팀 시즌의 홈구장들 (홈경기 많은 순) */
+  function getTeamYearHomeParks(teamID: string, year: number): TeamHomePark[] {
+    return homeParksByTeamYear().get(teamYearKey(teamID, year)) ?? [];
+  }
+
   return {
     // 팀
     getTeamSeasons: () => teamSeasons(),
@@ -784,10 +1179,32 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
     getPlayerFieldingSeasons,
     getPlayerPrimaryPosition,
     getPlayerHonors,
+    // 감독
+    getManagerSeasons,
+    getTeamYearManagers,
+    getManagerAwards,
+    // 포스트시즌
+    getPostseasonSeries: () => postseasonSeries(),
+    getTeamYearPostseason,
+    getPlayerPostseasonBatting: (playerID: string) => battingPost().get(playerID) ?? [],
+    getPlayerPostseasonPitching: (playerID: string) => pitchingPost().get(playerID) ?? [],
+    getPlayerPostseasonFielding: (playerID: string) => fieldingPost().get(playerID) ?? [],
+    // 홈구장·관중
+    getTeamYearHomeParks,
+    getTeamSeasonFranchID: (teamID: string, year: number) => franchIDByTeamYear().get(teamYearKey(teamID, year)) ?? null,
   };
 }
 
 export type RecordSource = ReturnType<typeof createRecordSource>;
+
+/** 감독 경력 합계 — 선수 페이지 감독 표의 통산 행과 메타 설명·JSON-LD가 같이 쓴다 */
+export function computeManagerTotals(seasons: ManagerSeason[]) {
+  const G = seasons.reduce((a, s) => a + s.G, 0);
+  const W = seasons.reduce((a, s) => a + s.W, 0);
+  const L = seasons.reduce((a, s) => a + s.L, 0);
+  const years = seasons.map((s) => s.year);
+  return { G, W, L, first: Math.min(...years), last: Math.max(...years), seasons: new Set(years).size };
+}
 
 /** 공식 타석 수가 있으면 그것(KBO), 없으면 구성요소로 계산(Lahman) */
 export function plateAppearances(s: BattingStint): number {

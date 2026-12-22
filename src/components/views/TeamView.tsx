@@ -2,7 +2,9 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { computeTeamCareerTotals } from "@/lib/teamStats";
 import { formatAvg } from "@/lib/stats";
-import { TeamStatsTable } from "@/components/TeamStatsTable";
+import { TeamStatsTable, type TeamSeasonExtras } from "@/components/TeamStatsTable";
+import { TeamSeasonInfo } from "@/components/TeamSeasonInfo";
+import { teamPostseasonResult } from "@/lib/postseason";
 import { RosterTable } from "@/components/RosterTable";
 import { YearSelector } from "@/components/YearSelector";
 import { getLeague, type LeagueId } from "@/lib/leagues";
@@ -40,6 +42,22 @@ export function TeamView({
     ? records.getTeamYearBattingSeasons(rosterSeason.teamID, rosterSeason.year)
     : [];
 
+  // 시즌별 포스트시즌 결과·감독 (Lahman SeriesPost·Managers — 파일이 없는 리그(KBO)는 빈 값이라 칸도 안 보인다)
+  const extras = new Map<number, TeamSeasonExtras>(
+    seasons.map((s) => [
+      s.year,
+      {
+        post: teamPostseasonResult(s.teamID, records.getTeamYearPostseason(s.teamID, s.year)),
+        managers: records.getTeamYearManagers(s.teamID, s.year).map((m) => ({
+          playerID: m.playerID,
+          name: records.getPlayerBio(m.playerID)?.fullName ?? m.playerID,
+          W: m.W,
+          L: m.L,
+        })),
+      },
+    ]),
+  );
+
   return (
     <main className="w-full max-w-5xl mx-auto px-4 py-8">
       <JsonLd data={teamJsonLd(leagueId, franchID)} />
@@ -64,7 +82,7 @@ export function TeamView({
             용어 설명 보기
           </Link>
         </div>
-        <TeamStatsTable seasons={seasons} league={leagueId} />
+        <TeamStatsTable seasons={seasons} league={leagueId} extras={extras} />
         {leagueId === "kbo" && (
           <p className="text-xs text-gray-500 mt-2">
             승·패·무·순위는 MyKBO 구단 시즌 기록(2014년~)이다. 그 전 시즌은 &lsquo;—&rsquo;(보강 시즌은 경기 수만 공식 기록).
@@ -86,6 +104,7 @@ export function TeamView({
                 paramName="rosterYear"
               />
             </div>
+            <TeamSeasonInfo league={leagueId} teamID={rosterSeason.teamID} year={rosterSeason.year} />
             <p className="text-gray-600 text-sm mb-3">
               {rosterSeason.year}년 {leagueId === "kbo" ? rosterSeason.name : rosterSeason.teamID} 타격 기록 (타수 많은 순)
               {league.seasonLevel(rosterSeason.year) === "partial" && " — 이 시즌은 데이터에 있는 선수만"}

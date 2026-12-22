@@ -79,7 +79,7 @@ export default function SitemapPage() {
 
       <div className="sm:columns-2 lg:columns-3 gap-8 text-sm">
         <Section id="players" title="선수">
-          <p className="text-gray-600 mb-2">이름으로 검색 → 선수 페이지(통산 요약 · 수상 · 기록표 · 스플릿 · 유사 선수)</p>
+          <p className="text-gray-600 mb-2">이름으로 검색 → 선수 페이지(통산 요약 · 수상 · 기록표 · 스플릿 · 포스트시즌 · 감독 기록)</p>
           <ul className="space-y-1">
             {FEATURED_PLAYERS.map(([id, note]) => (
               <li key={id}>
@@ -154,7 +154,7 @@ export default function SitemapPage() {
         </Section>
 
         <Section id="teams" title={`팀 (${franchises.length})`} href="/teams">
-          <p className="text-gray-600 mb-2">구단 페이지: 연도별 성적 · 시즌 로스터</p>
+          <p className="text-gray-600 mb-2">구단 페이지: 연도별 성적 · 감독 · 포스트시즌 결과 · 홈구장 관중 · 시즌 로스터</p>
           <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5">
             {franchises.map((f) => (
               <li key={f.franchID} className="truncate" title={f.name}>
@@ -163,6 +163,33 @@ export default function SitemapPage() {
                 </Link>
               </li>
             ))}
+          </ul>
+        </Section>
+
+        <Section id="postseason" title="포스트시즌" href="/postseason">
+          <ul className="space-y-1">
+            <li>
+              <Link href="/postseason#titles" className={linkCls}>
+                구단별 월드시리즈 우승
+              </Link>
+            </li>
+            <li>
+              <Link href={`/postseason#y${latest}`} className={linkCls}>
+                {latest} 포스트시즌
+              </Link>{" "}
+              <span className="text-gray-500">연도별 시리즈 결과 1884–{latest}</span>
+            </li>
+            <li>
+              감독:{" "}
+              <Link href="/players/mackco01#managing" className={linkCls}>
+                {getPlayerBio("mackco01")?.fullName ?? "mackco01"}
+              </Link>{" "}
+              <span className="text-gray-500">최다승</span> ·{" "}
+              <Link href="/players/torrejo01#managing" className={linkCls}>
+                {getPlayerBio("torrejo01")?.fullName ?? "torrejo01"}
+              </Link>{" "}
+              <span className="text-gray-500">선수·감독</span>
+            </li>
           </ul>
         </Section>
 

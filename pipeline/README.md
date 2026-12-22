@@ -701,7 +701,7 @@ pipeline/.venv/Scripts/python -I pipeline/run.py --league kbo     # data/kbo →
 
 | 출처 | 내용 | 이용 조건 | 공개판 |
 |---|---|---|---|
-| Lahman 미사용 표 | AllStarFull·AwardsPlayers·FieldingPost·Salaries(~2016)·CollegePlaying(~2014)·Managers·Parks·HomeGames | CC BY-SA 3.0 (지금과 같음) | ✅ |
+| Lahman 미사용 표 | Salaries(~2016)·CollegePlaying(~2014)·ManagersHalf·TeamsHalf·AwardsShareManagers (AllStarFull·AwardsPlayers는 2026-12-11, FieldingPost·Managers·AwardsManagers·SeriesPost·Parks·HomeGames는 2026-12-22에 앱이 쓰기 시작 — `docs/sabr.md`) | CC BY-SA 3.0 (지금과 같음) | ✅ |
 | Retrosheet | 경기별 로그·타석 단위 기록(1910년대~, 니그로리그 일부) → 스플릿·연속 기록·RE24·WPA·실제 레버리지 | 상업 이용까지 허용, 조건은 고지문 "obtained free of charge from and is copyrighted by Retrosheet"를 눈에 띄게 | ✅ (고지문) |
 | Chadwick retrosplits | Retrosheet에서 만든 선수별 스플릿 | Retrosheet 고지문 따름 | ✅ |
 | Wikidata | 출생지·국적·학교·ID 교차표(P1825 bbref 등) | CC0 (공식 약관 확인 필요) | ✅ |

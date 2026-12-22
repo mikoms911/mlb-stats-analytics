@@ -8,6 +8,7 @@ import {
   formatRate2,
 } from "./stats";
 import { requireLeague, type LeagueId } from "./leagues";
+import { computeManagerTotals } from "./lahman";
 import { POSITION_LABEL } from "./positions";
 
 // 선수 통산 요약 값. 화면의 통산 띠(components/CareerSummary)와 검색·답변용 요약 문장(메타 설명·JSON-LD)이
@@ -134,7 +135,14 @@ export function describePlayer(leagueId: LeagueId, playerID: string): { span: st
   const years = [...batting, ...pitching].map((s) => s.year);
   const span = years.length === 0 ? "" : Math.min(...years) === Math.max(...years) ? `${years[0]}` : `${Math.min(...years)}–${Math.max(...years)}`;
   const primaryPosition = records.getPlayerPrimaryPosition(playerID) ?? null;
-  const role = primaryPosition ? (POSITION_LABEL[primaryPosition] ?? primaryPosition) : "선수";
+  // 감독 기록 (Lahman Managers): 선수 기록이 없으면 역할이 '감독', 있으면 끝에 감독 통산을 덧붙인다 — 감독 표 통산 행과 같은 함수
+  const managing = records.getManagerSeasons(playerID);
+  const mgr = managing.length > 0 ? computeManagerTotals(managing) : null;
+  const mgrSpan = mgr ? (mgr.first === mgr.last ? `${mgr.first}` : `${mgr.first}–${mgr.last}`) : "";
+  const mgrText = mgr
+    ? `감독 ${mgrSpan} 통산 ${mgr.W.toLocaleString("en-US")}승 ${mgr.L.toLocaleString("en-US")}패(승률 ${formatAvg(mgr.W + mgr.L > 0 ? mgr.W / (mgr.W + mgr.L) : 0)})`
+    : "";
+  const role = primaryPosition ? (POSITION_LABEL[primaryPosition] ?? primaryPosition) : mgr ? "감독" : "선수";
   const partial = league.isPartialCareer(playerID);
   const strips = buildCareerStrips({
     playerID,
@@ -145,6 +153,6 @@ export function describePlayer(leagueId: LeagueId, playerID: string): { span: st
     headingSuffix: partial ? ` (${league.firstCoreSeason}년 이후)` : "",
   });
   const head = [span && `${span}${partial ? "(이전 기록 없음)" : ""}`, league.name, role].filter(Boolean).join(" ");
-  const body = strips.map((s) => `${s.heading} ${describeStrip(s)}`).join(". ");
-  return { span, role, text: body ? `${head}. ${body}.` : `${head}.` };
+  const body = [...strips.map((s) => `${s.heading} ${describeStrip(s)}`), mgrText].filter(Boolean).join(". ");
+  return { span: span || mgrSpan, role, text: body ? `${head}. ${body}.` : `${head}.` };
 }

@@ -222,7 +222,73 @@ export const GLOSSARY_SECTIONS: GlossarySection[] = [
         name: "Pythagorean W-L%",
         description: "R² / (R² + RA²) — 득점·실점만으로 추정한 기대 승률. 빌 제임스가 고안한 세이버메트릭스 지표",
       },
-      { abbr: "관중", name: "관중수", description: "시즌 홈 경기 총 관중 수" },
+      { abbr: "관중", name: "관중수", description: "시즌 홈 경기 총 관중 수 (Lahman Teams). 1870–80년대는 기록이 없어 '—'" },
+      {
+        abbr: "포스트시즌",
+        name: "Postseason",
+        description: "그해 포스트시즌의 마지막 시리즈 결과 — 'WS 우승', 'ALCS 패'처럼 가장 높은 단계의 시리즈만 적는다. 나가지 않은 시즌은 빈 칸. 라운드 약어는 '포스트시즌' 절",
+      },
+      {
+        abbr: "감독",
+        name: "Manager",
+        description: "그 시즌 감독(Lahman Managers). 시즌 중 바뀌면 부임 순서대로 적고 각자 맡은 기간의 승–패를 붙인다. 감독이 알려지지 않은 옛 팀은 '—'",
+      },
+      {
+        abbr: "홈구장",
+        name: "구단 페이지 시즌 정보",
+        description:
+          "그 시즌 홈경기를 치른 구장과 경기 수·관중(Lahman HomeGames + Parks). 해외 개막전·임시 구장도 따로 한 줄. 구장별 관중은 경기별 관중을 더한 값이라 시즌 표의 공식 관중과 조금 다를 수 있고, 1910년대 이전 관중 0은 '기록 없음'으로 보고 적지 않는다(2020년의 0은 무관중 시즌의 실제 0)",
+      },
+    ],
+  },
+  {
+    id: "postseason",
+    title: "포스트시즌",
+    terms: [
+      {
+        abbr: "포스트시즌 기록",
+        name: "선수 페이지",
+        description:
+          "시리즈(라운드)마다 한 줄인 포스트시즌 타격·투구·수비 기록(Lahman BattingPost·PitchingPost·FieldingPost). 정규시즌 기록표와 따로 두며 1위 강조·파생 지표(OPS+ 등)가 없다. 통산 행은 기록이 있는 값만 더하고, 수비 통산은 포지션별로 낸다",
+      },
+      { abbr: "WS", name: "월드시리즈", description: "AL·NL 우승 팀의 대결(1903년~). 1884–1890년 NL·AA 우승 팀 대결도 원본은 WS로 적는다 — 표에는 '19세기 NL·AA'로 싣고 우승 횟수에서는 뺀다(MLB 공식 집계와 같은 기준)" },
+      { abbr: "ALCS·NLCS", name: "리그 챔피언십 시리즈", description: "리그 우승 팀(월드시리즈 진출 팀)을 가리는 시리즈(1969년~)" },
+      { abbr: "ALDS·NLDS", name: "디비전 시리즈", description: "리그 챔피언십 시리즈 진출 팀을 가리는 시리즈(1995년~). 원본은 한 리그 두 시리즈를 ALDS1·ALDS2로 나눈다" },
+      { abbr: "ALWC·NLWC", name: "와일드카드 시리즈", description: "와일드카드 팀 단판·3전 2선승 시리즈(2012년~). 2020년은 리그마다 네 시리즈(WC1~WC4)" },
+      { abbr: "AEDIV 등", name: "지구 결정전 (1981)", description: "1981년 파업으로 나뉜 전·후반기 지구 우승 팀끼리 겨룬 시리즈(AEDIV·AWDIV·NEDIV·NWDIV)" },
+      { abbr: "CS (1892)", name: "챔피언십 시리즈", description: "1892년 NL 분할 시즌의 전·후반기 우승 팀 대결" },
+      {
+        abbr: "NWS 등",
+        name: "니그로리그 시리즈",
+        description: "니그로리그 월드시리즈(NWS, 1924–1948)와 리그 챔피언십 시리즈(NNC·NLC — NNL, ALC — NAL, NSC — NSL), 1939년 NNL 플레이오프(NLP)",
+      },
+      { abbr: "전적", name: "시리즈 승–패", description: "/postseason 표는 승리 팀 기준 승–패(무승부가 있으면 –무). 구단 페이지는 그 팀 기준으로 뒤집어 적는다" },
+    ],
+  },
+  {
+    id: "managing",
+    title: "감독 기록",
+    terms: [
+      { abbr: "G·W·L", name: "경기·승·패", description: "감독으로 지휘한 경기·승·패. 무승부가 있어 G가 W + L보다 클 수 있다" },
+      { abbr: "W-L%", name: "승률", description: "W / (W + L)" },
+      { abbr: "순위", name: "팀 최종 순위", description: "그 팀의 시즌 최종 순위다. 시즌 중 부임·교체된 감독도 팀 최종 순위를 적는다(원본 정의 — 감독이 맡은 기간의 순위가 아니다)" },
+      { abbr: "포스트시즌", name: "감독 표", description: "그해 그 팀의 포스트시즌 최종 결과. 포스트시즌은 그해 마지막 감독이 이끌므로 시즌 중 물러난 감독 행에는 적지 않는다" },
+      { abbr: "비고", name: "감독 표", description: "선수 겸 감독, 시즌 중 부임(n번째 감독), 시즌 중 교체(그해 첫 감독이었다가 바뀜)" },
+      { abbr: "올해의 감독", name: "감독 수상", description: "BBWAA(1983년~), 스포팅뉴스(1936년~), This Year in Baseball 올해의 감독 (Lahman AwardsManagers)" },
+    ],
+  },
+  {
+    id: "person",
+    title: "선수 정보",
+    terms: [
+      { abbr: "출생지·사망지", name: "선수 머리", description: "도시, 주(州) · 국가 (Lahman People). 국가는 한국어 이름으로 바꾸고, 원본에 없는 칸은 빼고 적는다" },
+      {
+        abbr: "외부 기록",
+        name: "선수 머리",
+        description:
+          "같은 선수의 Baseball-Reference·Retrosheet 페이지 링크 (Lahman People의 bbrefID·retroID). 링크만 달고 그쪽 데이터는 가져오지 않는다. bbref ID는 이 사이트 선수 ID와 다른 선수가 있어(499명) 원본의 bbrefID로 연결한다",
+      },
+      { abbr: "감독", name: "선수 머리 역할", description: "선수 기록 없이 감독 기록만 있는 사람은 포지션 대신 '감독'으로 적고 감독 기록표가 본문이 된다" },
     ],
   },
 ];

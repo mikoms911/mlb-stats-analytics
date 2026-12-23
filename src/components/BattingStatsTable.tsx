@@ -1,6 +1,6 @@
 import { BattingSeason } from "@/lib/types";
 import { computeBattingTotals, formatAvg, formatCustom } from "@/lib/stats";
-import { withLeagueTotals } from "@/lib/seasonRows";
+import { totalRowLabel, withLeagueTotals, yearLabel } from "@/lib/seasonRows";
 import type { CustomOutputDef, ColumnGroup } from "@/lib/derived";
 import { requireLeague, type League, type LeagueId } from "@/lib/leagues";
 import { buildTabs, sortByGroup } from "@/lib/columnGroups";
@@ -56,7 +56,7 @@ function toLeagueTotal(L: League, group: BattingSeason[]): BattingSeason {
     stint: 0,
     age: first.age,
     // bbref처럼 합쳐진 팀 수를 팀 칸에 표시한다(2TM = 두 팀 합계).
-    teamID: `${group.length}TM`,
+    teamID: totalRowLabel(group),
     lgID: first.lgID,
     // OPS+·wOBA·wRC+는 팀별 값을 평균 내면 틀린다(구장이 다름). 파이프라인의 합계 행(stint 0) 값을 쓴다.
     ...L.derived.getBattingDerived(first.playerID, first.year, first.lgID, 0),
@@ -130,6 +130,8 @@ function Row({
           >
             {col.key === "teamID" && variant === "stint" ? (
               <TeamLink teamID={season.teamID} year={season.year} league={L.id} />
+            ) : col.key === "year" ? (
+              yearLabel(season)
             ) : (
               renderCell(col.key, value)
             )}

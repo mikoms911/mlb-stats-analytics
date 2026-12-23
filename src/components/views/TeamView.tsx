@@ -5,13 +5,13 @@ import { formatAvg } from "@/lib/stats";
 import { TeamStatsTable, type TeamSeasonExtras } from "@/components/TeamStatsTable";
 import { TeamSeasonInfo } from "@/components/TeamSeasonInfo";
 import { teamPostseasonResult } from "@/lib/postseason";
-import { RosterTable } from "@/components/RosterTable";
+import { PitchingRosterTable, RosterTable } from "@/components/RosterTable";
 import { YearSelector } from "@/components/YearSelector";
 import { getLeague, type LeagueId } from "@/lib/leagues";
 import { JsonLd } from "@/components/JsonLd";
 import { teamJsonLd } from "@/lib/seoPages";
 
-// 구단 페이지 — MLB(/teams/[franchID])와 KBO(/kbo/teams/[franchID])가 같이 쓴다
+// 구단 페이지 — MLB(/teams/[franchID])와 KBO(/kbo/teams/[franchID])·NPB(/npb/teams/[franchID])가 같이 쓴다
 export function TeamView({
   league: leagueId,
   franchID,
@@ -69,7 +69,7 @@ export function TeamView({
           {counted.length < seasons.length && (
             <span className="text-gray-500 text-sm">
               {" "}
-              — 리그 전체 기록이 있는 {counted[0]?.year ?? "?"}년 이후 시즌 기준
+              — {league.text.teamTotalsNote(counted[0]?.year ?? "?")}
             </span>
           )}
         </p>
@@ -78,17 +78,12 @@ export function TeamView({
       <section>
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="text-xl font-bold text-gray-900">시즌별 팀 성적</h2>
-          <Link href={leagueId === "kbo" ? "/glossary#kbo" : "/glossary#team"} className="text-sm text-blue-600 hover:underline">
+          <Link href={`/glossary#${league.text.glossaryHash}`} className="text-sm text-blue-600 hover:underline">
             용어 설명 보기
           </Link>
         </div>
         <TeamStatsTable seasons={seasons} league={leagueId} extras={extras} />
-        {leagueId === "kbo" && (
-          <p className="text-xs text-gray-500 mt-2">
-            승·패·무·순위는 MyKBO 구단 시즌 기록(2014년~)이다. 그 전 시즌은 &lsquo;—&rsquo;(보강 시즌은 경기 수만 공식 기록).
-            득점·실점은 원본이 이적 선수의 한 해를 한 팀에 몰아 실어 팀별로 더할 수 없어 내지 않는다.
-          </p>
-        )}
+        {league.text.teamNote && <p className="text-xs text-gray-500 mt-2">{league.text.teamNote}</p>}
       </section>
 
       {/* 선수 기록표의 팀 링크가 #roster 로 이 위치를 연다 */}
@@ -106,12 +101,23 @@ export function TeamView({
             </div>
             <TeamSeasonInfo league={leagueId} teamID={rosterSeason.teamID} year={rosterSeason.year} />
             <p className="text-gray-600 text-sm mb-3">
-              {rosterSeason.year}년 {leagueId === "kbo" ? rosterSeason.name : rosterSeason.teamID} 타격 기록 (타수 많은 순)
+              {rosterSeason.year}년 {leagueId === "mlb" ? rosterSeason.teamID : rosterSeason.name} 타격 기록 (타수 많은 순)
               {league.seasonLevel(rosterSeason.year) === "partial" && " — 이 시즌은 데이터에 있는 선수만"}
-              {/* KBO 원본은 이적 시즌을 마지막 팀 한 행으로 싣는다(pipeline/kbo.py) */}
-              {leagueId === "kbo" && " · 시즌 중 이적한 선수는 그해 마지막 팀에만 보입니다"}
+              {league.text.rosterNote && ` · ${league.text.rosterNote}`}
+              {league.seasonLevel(rosterSeason.year) === "core" && league.text.rosterCoreNote && ` · ${league.text.rosterCoreNote}`}
             </p>
             <RosterTable seasons={roster} league={leagueId} />
+            {league.features.pitchingRoster && (
+              <>
+                <p className="text-gray-600 text-sm mt-8 mb-3">
+                  {rosterSeason.year}년 {rosterSeason.name} 투구 기록 (이닝 많은 순)
+                </p>
+                <PitchingRosterTable
+                  seasons={records.getTeamYearPitchingSeasons(rosterSeason.teamID, rosterSeason.year)}
+                  league={leagueId}
+                />
+              </>
+            )}
           </>
         ) : (
           <p className="text-gray-500 text-sm">시즌 기록이 없습니다.</p>

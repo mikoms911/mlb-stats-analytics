@@ -6,10 +6,10 @@ import { useRouter } from "next/navigation";
 interface SearchResult {
   playerID: string;
   fullName: string;
-  /** KBO 선수의 로마자 이름 */
+  /** KBO 선수의 로마자 이름, NPB 선수의 일본어·영문 이름 */
   altName?: string;
   debut: string;
-  league?: "mlb" | "kbo";
+  league?: "mlb" | "kbo" | "npb";
   /** 선수 페이지 주소 (리그마다 다르다) */
   href?: string;
 }
@@ -87,8 +87,10 @@ export function PlayerSearch({ variant = "page" }: { variant?: "page" | "nav" })
                 className="w-full text-left px-3 py-2 text-sm hover:bg-gray-100 flex items-baseline justify-between gap-2"
               >
                 <span className="min-w-0 truncate">
-                  {r.league === "kbo" && (
-                    <span className="mr-1.5 rounded bg-board px-1 py-px text-[10px] font-bold text-white align-middle">KBO</span>
+                  {r.league && r.league !== "mlb" && (
+                    <span className="mr-1.5 rounded bg-board px-1 py-px text-[10px] font-bold text-white align-middle">
+                      {r.league.toUpperCase()}
+                    </span>
                   )}
                   {r.fullName}
                   {r.altName && <span className="ml-1 text-gray-400 text-xs">{r.altName}</span>}

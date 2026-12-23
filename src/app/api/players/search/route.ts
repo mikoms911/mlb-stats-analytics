@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeForSearch, type PlayerSearchEntry } from "@/lib/lahman";
-import { getLeague, playerHref, type LeagueId } from "@/lib/leagues";
+import { getLeague, LEAGUE_IDS, playerHref, type LeagueId } from "@/lib/leagues";
 
 const MAX_RESULTS = 20;
 
-// 선수 이름 검색 — MLB와 KBO(켜져 있으면)를 함께 찾는다. 결과마다 리그와 주소를 준다.
-// KBO 선수는 한글 이름과 로마자 이름 둘 다로 찾는다('이대호', 'Lee Dae-ho')
+// 선수 이름 검색 — MLB와 KBO·NPB(켜져 있으면)를 함께 찾는다. 결과마다 리그와 주소를 준다.
+// KBO 선수는 한글·로마자 이름으로('이대호', 'Lee Dae-ho'), NPB 선수는 한글·일본어·영문 이름으로 찾는다('오 사다하루', '王貞治')
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("q")?.trim() ?? "";
   const q = normalizeForSearch(raw);
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   }
 
   const matches: { league: LeagueId; p: PlayerSearchEntry }[] = [];
-  for (const id of ["mlb", "kbo"] as const) {
+  for (const id of LEAGUE_IDS) {
     const league = getLeague(id);
     if (!league) continue;
     for (const p of league.records.getPlayerSearchIndex()) {

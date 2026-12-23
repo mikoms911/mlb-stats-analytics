@@ -5,7 +5,7 @@ import { formatAvg, formatCustom, formatIP, formatRate2 } from "@/lib/stats";
 import { YearSelector } from "@/components/YearSelector";
 import { getLeague, playerHref, type League, type LeagueId } from "@/lib/leagues";
 
-// 리더보드 본문 — MLB(/leaders)와 KBO(/kbo/leaders)가 같이 쓴다. 집계·규정은 리그 한 벌(lib/leagues.ts)의 리더 계층
+// 리더보드 본문 — MLB(/leaders)와 KBO(/kbo/leaders)·NPB(/npb/leaders)가 같이 쓴다. 집계·규정은 리그 한 벌(lib/leagues.ts)의 리더 계층
 
 export interface LeadersSearchParams {
   view?: string;
@@ -91,7 +91,7 @@ export function resolveLeadersSelection(league: League, sp: LeadersSearchParams)
   const lgFilter = sp.lg && leagues.includes(sp.lg) ? sp.lg : null;
   const subtitle =
     view === "season"
-      ? `${year}시즌 ${lgFilter ?? (league.features.leagueFilter ? "전체" : league.name)} ${GROUP_LABEL[group]} 부문별 순위`
+      ? `${year}시즌 ${lgFilter ? (league.leagueLabels[lgFilter] ?? lgFilter) : league.features.leagueFilter ? "전체" : league.name} ${GROUP_LABEL[group]} 부문별 순위`
       : `통산 ${GROUP_LABEL[group]} 부문별 순위${league.features.leagueFilter ? " (리그 통합)" : ""}`;
   // 정규 주소: 기본 보기(최근 시즌·전체·타격)는 파라미터 없이, 그 밖은 화면 링크와 같은 순서의 파라미터로
   const isDefault = view === "season" && group === "batting" && year === years[0] && !lgFilter;
@@ -112,7 +112,7 @@ export function LeadersView({ league: leagueId, sp }: { league: LeagueId; sp: Le
   if (years.length === 0) {
     return (
       <main className="w-full max-w-6xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-1">{league.id === "kbo" ? "KBO 리더보드" : "리더보드"}</h1>
+        <h1 className="text-2xl font-bold text-gray-900 mb-1">{league.text.leadersTitle}</h1>
         <p className="text-gray-600">순위를 낼 시즌이 없습니다(리그 전체 기록이 있는 시즌 없음).</p>
       </main>
     );
@@ -138,10 +138,12 @@ export function LeadersView({ league: leagueId, sp }: { league: LeagueId; sp: Le
     (a, b) => Number(LEAD_KEYS.has(b.key)) - Number(LEAD_KEYS.has(a.key)),
   );
   const note = league.qualificationNote[group][view];
+  const coreNote = view === "season" && league.seasonLevel(year) === "core" ? league.text.leadersCoreNote?.(year) : null;
+  const leagueLabel = (lg: string) => league.leagueLabels[lg] ?? lg;
 
   return (
     <main className="w-full max-w-6xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold text-gray-900 mb-1">{league.id === "kbo" ? "KBO 리더보드" : "리더보드"}</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-1">{league.text.leadersTitle}</h1>
       <p className="text-gray-600 mb-6">
         {subtitle}
       </p>
@@ -180,7 +182,7 @@ export function LeadersView({ league: leagueId, sp }: { league: LeagueId; sp: Le
                 </PillLink>
                 {leagues.map((lg) => (
                   <PillLink key={lg} href={href({ lg })} active={lgFilter === lg}>
-                    {lg}
+                    {leagueLabel(lg)}
                   </PillLink>
                 ))}
               </div>
@@ -192,14 +194,11 @@ export function LeadersView({ league: leagueId, sp }: { league: LeagueId; sp: Le
       <p className="text-xs text-gray-500 mb-6">
         비율 부문 자격 — {note}. <span className="whitespace-nowrap">↓ 표시는 낮을수록 좋은 부문</span>
         {view === "career" && league.careerScopeNote && <> · {league.careerScopeNote}</>}
-        {view === "season" && league.firstCoreSeason !== null && (
-          <> · 시즌 순위는 리그 전체 선수가 있는 {league.firstCoreSeason}년 이후 시즌만 냅니다</>
-        )}
-        {view === "season" && league.seasonLevel(year) === "core" && (
+        {view === "season" && league.text.leadersSeasonNote && <> · {league.text.leadersSeasonNote}</>}
+        {coreNote && (
           <>
             {" "}
-            · <strong className="font-semibold text-amber-800">{year}년은 보강 시즌</strong>: 원본 수집본에 없는 칸(볼넷·도루 등)이 필요한
-            부문과 OPS+·wOBA·wRC+는 순위를 내지 않습니다
+            · <strong className="font-semibold text-amber-800">{coreNote.head}</strong>: {coreNote.body}
           </>
         )}
       </p>

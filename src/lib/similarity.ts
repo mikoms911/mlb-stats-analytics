@@ -134,7 +134,7 @@ const pitcherSpace = lazy(() => {
       ER += s.ER;
       BB += s.BB;
       G += s.G;
-      SV += s.SV;
+      SV += s.SV ?? 0;
     }
     const { ERA, WHIP } = computePitchingRates({ IPouts, H, BB, ER });
     // 등판당 평균 이닝 — 선발형/구원형을 가르는 지표

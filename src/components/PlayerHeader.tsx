@@ -1,7 +1,8 @@
 import { PlayerBio } from "@/lib/lahman";
 import { describeAge } from "@/lib/age";
 import { POSITION_LABEL } from "@/lib/positions";
-import { bbrefPlayerUrl, formatPlace, retrosheetPlayerUrl } from "@/lib/places";
+import { bbrefPlayerUrl, formatPlace, npbPlayerUrl, retrosheetPlayerUrl, wikipediaRevisionUrl } from "@/lib/places";
+import type { LeagueId } from "@/lib/leagues";
 
 const BATS_LABEL: Record<string, string> = { L: "좌타", R: "우타", B: "양타" };
 const THROWS_LABEL: Record<string, string> = { L: "좌투", R: "우투" };
@@ -34,8 +35,8 @@ export function PlayerHeader({
   lastSeason: number | null;
   /** 데이터셋의 마지막 시즌 */
   latestSeason: number;
-  /** KBO는 데뷔가 날짜가 아니라 첫 시즌 연도다 */
-  league?: "mlb" | "kbo";
+  /** KBO·NPB는 데뷔가 날짜가 아니라 첫 시즌 연도다 */
+  league?: LeagueId;
   /** 자료의 첫 시즌보다 앞서 뛰었을 수 있다(KBO 보강 선수) — 첫 시즌을 '○○ 이전'으로 */
   startUnknown?: boolean;
   /** 포지션 뒤에 붙는 역할 (감독 기록이 있으면 '감독' — 선수 기록 없이 감독만 한 사람은 이것만) */
@@ -52,6 +53,9 @@ export function PlayerHeader({
   const external = [
     { label: "Baseball-Reference", href: bbrefPlayerUrl(bio.bbrefID) },
     { label: "Retrosheet", href: retrosheetPlayerUrl(bio.retroID) },
+    { label: "NPB 공식 기록", href: npbPlayerUrl(bio.npbID) },
+    // 이 기록을 옮겨 온 문서의 그 판 — CC BY-SA 출처 표시를 겸한다
+    { label: "일본어 위키백과(기록 출처)", href: wikipediaRevisionUrl(bio.wikiRev) },
   ].filter((l): l is { label: string; href: string } => l.href !== null);
   // 선수 겸 감독은 '포수 · 감독'처럼 둘 다
   const role = [primaryPosition ? (POSITION_LABEL[primaryPosition] ?? primaryPosition) : "", roleLabel ?? ""]
@@ -101,7 +105,7 @@ export function PlayerHeader({
           </div>
         )}
         <div>
-          <dt className="text-gray-500">{league === "kbo" ? "첫 시즌 ~ 마지막 시즌" : "데뷔 ~ 마지막 경기"}</dt>
+          <dt className="text-gray-500">{league === "mlb" ? "데뷔 ~ 마지막 경기" : "첫 시즌 ~ 마지막 시즌"}</dt>
           <dd>
             {bio.debut
               ? `${bio.debut}${startUnknown ? " 이전" : ""} ~ ${describeCareerEnd(bio.finalGame, lastSeason, latestSeason)}`

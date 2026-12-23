@@ -8,7 +8,7 @@ import {
   formatSigned,
 } from "@/lib/teamStats";
 import { formatAvg } from "@/lib/stats";
-import type { LeagueId } from "@/lib/leagues";
+import { requireLeague, type LeagueId } from "@/lib/leagues";
 
 interface TeamRow {
   year: number | "통산";
@@ -19,7 +19,7 @@ interface TeamRow {
   G: number;
   W: number;
   L: number;
-  /** 무승부 (KBO) */
+  /** 무승부 (KBO·NPB) */
   T: number | null;
   winPct: number;
   runDiff: number | null;
@@ -72,13 +72,16 @@ const COLUMNS: { key: ColumnKey; label: string }[] = [
 
 const LEFT_ALIGN: Set<ColumnKey> = new Set(["teamID", "lgID", "divID", "post", "managers"]);
 
-/** 리그마다 있는 칸: KBO는 리그·지구·관중 기록이 없고 무승부가 있다 */
+/** 팀 상세 자료가 있는 리그(MLB)만 보이는 칸. KBO·NPB는 지구·관중 자료가 없고 팀 득실점을 내지 않는다(League.text.teamNote) */
+const DETAIL_KEYS: Set<ColumnKey> = new Set(["divID", "attendance", "runDiff", "pythWinPct", "post", "managers"]);
+
 function columnsFor(league: LeagueId) {
-  // KBO: 리그·지구·관중 자료가 없고, 팀 득실점을 내지 않는다(원본이 이적 선수를 한 팀에 몰아 실어 팀별 합이 틀린다 — pipeline/kbo.py)
-  return COLUMNS.filter((c) =>
-    league === "kbo"
-      ? !["lgID", "divID", "attendance", "runDiff", "pythWinPct", "post", "managers"].includes(c.key)
-      : c.key !== "T",
+  const { features } = requireLeague(league);
+  return COLUMNS.filter(
+    (c) =>
+      (features.teamDetails || !DETAIL_KEYS.has(c.key)) &&
+      (features.ties || c.key !== "T") &&
+      (features.leagueFilter || c.key !== "lgID"),
   );
 }
 
@@ -133,7 +136,7 @@ function renderCellContent(col: ColumnKey, row: TeamRow, isCareer: boolean, leag
     return `${text} 🏆`;
   }
 
-  // KBO는 포스트시즌 기록이 없어 이 표시를 하지 않는다
+  // KBO·NPB는 포스트시즌 기록이 없어 이 표시를 하지 않는다
   if (col === "rank" && !isCareer && league === "mlb" && hasUnclaimedBestRecord(row)) {
     return (
       <span title={UNCLAIMED_BEST_RECORD_NOTE} className="cursor-help">

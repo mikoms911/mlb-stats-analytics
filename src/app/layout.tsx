@@ -3,7 +3,7 @@ import { Barlow_Condensed, Noto_Sans_KR } from "next/font/google";
 import MainNav from "@/components/MainNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SITE_NAME } from "@/lib/site";
-import { isKboEnabled } from "@/lib/leagues";
+import { enabledRecordRooms } from "@/lib/leagues";
 import { INDEXABLE, SITE_DESCRIPTION, SITE_URL, absoluteUrl } from "@/lib/seo";
 import { JsonLd } from "@/components/JsonLd";
 import "./globals.css";
@@ -52,7 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <JsonLd data={WEBSITE_LD} />
-        <MainNav kboEnabled={isKboEnabled()} />
+        <MainNav rooms={enabledRecordRooms().map((r) => r.href)} />
         {children}
         <SiteFooter />
       </body>

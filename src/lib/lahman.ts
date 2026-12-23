@@ -14,7 +14,8 @@ import { mlbDerived, type DerivedSource } from "./derived";
 // 2025판부터 Seamheads 니그로리그 기록이 함께 들어 있다(MLB가 2024년 공식 편입).
 //
 // 리그와 무관한 원본 접근 계층이다: Lahman과 같은 모양의 CSV 폴더 하나를 createRecordSource()에 주면
-// 같은 조회 함수 묶음이 나온다. KBO는 pipeline/kbo.py가 MyKBO 원본을 이 모양(data/kbo)으로 바꿔 둔다(lib/leagues.ts).
+// 같은 조회 함수 묶음이 나온다. KBO는 pipeline/kbo.py가 MyKBO 원본을, NPB는 pipeline/npb.py가 일본어 위키백과 문서를
+// 이 모양(data/kbo·data/npb)으로 바꿔 둔다(lib/leagues.ts).
 // 파일 아래쪽의 이름 붙은 함수들(getPlayerBio 등)은 MLB 한 벌을 그대로 내보낸 것이다.
 // 리그마다 있을 수도 없을 수도 있는 컬럼·파일(KBO의 홀드·한글 이름, MLB의 수비·수상)은 있으면 읽는다.
 
@@ -69,11 +70,12 @@ export interface TeamSeason {
   teamID: string;
   franchID: string;
   divID: string;
-  rank: number;
+  /** 순위. NPB 1936–38년은 봄·가을 시즌이 따로라 비어 있다 */
+  rank: number | null;
   G: number;
   W: number;
   L: number;
-  /** 무승부 (KBO). Lahman에는 컬럼이 없어 null */
+  /** 무승부 (KBO·NPB). Lahman에는 컬럼이 없어 null */
   T: number | null;
   /** 득점·실점 — KBO는 팀 성적을 믿을 수 없는 시즌에 비어 있다(null). Lahman은 늘 있다 */
   R: number | null;
@@ -117,9 +119,9 @@ export interface PlayerBio {
   finalGame: string;
   /** 원본이 적어 둔 대표 포지션(KBO). 수비 기록이 없는 리그에서 주 포지션 판정에 쓴다 */
   position: string;
-  /** KBO 공식 선수 ID (KBO 선수만) */
+  /** KBO 공식 선수 ID (KBO 선수, KBO에서도 뛴 NPB 선수) */
   kboID: string;
-  /** 연결된 MLB(Lahman) 선수 ID (KBO 선수만, pipeline/kbo.py의 MLB 연결) */
+  /** 연결된 MLB(Lahman) 선수 ID (KBO·NPB 선수만, pipeline/kbo.py·npb.py의 MLB 연결) */
   mlbID: string;
   /** 원본 (KBO: mykbo = 선수 페이지, hf = 2000–13 보강 수집본에만 있는 선수). Lahman은 빈 문자열 */
   source: string;
@@ -134,6 +136,10 @@ export interface PlayerBio {
   bbrefID: string;
   /** Retrosheet 선수 ID. 없으면 빈 문자열 */
   retroID: string;
+  /** NPB 공식 선수 ID (NPB 선수만). npb.jp 선수 페이지 주소에 쓴다 */
+  npbID: string;
+  /** 기록을 옮겨 온 일본어 위키백과 문서의 판 번호 (NPB 선수만) — 출처 링크 */
+  wikiRev: string;
 }
 
 export interface PlayerSearchEntry {
@@ -147,6 +153,8 @@ export interface PlayerSearchEntry {
 // RBI·SB·CS·SO·HBP·SH·SF는 공식 기록 이전 시즌이 비어 있어 Stat(null 허용)이다.
 export interface BattingStint extends Stint {
   stint: number;
+  /** 한 해의 봄·여름·가을 시즌 (NPB 1936–38년). 그 밖에는 빈 문자열 — types.ts */
+  half: string;
   lgID: string;
   G: number;
   AB: number;
@@ -173,6 +181,7 @@ export interface BattingStint extends Stint {
 
 export interface PitchingStint extends Stint {
   stint: number;
+  half: string;
   lgID: string;
   W: number;
   L: number;
@@ -181,8 +190,9 @@ export interface PitchingStint extends Stint {
   GS: Stat;
   CG: Stat;
   SHO: Stat;
-  SV: number;
-  /** 홀드 (KBO). Lahman에는 컬럼이 없어 null */
+  /** 세이브 — NPB는 1974년부터라 그 전은 null */
+  SV: Stat;
+  /** 홀드 (KBO·NPB). Lahman에는 컬럼이 없어 null */
   HLD: Stat;
   IPouts: number;
   H: number;
@@ -442,7 +452,7 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
       teamID: r[c.teamID],
       franchID: r[c.franchID],
       divID: r[c.divID],
-      rank: toInt(r[c.rank]),
+      rank: toIntOrNull(r[c.rank]),
       G: toInt(r[c.G]),
       W: toInt(r[c.W]),
       L: toInt(r[c.L]),
@@ -572,6 +582,8 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
       deathCountry: opt("deathCountry"),
       bbrefID: opt("bbrefID"),
       retroID: opt("retroID"),
+      npbID: opt("npbID"),
+      wikiRev: opt("wikiRev"),
     };
     // 키·몸무게 단위: Lahman은 in·lb, KBO(정규화 출력)는 cm·kg
     const metric = c.nameFull >= 0;
@@ -615,6 +627,8 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
         deathCountry: get(r, c.deathCountry),
         bbrefID: get(r, c.bbrefID),
         retroID: get(r, c.retroID),
+        npbID: get(r, c.npbID),
+        wikiRev: get(r, c.wikiRev),
       });
     }
     return index;
@@ -663,6 +677,7 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
       SH: t.col("SH"),
       SF: t.col("SF"),
       PA: t.has("PA") ? t.col("PA") : -1,
+      half: t.has("half") ? t.col("half") : -1,
     };
 
     return t.rows.map((r) => ({
@@ -687,6 +702,7 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
       SH: toIntOrNull(r[c.SH]),
       SF: toIntOrNull(r[c.SF]),
       PAofficial: c.PA < 0 ? null : toIntOrNull(r[c.PA]),
+      half: c.half < 0 ? "" : r[c.half],
     }));
   });
 
@@ -731,6 +747,7 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
       SHO: t.col("SHO"),
       SV: t.col("SV"),
       HLD: t.has("HLD") ? t.col("HLD") : -1,
+      half: t.has("half") ? t.col("half") : -1,
       IPouts: t.col("IPouts"),
       H: t.col("H"),
       R: t.col("R"),
@@ -760,8 +777,9 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
       GS: toIntOrNull(r[c.GS]),
       CG: toIntOrNull(r[c.CG]),
       SHO: toIntOrNull(r[c.SHO]),
-      SV: toInt(r[c.SV]),
+      SV: toIntOrNull(r[c.SV]),
       HLD: c.HLD < 0 ? null : toIntOrNull(r[c.HLD]),
+      half: c.half < 0 ? "" : r[c.half],
       IPouts: toInt(r[c.IPouts]),
       H: toInt(r[c.H]),
       R: toInt(r[c.R]),
@@ -772,14 +790,21 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
     }));
   });
 
-  function getPlayerPitchingSeasons(playerID: string): PitchingSeason[] {
-    const stints = pitching.byPlayer().get(playerID) ?? [];
-    return stints.map((s) => ({
+  function toPitchingSeason(s: PitchingStint): PitchingSeason {
+    return {
       ...s,
       ...computePitchingRates(s),
       ...derived.getPitchingDerived(s.playerID, s.year, s.lgID, s.stint),
       custom: derived.getCustomValues("pitching", s.playerID, s.year, s.lgID, s.stint),
-    }));
+    };
+  }
+
+  function getPlayerPitchingSeasons(playerID: string): PitchingSeason[] {
+    return (pitching.byPlayer().get(playerID) ?? []).map(toPitchingSeason);
+  }
+
+  function getTeamYearPitchingSeasons(teamID: string, year: number): PitchingSeason[] {
+    return (pitching.byTeamYear().get(teamYearKey(teamID, year)) ?? []).map(toPitchingSeason);
   }
 
   // ---------------------------------------------------------------- 수비 (파일이 없는 리그는 빈 목록)
@@ -1176,6 +1201,7 @@ export function createRecordSource({ dataDir, derived, basePath }: RecordSourceC
     getTeamYearBattingSeasons,
     getAllPitchingStints: () => pitching.all(),
     getPlayerPitchingSeasons,
+    getTeamYearPitchingSeasons,
     getPlayerFieldingSeasons,
     getPlayerPrimaryPosition,
     getPlayerHonors,

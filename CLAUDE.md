@@ -92,13 +92,16 @@ data/lahman/*.csv
 ### KBO 기록실 (리그 추상화)
 
 설계·결정 이유·진행 상황은 `docs/kbo.md`, 데이터원 조사·이용 조건은 `docs/kbo-data.md`.
-NPB 데이터 후보·수집 방법은 `docs/npb.md`(조사 단계, 구현 없음).
+NPB(`/npb`)는 `fetch_npb.py`(일본어 위키백과·Wikidata → `data/raw/jawiki`) → `npb.py`(→ `data/npb`) → `run.py --league npb`(→ `data/derived/npb`)로 만든다.
+범위·검산·NPB만 다른 규칙은 `docs/npb.md`. 원천이 CC BY-SA 4.0이라 **출처 표시를 빼면 안 되고**, 조건이 다른 KBO 자료와 한 표에 섞지 않는다.
+`data/npb`가 있으면 두 판 모두에 켜진다. 공개판 파생값은 `run.py --league npb --public`으로 따로 만든다 — 안 돌리면 공개판의 OPS+·ERA+가 조용히 `—`가 된다.
 베이지안 분석(표본 크기·4월 성적·클러치·좌우·다음 시즌 예측·통산 기록 도달 확률)의 모형·채점 결과·함정은 `docs/bayes.md` —
 **`projection.py`·`milestones.py`를 고치기 전에 읽을 것**(도달 확률은 확인용 시점을 모두 써 버렸다 — 2026년 이후 기록으로만 다시 확인할 수 있다).
 
 - `lahman.ts`·`derived.ts`·`leaders.ts`는 **폴더를 받는 공장 함수**(`createRecordSource`·`createDerivedSource`·`createLeaderSource`)다.
   파일 아래의 이름 붙은 함수(`getPlayerBio` 등)는 MLB 한 벌을 그대로 내보낸 것 → MLB 화면 코드는 그대로 쓴다.
-  `lib/leagues.ts`의 `getLeague("mlb" | "kbo")`가 리그 한 벌(원본·파생·리더·features)을 준다
+  `lib/leagues.ts`의 `getLeague("mlb" | "kbo" | "npb")`가 리그 한 벌(원본·파생·리더·features·text)을 준다.
+  **화면에서 리그 id로 가르지 말 것** — 있는 칸은 `features`, 제목·안내 문구는 `text`, 리그 코드의 이름은 `leagueLabels`에 둔다
 - KBO 원본은 `pipeline/kbo.py`가 MyKBO 선수 페이지를 **Lahman과 같은 모양**(`data/kbo/*.csv`)으로 바꾼 것이다.
   리그마다 다른 컬럼(KBO 홀드·한글 이름·공식 타석, MLB 수비·수상)은 `csv.ts`의 `has()`로 있으면 읽는다 — 새 리그 전용 값을 넣을 때도 같은 방식
 - 화면 컴포넌트(기록표·통산 띠·팀 링크·로스터·팀 성적표)는 `league` 속성(기본 `"mlb"`)을 받는다. 새 컴포넌트가 원본·파생을 읽으면

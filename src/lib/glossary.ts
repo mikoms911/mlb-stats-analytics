@@ -1,5 +1,5 @@
 import { getCustomMetricDefs } from "./derived";
-import { getLeague, isKboEnabled } from "./leagues";
+import { getLeague, isKboEnabled, isNpbEnabled } from "./leagues";
 
 export interface GlossaryTerm {
   abbr: string;
@@ -299,11 +299,11 @@ export const GLOSSARY_SECTIONS: GlossarySection[] = [
  */
 export function getGlossarySections(): GlossarySection[] {
   const defs = [...getCustomMetricDefs("batting"), ...getCustomMetricDefs("pitching")];
-  const kbo = kboSection();
-  if (defs.length === 0) return kbo ? [...GLOSSARY_SECTIONS, kbo] : GLOSSARY_SECTIONS;
+  const rooms = [kboSection(), npbSection()].filter((s): s is GlossarySection => s !== null);
+  if (defs.length === 0) return [...GLOSSARY_SECTIONS, ...rooms];
   return [
     ...GLOSSARY_SECTIONS,
-    ...(kbo ? [kbo] : []),
+    ...rooms,
     {
       id: "custom",
       title: "사용자 지표",
@@ -380,6 +380,81 @@ function kboSection(): GlossarySection | null {
         name: "연결",
         description:
           "두 리그를 모두 뛴 선수는 선수 페이지에서 다른 리그 기록으로 건너갈 수 있다. Wikidata(KBO 선수 ID ↔ Baseball-Reference ID, CC0)로 맞추고, 없으면 생년월일과 성이 같은 선수 한 명일 때 잇는다",
+      },
+    ],
+  };
+}
+
+/** NPB 기록실 안내 — NPB가 켜져 있을 때만 (docs/npb.md) */
+function npbSection(): GlossarySection | null {
+  if (!isNpbEnabled()) return null;
+  return {
+    id: "npb",
+    title: "NPB 기록실",
+    terms: [
+      {
+        abbr: "기록 출처",
+        name: "NPB",
+        description:
+          "일본어 위키백과 선수 문서의 연도별 성적표와 연도별 순위표(CC BY-SA 4.0)를 표로 옮긴 것이다. 누구나 고치는 자료라 다른 자료와 견주어 확인했다: 1980–2019년 480개 팀 시즌의 투수 승패 합이 순위표와 모두 같고, 연도별 개인 타이틀의 99% 이상이 이 표의 리그 1위와 같다. 선수 페이지의 '일본어 위키백과(기록 출처)'가 옮겨 온 문서의 그 판을 연다",
+      },
+      {
+        abbr: "빠진 기록",
+        name: "NPB",
+        description:
+          "올해처럼 아직 기록이 추가되지 않은 선수가 많은 시즌은 리더보드·1위 표시·OPS+ 등을 내지 않고, 그 시즌에 뛴 선수의 통산 OPS+·ERA+도 비워 둔다. 1936–44년과 1950–56년은 문서가 없는 선수가 있어 투수 승패는 최대 5%, 타석은 최대 9%쯤 모자란다. 이 시즌의 순위와 지표는 있는 기록으로 내므로 조금 어긋날 수 있다",
+      },
+      {
+        abbr: "리그",
+        name: "NPB",
+        description:
+          "CL은 센트럴리그, PL은 퍼시픽리그(둘 다 1950년~), JBL은 그 전의 1리그 시대(1936–49년). 기록표 1위 강조와 타이틀은 리그별이고, 리더보드의 '전체'는 두 리그를 합친 순위다. 1945년은 전쟁으로 시즌이 없었다",
+      },
+      {
+        abbr: "봄·가을",
+        name: "NPB",
+        description:
+          "1936–38년은 한 해에 봄·가을(1936년은 여름도) 시즌이 따로 있었다. 기록표에는 시즌마다 한 줄로 두고 '합계' 줄을 붙인다. 리더보드와 규정타석은 한 해를 합쳐서 본다 — 당시 타이틀은 시즌마다 따로였다",
+      },
+      {
+        abbr: "이름 표기",
+        name: "NPB",
+        description:
+          "Wikidata의 한국어 이름을 쓰고, 없으면 가나 읽기를 외래어 표기법대로 한글로 옮긴다(江夏豊 えなつ ゆたか → 에나쓰 유타카). 한국어 이름이 없는 외국인 선수는 영문으로 적는다. 이름 옆에 일본어·영문 표기가 함께 있고 검색도 된다",
+      },
+      {
+        abbr: "규정타석·규정이닝",
+        name: "NPB",
+        description:
+          "팀 경기 수 × 3.1타석, 팀 경기 수 × 1이닝 (143경기 → 443타석·143이닝). 실제 규정도 타석은 1957년, 이닝은 1964년부터 이와 같다. 그 전은 해마다 기준이 달라 타율·평균자책점 1위가 당시 타이틀과 다를 수 있다",
+      },
+      {
+        abbr: "ERA",
+        name: "NPB · 투구",
+        description:
+          "자책점 × 9 ÷ 이닝으로 계산한다. 옛 공식 값은 이닝의 끝수를 1963년까지 올리고 1964–82년에는 반올림해서 냈기 때문에 이 표와 조금 다를 수 있다(규정이닝을 채운 투수는 대개 0.01–0.02)",
+      },
+      {
+        abbr: "SV · HLD · CS · SF",
+        name: "NPB · 미기록",
+        description: "세이브는 1974년, 홀드는 2005년, 도루 실패는 1942년, 희생플라이는 1954년부터 기록이 있다. 그 전은 0이 아니라 '—'로 둔다",
+      },
+      {
+        abbr: "OPS+·wRC+·ERA+·FIP",
+        name: "NPB · 파생",
+        description:
+          "MLB와 같은 계산식에 그해 그 리그의 평균을 기준으로 낸다. 구장 계수 자료가 없어 구장 보정은 하지 않는다(중립) — 타자에게 유리한 구장을 쓴 타자는 조금 높게 나온다. 투수의 타격은 자료에 거의 없지만 리그 평균은 원래 투수의 타격을 빼고 내므로 영향이 없다. WAR은 수비 기록이 없어 내지 않는다",
+      },
+      {
+        abbr: "T · 팀 성적",
+        name: "NPB · 팀",
+        description:
+          "T는 무승부. 승률은 무승부를 뺀 승 ÷ (승 + 패)다. 순위는 그해 최종 순위(플레이오프로 우승을 정한 해는 그 결과)이고 🏆는 일본시리즈 우승이다. 1936–38년은 봄·가을을 더해 순위를 비웠다",
+      },
+      {
+        abbr: isKboEnabled() ? "⇄ MLB / KBO / NPB" : "⇄ MLB / NPB",
+        name: "연결",
+        description: "여러 리그에서 뛴 선수는 선수 페이지에서 다른 리그 기록으로 건너갈 수 있다. Wikidata에 있는 공식 선수 ID로 잇는다(CC0)",
       },
     ],
   };

@@ -227,7 +227,7 @@ export function computePitchingTotals(seasons: PitchingSeason[]): PitchingTotals
     GS: sumAll(seasons.map((s) => s.GS)),
     CG: sumAll(seasons.map((s) => s.CG)),
     SHO: sumAll(seasons.map((s) => s.SHO)),
-    SV: sum((s) => s.SV),
+    SV: sumStat(seasons.map((s) => s.SV)),
     IPouts: sum((s) => s.IPouts),
     H: sum((s) => s.H),
     R: sum((s) => s.R),

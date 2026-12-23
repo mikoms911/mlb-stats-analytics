@@ -12,7 +12,8 @@ const ITEMS = [
   { href: "/teams", label: "팀" },
   { href: "/postseason", label: "포스트시즌" },
   { href: "/analysis", label: "분석" },
-  { href: "/kbo", label: "KBO" },
+  { href: "/kbo", label: "KBO", optional: true },
+  { href: "/npb", label: "NPB", optional: true },
   { href: "/glossary", label: "용어집" },
   { href: "/sitemap", label: "사이트맵" },
 ] as const;
@@ -21,10 +22,10 @@ function isCurrent(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** kboEnabled: KBO 기록실은 로컬 열람판 + 데이터가 있을 때만 (서버 레이아웃이 lib/leagues.ts로 정해 넘긴다) */
-export default function MainNav({ kboEnabled = false }: { kboEnabled?: boolean }) {
+/** rooms: 켜져 있는 다른 리그 기록실의 주소. KBO·NPB는 데이터가 있는 판에서만 (서버 레이아웃이 lib/leagues.ts로 정해 넘긴다) */
+export default function MainNav({ rooms = [] }: { rooms?: string[] }) {
   const pathname = usePathname() ?? "/";
-  const items = ITEMS.filter((i) => i.href !== "/kbo" || kboEnabled);
+  const items = ITEMS.filter((i) => !("optional" in i) || rooms.includes(i.href));
   return (
     <header className="bg-board text-white">
       <div className="max-w-6xl mx-auto px-4 flex flex-wrap items-center gap-x-6">

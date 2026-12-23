@@ -403,6 +403,71 @@ PUBLIC_KBO_PAGE_TEXT = [
 PUBLIC_KBO_FORBIDDEN = [("/players/leeda02", 'href="/kbo/'), ("/", 'href="/kbo"'), ("/sitemap", "MyKBO"), ("/glossary", "MyKBO")]
 SAVANT_METRICS = {"savant_batting", "savant_pitching"}
 
+# ---------------------------------------------------------------- NPB 기록실 (data/npb 가 있을 때, 두 판 모두)
+# 기대값은 널리 알려진 기록이다(1968 에나쓰 401탈삼진, 1964 오 55홈런, 1985 두 리그 3관왕 등). 선수 ID는 NPB 공식 선수 ID
+NPB_STATUS = {
+    "/npb": 200, "/npb/leaders": 200, "/npb/leaders?view=career&group=pitching": 200, "/npb/leaders?year=bogus": 200,
+    "/npb/leaders?year=1985&lg=ZZZ": 200, "/npb/teams": 200, "/npb/teams/YOM": 200, "/npb/teams/SBH?rosterYear=1938": 200,
+    "/npb/players/81383808": 200,              # 오 사다하루
+    "/npb/players/__nope__": 404, "/npb/teams/__nope__": 404,
+    "/npb/teams/KIN": 404,                     # 해체 구단(긴테쓰) — MLB·KBO와 같은 규칙
+}
+NPB_LEADERS = [
+    ("/npb/leaders?year=1985&lg=CL", "홈런", "랜디 바스", "54"),
+    ("/npb/leaders?year=1985&lg=CL", "타율", "랜디 바스", ".350"),
+    ("/npb/leaders?year=1985&lg=PL", "타율", "오치아이 히로미쓰", ".367"),
+    ("/npb/leaders?year=1985&lg=PL", "타점", "오치아이 히로미쓰", "146"),
+    ("/npb/leaders?year=2013", "홈런", "블라디미르 발렌틴", "60"),
+    ("/npb/leaders?year=1968&lg=CL&group=pitching", "탈삼진", "에나쓰 유타카", "401"),
+    ("/npb/leaders?year=1961&lg=PL&group=pitching", "승", "이나오 가즈히사", "42"),
+    ("/npb/leaders?view=career", "홈런", "오 사다하루", "868"),
+    ("/npb/leaders?view=career", "안타", "장훈", "3,085"),
+    ("/npb/leaders?view=career&group=pitching", "승", "가네다 마사이치", "400"),
+    ("/npb/leaders?view=career&group=pitching", "세이브", "이와세 히토키", "407"),
+    ("/npb/leaders?view=career&group=pitching", "평균자책점", "후지모토 히데오", "1.90"),
+]
+NPB_TABLE_CELLS = [
+    ("81383808", 0, "1964", "요미우리", "HR", "55", True),
+    ("81383808", 0, "1973", "요미우리", "OPS+", "263", True),       # 파이프라인 값 (리그 평균 기준, 구장 보정 없음)
+    ("81383808", 0, "통산", "", "HR", "868", False),
+    ("41343824", 1, "1968", "한신", "SO", "401", None),
+    ("41343824", 1, "1968", "한신", "SV", "—", None),               # 세이브는 1974년부터 — 0이 아니라 미기록
+    ("41343824", 1, "통산", "", "SV", "193", None),
+    ("21023872", 1, "1937 봄", "교진", "W", "24", None),            # 봄·가을 시즌이 따로던 해
+    ("21023872", 1, "1937", "합계", "W", "33", None),
+    ("11613872", 0, "1938 가을", "교진", "HR", "10", False),        # 시즌별 행은 강조하지 않고
+    ("11613872", 0, "1938", "합계", "HR", "11", True),              # 한 해 합계 행만 강조한다
+    ("11515139", 0, "2018", "2TM", "G", None, None),                # 시즌 중 이적(닛폰햄 → 롯데)
+]
+NPB_PAGE_TEXT = [
+    ("/npb/players/61865135", 'href="/players/leeda02"'),           # 이대호: NPB → MLB·KBO
+    ("/npb/players/61865135", 'href="/kbo/players/71564"'),
+    ("/kbo/players/71564", 'href="/npb/players/61865135"'),         # KBO → NPB
+    ("/players/ohtansh01", 'href="/npb/players/01305137"'),         # MLB → NPB
+    ("/npb/players/81383808", "https://npb.jp/bis/players/81383808.html"),
+    ("/npb/players/81383808", "https://ja.wikipedia.org/w/index.php?oldid="),   # 옮겨 온 문서의 판 (CC BY-SA 출처)
+    ("/npb", "CC BY-SA 4.0"), ("/", 'href="/npb"'), ("/sitemap", "/npb/teams/HAN"), ("/glossary", 'id="npb"'),
+    ("/npb/teams/YOM", "일본시리즈 우승"),
+    ("/npb/teams/YOM", 'data-stat-table="roster-pitching"'),
+    ("/npb/leaders?year=1941", "기록이 조금 빠진 시즌"),
+    ("/npb/leaders?year=1985", "센트럴"),
+    ("/api/players/search?q=" + urllib.parse.quote("王貞治"), "/npb/players/81383808"),
+    ("/api/players/search?q=" + urllib.parse.quote("에나쓰"), "/npb/players/41343824"),
+]
+NPB_FORBIDDEN = [
+    ("/npb/teams/YOM", ">감독</th>"), ("/npb/teams/YOM", "MyKBO 구단"),   # 다른 리그의 안내 문구가 섞이지 않는지
+    ("/npb/players/81383808", "보강 시즌"), ("/npb/leaders", "보강 시즌"),
+]
+NPB_SEO_PAGES = [
+    ("/npb/players/81383808", "/npb/players/81383808", "오 사다하루 NPB 기록", "홈런 868", ["ProfilePage", "BreadcrumbList"]),
+    ("/npb/teams/YOM?rosterYear=1973", "/npb/teams/YOM", "요미우리 자이언츠 NPB 구단 기록", "승", ["SportsTeam", "BreadcrumbList"]),
+    ("/npb/leaders?view=season&group=batting&year=1985&lg=CL", "/npb/leaders?view=season&group=batting&year=1985&lg=CL",
+     "1985시즌 센트럴 타격", "타율", []),
+]
+# 공개판에는 KBO 기록실이 없다 → NPB 화면이 KBO를 있는 것처럼 말하거나 링크하지 않는지
+PUBLIC_NPB_FORBIDDEN = [("/npb", "MLB·KBO"), ("/npb", 'href="/kbo'), ("/", "MLB·KBO"), ("/sitemap", "MLB·KBO"),
+                        ("/npb/players/61865135", 'href="/kbo'), ("/glossary", "MLB / KBO / NPB")]
+
 # 검색(SEO)·답변 엔진(AEO) 구조 (docs/seo.md): (경로, 정규 주소 경로, 제목에 있어야 할 말, 설명에 있어야 할 말, JSON-LD 종류)
 # 정규 주소는 SITE_URL이 있으면 절대 주소라 경로+쿼리만 비교한다. 잘못된·보기용 파라미터는 기본 주소로 모여야 한다
 SEO_PAGES = [
@@ -423,10 +488,10 @@ KBO_SEO_PAGES = [
 ]
 
 
-def check_seo(base: str, edition: str, kbo_on: bool, failures: list[str]) -> int:
+def check_seo(base: str, edition: str, extra_pages: list, failures: list[str]) -> int:
     """제목·설명·정규 주소·색인 정책·JSON-LD·h1 하나, robots.txt·llms.txt. 확인한 항목 수를 돌려준다"""
     indexable = edition == "public"
-    pages = SEO_PAGES + (KBO_SEO_PAGES if kbo_on else [])
+    pages = SEO_PAGES + extra_pages
     for path, canon, title_part, desc_part, ld_types in pages:
         code, page = fetch(base, path)
         head = page[: page.find("</head>")]
@@ -468,6 +533,8 @@ def check_seo(base: str, edition: str, kbo_on: bool, failures: list[str]) -> int
     if not indexable and ("Disallow: /\n" not in robots_txt + "\n" or "Allow" in robots_txt):
         failures.append(f"robots.txt: 로컬판인데 전부 막지 않음 ({robots_txt.strip()!r})")
     code, llms = fetch(base, "/llms.txt")
+    if (DATA_DIR / "npb" / "Batting.csv").exists() and "/npb/players/" not in llms:
+        failures.append("llms.txt: NPB 기록실 안내가 없음")
     if code != 200 or "# 기록실" not in llms or "/analysis/three_outcomes" not in llms:
         failures.append(f"llms.txt: 상태 {code} 또는 내용 없음")
     return len(pages) + 2
@@ -572,6 +639,17 @@ def main() -> int:
         print("  · KBO 기록실: 상태·리더보드·기록표·연결 검사 포함 (data/kbo)")
     else:
         print("  · KBO 정규화 결과 없음 (pipeline/kbo.py 미실행) — KBO 검사 건너뜀")
+    npb_on = (DATA_DIR / "npb" / "Batting.csv").exists()
+    if npb_on:
+        kbo_room = kbo_data and args.edition == "full"
+        status |= NPB_STATUS
+        leaders = leaders + NPB_LEADERS
+        # KBO 기록실이 꺼져 있으면 KBO와 잇는 줄은 뺀다
+        page_text = page_text + [t for t in NPB_PAGE_TEXT if kbo_room or "/kbo/" not in t[0] + t[1]]
+        forbidden = forbidden + NPB_FORBIDDEN + ([] if kbo_room else PUBLIC_NPB_FORBIDDEN)
+        print("  · NPB 기록실: 상태·리더보드·기록표·연결 검사 포함 (data/npb)")
+    else:
+        print("  · NPB 정규화 결과 없음 (pipeline/npb.py 미실행) — NPB 검사 건너뜀")
 
     try:
         fetch(base, "/")
@@ -588,6 +666,7 @@ def main() -> int:
     pages: dict[str, str] = {}
     kbo_on = args.edition == "full" and (DATA_DIR / "kbo" / "Batting.csv").exists()
     cells = [("/players/", c) for c in table_cells] + ([("/kbo/players/", c) for c in KBO_TABLE_CELLS] if kbo_on else [])
+    cells += [("/npb/players/", c) for c in NPB_TABLE_CELLS] if npb_on else []
     for prefix, (pid, table_idx, year, team, column, value, highlight) in cells:
         if prefix + pid not in pages:
             pages[prefix + pid] = fetch(base, prefix + pid)[1]
@@ -608,11 +687,12 @@ def main() -> int:
             failures.append(f"{label}: 행 없음")
             continue
         text, marked = row[col]
-        if text != value:
+        if value is not None and text != value:   # None이면 행이 있는지만 본다
             failures.append(f"{label}: {text} (기대 {value})")
         if highlight is not None and marked != highlight:
             failures.append(f"{label}: 강조 {marked} (기대 {highlight})")
-    print(f"  기록표 셀 {len(cells)}건 확인" + (f" (KBO {len(KBO_TABLE_CELLS)}건 포함)" if kbo_on else ""))
+    print(f"  기록표 셀 {len(cells)}건 확인" + (f" (KBO {len(KBO_TABLE_CELLS)}건 포함)" if kbo_on else "")
+          + (f" (NPB {len(NPB_TABLE_CELLS)}건 포함)" if npb_on else ""))
 
     for pid, kind in FIRST_TABLE:
         page = pages.get("/players/" + pid) or fetch(base, f"/players/{pid}")[1]
@@ -687,7 +767,7 @@ def main() -> int:
     if forbidden:
         print(f"  노출 금지 문구 {len(forbidden)}건 확인")
 
-    n_seo = check_seo(base, args.edition, kbo_on, failures)
+    n_seo = check_seo(base, args.edition, (KBO_SEO_PAGES if kbo_on else []) + (NPB_SEO_PAGES if npb_on else []), failures)
     print(f"  검색·답변 엔진 구조 {n_seo}건 확인")
 
     for f in failures:

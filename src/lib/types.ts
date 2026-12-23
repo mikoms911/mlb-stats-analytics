@@ -13,6 +13,8 @@ export interface BattingSeason {
   playerID: string;
   year: number;
   stint: number;
+  /** 한 해에 시즌이 둘 이상이던 때의 시즌(NPB 1936–38년: 春·夏·秋). 그 밖에는 빈 문자열 */
+  half?: string;
   age: number | null;
   teamID: string;
   lgID: string;
@@ -49,6 +51,8 @@ export interface PitchingSeason {
   playerID: string;
   year: number;
   stint: number;
+  /** BattingSeason.half 와 같다 */
+  half?: string;
   teamID: string;
   lgID: string;
   W: number;
@@ -58,8 +62,9 @@ export interface PitchingSeason {
   GS: Stat;
   CG: Stat;
   SHO: Stat;
-  SV: number;
-  /** 홀드 — KBO만 기록이 있다(Lahman에는 컬럼이 없어 null) */
+  /** 세이브 — NPB는 1974년부터 기록했다(그 전은 null). Lahman은 옛 시즌도 채워 두어 늘 있다 */
+  SV: Stat;
+  /** 홀드 — KBO·NPB(2005년~)만 기록이 있다(Lahman에는 컬럼이 없어 null) */
   HLD: Stat;
   IPouts: number;
   H: number;

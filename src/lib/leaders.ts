@@ -72,7 +72,7 @@ export const PITCHING_CATEGORIES: LeaderCategory<PitchingLeaderKey>[] = [
   cat("oppOBP", "피출루율", "avg", { rate: true, lowerIsBetter: true }),
 ];
 
-/** 홀드 — 기록이 있는 리그(KBO)만 옵션으로 붙인다. 세이브 다음 자리 */
+/** 홀드 — 기록이 있는 리그(KBO·NPB)만 옵션으로 붙인다. 세이브 다음 자리 */
 export const HOLD_CATEGORY: LeaderCategory<PitchingLeaderKey> = cat("HLD", "홀드");
 
 // ================================================================ 규정 기준 (bbref와 동일)
@@ -181,9 +181,9 @@ function aggregatePitching(
   stints: PitchingStint[],
   career: boolean,
 ): PitchingAggregate {
-  let W = 0, SV = 0, SO = 0, IPouts = 0, H = 0, ER = 0, BB = 0, teamGames = 0;
+  let W = 0, SO = 0, IPouts = 0, H = 0, ER = 0, BB = 0, teamGames = 0;
   let SHO: Stat = 0;
-  let HBP: Stat = null, SH: Stat = null, SF: Stat = null, HLD: Stat = null;
+  let HBP: Stat = null, SH: Stat = null, SF: Stat = null, SV: Stat = null, HLD: Stat = null;
   // 상대 타자 수(BFP)가 한 구간이라도 비면 피안타율·피출루율의 분모를 알 수 없어 미기록으로 둔다.
   let BFP: Stat = 0;
   let team = stints[0].teamID;
@@ -191,7 +191,7 @@ function aggregatePitching(
 
   for (const s of stints) {
     W += s.W;
-    SV += s.SV;
+    SV = add(SV, s.SV);
     SO += s.SO;
     IPouts += s.IPouts;
     SHO = addAll(SHO, s.SHO);

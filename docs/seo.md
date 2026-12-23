@@ -31,7 +31,7 @@
 | JSON-LD 출력 | `src/components/JsonLd.tsx` | `<script type="application/ld+json">`, `<`를 `<`로 (Next 16 `guides/json-ld.md` 권고) |
 | 기본값 | `src/app/layout.tsx` | `metadataBase`, 제목 템플릿, 색인 정책(robots meta), 사이트 전체 `WebSite` JSON-LD |
 | robots.txt | `src/app/robots.ts` | 공개판: 전부 허용, `/api/`만 막음, sitemap 주소. 로컬판: 전부 막음. AI 크롤러도 막지 않는다(자료가 CC BY-SA) |
-| sitemap.xml | `src/app/sitemap.ts` | 공개판 + `SITE_URL`일 때만. 고정 화면 7(`/postseason` 포함) + 분석 + 구단 30 + 선수(데뷔 기록이 있는 약 2만 1천 명 + 선수 기록 없이 감독만 한 165명). 5만 개 상한 안이라 한 파일 |
+| sitemap.xml | `src/app/sitemap.ts` | 공개판 + `SITE_URL`일 때만. 고정 화면 7(`/postseason` 포함) + 분석 + 구단 30 + 선수(데뷔 기록이 있는 약 2만 1천 명 + 선수 기록 없이 감독만 한 165명) + NPB 7,323개(첫 화면·리더보드·구단·선수). 모두 28,926개로 5만 개 상한 안이라 한 파일 |
 | llms.txt | `src/app/llms.txt/route.ts` | 답변 엔진용 사이트 안내(llmstxt.org 제안 형식): 원 자료·계산 방식 주의, 주요 화면, 분석마다 '질문 → 대표 수치·요약' |
 | 선수 요약 | `src/lib/careerSummary.ts` | 통산 요약 띠와 메타 설명이 같이 쓰는 값(`buildCareerStrips`·`describePlayer`) |
 
@@ -47,6 +47,7 @@
 | 분석 `/analysis/[id]` | 정의의 `title`(질문) | `{대표 수치 이름} {값}. {summary}` | `?view` 뺌 | `Dataset`(요약 수치·컬럼 → `variableMeasured`, Lahman `isBasedOn`, CC BY-SA), `BreadcrumbList` |
 | 용어집 `/glossary` | `용어집 — OPS+·wRC+·ERA+·FIP·WAR 뜻과 계산` | 다루는 지표 나열 | `/glossary` | `DefinedTermSet` — 용어마다 `DefinedTerm`과 행 앵커(`#batting-composite-ops-plus`) |
 | 분석 목록·구단 목록·사이트맵 | 고정 | 고정 문장 | 경로 그대로 | — |
+| NPB 화면 `/npb/*` | 같은 규칙(`… NPB 기록`) | 같은 규칙 | 같은 규칙 | 같은 규칙 — 공개판에서 색인한다 |
 | KBO 화면 `/kbo/*` | 같은 규칙(`… KBO 기록`) | 같은 규칙 | 같은 규칙 | 같은 규칙 — 다만 로컬판에만 있어 늘 `noindex` |
 
 ## 답변 엔진(AEO)을 위해 화면에 둔 것

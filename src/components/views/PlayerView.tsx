@@ -14,15 +14,14 @@ import { JsonLd } from "@/components/JsonLd";
 import { playerJsonLd } from "@/lib/seoPages";
 import {
   getKboOfficialHref,
-  getKboPlayerForMlb,
   getLeague,
-  getMlbPlayerForKbo,
+  getOtherLeagueRecords,
   playerHref,
   type LeagueId,
 } from "@/lib/leagues";
 
-// 선수 페이지 본문 — MLB(/players/[id])와 KBO(/kbo/players/[id])가 같이 쓴다.
-// 리그에 없는 기록(KBO의 수비·수상·스플릿)은 리그 features로 빠진다.
+// 선수 페이지 본문 — MLB(/players/[id])와 KBO(/kbo/players/[id])·NPB(/npb/players/[id])가 같이 쓴다.
+// 리그에 없는 기록(KBO·NPB의 수비·수상·스플릿)은 리그 features로 빠진다.
 
 function SectionHeading({ title, glossaryHash }: { title: string; glossaryHash: string }) {
   return (
@@ -35,17 +34,29 @@ function SectionHeading({ title, glossaryHash }: { title: string; glossaryHash: 
   );
 }
 
+const RECORD_LABEL: Record<LeagueId, string> = { mlb: "MLB 기록 보기", kbo: "KBO 리그 기록 보기", npb: "NPB 기록 보기" };
+
 /**
- * 다른 리그 기록으로 건너가는 줄 — 같은 사람이 MLB·KBO 모두에서 뛰었을 때.
+ * 다른 리그 기록으로 건너가는 줄 — 같은 사람이 MLB·KBO·NPB 가운데 둘 이상에서 뛰었을 때.
  * KBO 기록실이 꺼진 판(공개판)의 MLB 선수는 KBO 공식 기록실 선수 페이지로 보낸다(Wikidata 연결표)
  */
 function CrossLeagueLink({ league, playerID }: { league: LeagueId; playerID: string }) {
-  const other = league === "mlb" ? getKboPlayerForMlb(playerID) : getMlbPlayerForKbo(playerID);
-  if (!other) {
-    const official = league === "mlb" ? getKboOfficialHref(playerID) : null;
-    if (!official) return null;
-    return (
-      <p className="mb-6 -mt-2">
+  const others = getOtherLeagueRecords(league, playerID);
+  const official = league === "mlb" && !others.some((o) => o.league === "kbo") ? getKboOfficialHref(playerID) : null;
+  if (others.length === 0 && !official) return null;
+  return (
+    <p className="mb-6 -mt-2 flex flex-wrap gap-2">
+      {others.map((o) => (
+        <Link
+          key={o.league}
+          href={playerHref(o.league, o.playerID)}
+          className="inline-flex items-center gap-1.5 rounded border border-board/30 bg-board/5 px-3 py-1.5 text-sm font-medium text-board hover:bg-board/10"
+        >
+          <span aria-hidden>⇄</span>
+          {RECORD_LABEL[o.league]}
+        </Link>
+      ))}
+      {official && (
         <a
           href={official}
           rel="noopener noreferrer"
@@ -53,19 +64,7 @@ function CrossLeagueLink({ league, playerID }: { league: LeagueId; playerID: str
         >
           KBO 리그에서도 뛴 선수 — KBO 공식 기록실 <span aria-hidden>↗</span>
         </a>
-      </p>
-    );
-  }
-  const target: LeagueId = league === "mlb" ? "kbo" : "mlb";
-  return (
-    <p className="mb-6 -mt-2">
-      <Link
-        href={playerHref(target, other)}
-        className="inline-flex items-center gap-1.5 rounded border border-board/30 bg-board/5 px-3 py-1.5 text-sm font-medium text-board hover:bg-board/10"
-      >
-        <span aria-hidden>⇄</span>
-        {target === "kbo" ? "KBO 리그 기록 보기" : "MLB 기록 보기"}
-      </Link>
+      )}
     </p>
   );
 }
@@ -98,26 +97,15 @@ export function PlayerView({
     ? null
     : Math.max(...[...battingSeasons, ...pitchingSeasons, ...fieldingSeasons].map((s) => s.year));
 
-  // KBO: 시즌 수준(full·core·partial)이 섞이면 표 아래에 알린다 — 파생 지표·1위 표시가 빈 이유
+  // 시즌 수준(full·core·partial)이 섞이면 표 아래에 알린다 — 파생 지표·1위 표시가 빈 이유
   const years = [...battingSeasons, ...pitchingSeasons].map((s) => s.year);
   const partialYears = years.filter((y) => league.seasonLevel(y) === "partial");
   const coreYears = years.filter((y) => league.seasonLevel(y) === "core");
   const span = (ys: number[]) => (Math.min(...ys) === Math.max(...ys) ? `${ys[0]}` : `${Math.min(...ys)}–${Math.max(...ys)}`);
   const seasonNote = (partialYears.length > 0 || coreYears.length > 0) && (
     <div className="text-xs text-gray-500 -mt-6 mb-10 space-y-1">
-      {partialYears.length > 0 && (
-        <p>
-          {span(partialYears)} 사이 시즌은 리그 전체 선수가 없어({league.firstCoreSeason ?? "?"}년 이후에도 뛴 선수의 기록만 있다)
-          OPS+·wRC+·ERA+·FIP와 리그 1위 표시를 하지 않습니다.
-        </p>
-      )}
-      {coreYears.length > 0 && (
-        <p>
-          {span(coreYears)} 시즌은 보강 시즌입니다(KBO 기록실 수집본으로 리그 전체를 채웠다). 타율·홈런·평균자책점·ERA+·FIP 등은
-          리그 전체 기준이지만, 원본에 없는 칸(타격 볼넷·삼진·도루, 투구 선발·완투 등)은 &lsquo;—&rsquo;이고 그 부문 1위 표시와
-          OPS+·wOBA·wRC+는 내지 않습니다.
-        </p>
-      )}
+      {partialYears.length > 0 && <p>{league.text.playerPartialNote(span(partialYears))}</p>}
+      {coreYears.length > 0 && <p>{league.text.playerCoreNote(span(coreYears))}</p>}
     </div>
   );
   // 보강 수집본에만 있는 선수: 인물 정보가 없고, 첫 보강 시즌에 이미 뛰던 선수는 그 전 기록이 없다

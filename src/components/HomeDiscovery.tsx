@@ -23,8 +23,8 @@ export function HomeDiscovery() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    // 유사 선수 추천은 MLB 통산 기록으로만 한다 → KBO 선수("kbo:" 접두어)는 건너뛴다
-    const mostRecent = getViewHistory().find((id) => !id.startsWith("kbo:"));
+    // 유사 선수 추천은 MLB 통산 기록으로만 한다 → 다른 리그 선수("kbo:"·"npb:" 접두어)는 건너뛴다
+    const mostRecent = getViewHistory().find((id) => !id.includes(":"));
     if (!mostRecent) {
       setLoaded(true);
       return;

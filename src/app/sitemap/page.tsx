@@ -6,7 +6,7 @@ import { getAvailableYears, getSeasonLeagues } from "@/lib/leaders";
 import { getAnalysisTopics, topicAnchor } from "@/lib/analysis";
 import { getGlossarySections } from "@/lib/glossary";
 import { getEditionInfo } from "@/lib/edition";
-import { getLeague } from "@/lib/leagues";
+import { getLeague, npbPeerNames } from "@/lib/leagues";
 
 // 사이트맵: 모든 화면을 한 장에. 분석 목록·용어집 절은 파이프라인 출력에 따라 바뀌므로 요청 때 그린다
 export const dynamic = "force-dynamic";
@@ -52,6 +52,22 @@ function Section({ id, title, href, children }: { id: string; title: string; hre
 
 const linkCls = "text-blue-600 hover:underline";
 
+/** 다른 리그 기록실 절의 문구 — 켜져 있는 리그만 보인다 */
+const roomTexts = () => ({
+  kbo: {
+    title: "KBO 기록실",
+    desc: "KBO 리그 선수 기록 — 로컬 열람판 전용(MyKBO Stats)",
+    crossed: { hash: "mlb-kbo", label: "MLB와 KBO를 모두 뛴 선수" },
+    guide: "KBO 기록 안내",
+  },
+  npb: {
+    title: "NPB 기록실",
+    desc: "일본프로야구 선수 기록 1936년~ (일본어 위키백과, CC BY-SA 4.0)",
+    crossed: { hash: "crossed", label: `${npbPeerNames()}에서도 뛴 선수` },
+    guide: "NPB 기록 안내",
+  },
+});
+
 export default function SitemapPage() {
   const latest = getAvailableYears()[0];
   const leagues = getSeasonLeagues(latest);
@@ -61,14 +77,16 @@ export default function SitemapPage() {
   const topics = getAnalysisTopics();
   const glossary = getGlossarySections();
   const edition = getEditionInfo();
-  const kbo = getLeague("kbo");
-  const kboLatest = kbo?.leaders.getAvailableYears()[0];
-  const kboTeams = kbo
-    ? kbo.records
-        .getActiveFranchises()
-        .map((f) => ({ ...f, name: kbo.records.getFranchiseCurrentName(f.franchID) }))
-        .sort((a, b) => a.name.localeCompare(b.name, "ko"))
-    : [];
+  const room = roomTexts();
+  const rooms = (["kbo", "npb"] as const).flatMap((id) => {
+    const league = getLeague(id);
+    if (!league) return [];
+    const teams = league.records
+      .getActiveFranchises()
+      .map((f) => ({ ...f, name: league.records.getFranchiseCurrentName(f.franchID) }))
+      .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+    return [{ ...room[id], id, base: league.basePath, latest: league.leaders.getAvailableYears()[0], teams }];
+  });
 
   return (
     <main className="w-full max-w-6xl mx-auto px-4 py-8">
@@ -193,52 +211,52 @@ export default function SitemapPage() {
           </ul>
         </Section>
 
-        {kbo && (
-          <Section id="kbo" title="KBO 기록실" href="/kbo">
-            <p className="text-gray-600 mb-2">KBO 리그 선수 기록 — 로컬 열람판 전용(MyKBO Stats)</p>
+        {rooms.map((r) => (
+          <Section key={r.id} id={r.id} title={r.title} href={r.base}>
+            <p className="text-gray-600 mb-2">{r.desc}</p>
             <ul className="space-y-1">
-              {kboLatest !== undefined && (
+              {r.latest !== undefined && (
                 <li>
-                  리더보드 {kboLatest}:{" "}
-                  <Link href="/kbo/leaders?view=season&group=batting" className={linkCls}>
+                  리더보드 {r.latest}:{" "}
+                  <Link href={`${r.base}/leaders?view=season&group=batting`} className={linkCls}>
                     타격
                   </Link>{" "}
                   ·{" "}
-                  <Link href="/kbo/leaders?view=season&group=pitching" className={linkCls}>
+                  <Link href={`${r.base}/leaders?view=season&group=pitching`} className={linkCls}>
                     투구
                   </Link>{" "}
                   · 통산{" "}
-                  <Link href="/kbo/leaders?view=career&group=batting" className={linkCls}>
+                  <Link href={`${r.base}/leaders?view=career&group=batting`} className={linkCls}>
                     타격
                   </Link>{" "}
                   ·{" "}
-                  <Link href="/kbo/leaders?view=career&group=pitching" className={linkCls}>
+                  <Link href={`${r.base}/leaders?view=career&group=pitching`} className={linkCls}>
                     투구
                   </Link>
                 </li>
               )}
               <li>
-                <Link href="/kbo#mlb-kbo" className={linkCls}>
-                  MLB와 KBO를 모두 뛴 선수
+                <Link href={`${r.base}#${r.crossed.hash}`} className={linkCls}>
+                  {r.crossed.label}
                 </Link>
               </li>
               <li>
-                <Link href="/glossary#kbo" className={linkCls}>
-                  KBO 기록 안내
+                <Link href={`/glossary#${r.id}`} className={linkCls}>
+                  {r.guide}
                 </Link>
               </li>
             </ul>
             <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5">
-              {kboTeams.map((f) => (
+              {r.teams.map((f) => (
                 <li key={f.franchID} className="truncate" title={f.name}>
-                  <Link href={`/kbo/teams/${f.franchID}`} className={linkCls}>
+                  <Link href={`${r.base}/teams/${f.franchID}`} className={linkCls}>
                     {f.name}
                   </Link>
                 </li>
               ))}
             </ul>
           </Section>
-        )}
+        ))}
 
         <Section id="glossary" title="용어집" href="/glossary">
           <ul className="space-y-1">

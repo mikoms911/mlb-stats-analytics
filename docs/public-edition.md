@@ -1,12 +1,13 @@
 # 공개판 (Savant 없는 빌드)
 
 로컬 열람판은 Baseball Savant(MLB 소유) 자료가 섞여 있어 공개 배포할 수 없다(MLB.com 이용약관: 개인·비상업 이용만,
-자동 수집 금지). 공개판은 **Lahman 기록만으로** 같은 화면을 만든다. 2026-12-11 빌드까지 완료 — 호스팅 방식은 미정.
+자동 수집 금지). 공개판은 **재배포할 수 있는 자료만으로** 같은 화면을 만든다: MLB는 Lahman(과 Retrosheet), NPB는 일본어 위키백과. 2026-12-11 빌드까지 완료 — 호스팅 방식은 미정.
 
 ## 만들고 띄우기
 
 ```bash
 pipeline/.venv/Scripts/python -I pipeline/run.py --public   # data/derived-public (data/raw를 읽지 않는다)
+pipeline/.venv/Scripts/python -I pipeline/run.py --league npb --public   # data/derived-public/npb (data/npb 가 있을 때 — docs/npb.md)
 npm run build:public                                        # .next-public (로컬판 .next를 덮어쓰지 않는다)
 npm run start:public -- -p 3457                             # 공개판 서버
 pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
@@ -29,6 +30,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
 | Chadwick ID 매핑 | 씀(Savant 연결용) | 안 씀 |
 | 스플릿(1969~, Chadwick retrosplits·Retrosheet) | 있음 | 있음 (ODbL + Retrosheet 고지문 — 공개 가능) |
 | 수상·올스타·명예의 전당 (Lahman) | 있음 | 있음 |
+| NPB 기록실 `/npb` (일본어 위키백과) | 있음 | 있음 (CC BY-SA 4.0, 2026-12-23부터) |
+| KBO 기록실 `/kbo` (MyKBO) | 있음 | 없음 (재배포 금지) |
 | 상황 기록 RE24·WPA·gmLI, WAR 구원 레버리지 실측 (Retrosheet 타석 단위) | 있음 | 있음 (Retrosheet 고지문) |
 
 수비 출처는 `fld_source.frv_from` 한 값으로 정한다(`run.py`가 만든다): Savant FRV가 있으면 2016, 없으면 9999(전 기간 TZ).
@@ -47,6 +50,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
 ## 라이선스·출처 (화면 하단 `components/SiteFooter.tsx`)
 
 - **Lahman Baseball Database**(SABR) — CC BY-SA 3.0. 출처 표시 + 같은 조건 공유. 파생 지표·분석도 같은 조건으로 공개한다고 적었다
+- **일본어 위키백과**(NPB 기록실) — CC BY-SA 4.0. 출처·바꾼 점 표시 + 같은 조건 공유. Lahman 표(CC BY-SA 3.0)와 섞지 않고 `/npb` 안에서만 쓴다.
+  선수 페이지마다 옮겨 온 문서의 판으로 가는 링크가 출처 표시를 겸한다
 - **bbref 통산 WAR 대조 목록**(`pipeline/reference/bwar_career.csv`) — Wikipedia 목록(CC BY-SA)에서 대조용으로만
 - **Total Zone 계수 7개**(`06_total_zone.sql`의 `tz_slope`)는 2016–25 Savant FRV에 맞춰 정한 상수다.
   Savant 자료 자체는 싣지 않지만, 정한 근거로 문서에 출처를 남겨 둔다
@@ -68,5 +73,5 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
 
 ## 남은 일
 
-- 호스팅 방식 결정: 원본·파생 데이터가 git에 없다 → 빌드 때 Lahman 받기 + `run.py --public`, 또는 공개판 파생 결과 커밋
+- 호스팅 방식 결정: 원본·파생 데이터가 git에 없다 → 빌드 때 Lahman 받기 + `run.py --public`(NPB는 수집에 약 20분이 걸려 `data/npb`를 옮기는 쪽이 낫다), 또는 공개판 파생 결과 커밋
 - 공개 전 화면에서 "로컬", "Savant" 언급이 남은 설명문이 없는지 한 번 더 훑기(분석 설명문 등)

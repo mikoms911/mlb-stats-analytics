@@ -1,6 +1,6 @@
 import { PitchingSeason } from "@/lib/types";
 import { computePitchingTotals, formatCustom, formatIP, formatRate2 } from "@/lib/stats";
-import { withLeagueTotals } from "@/lib/seasonRows";
+import { totalRowLabel, withLeagueTotals, yearLabel } from "@/lib/seasonRows";
 import type { CustomOutputDef, ColumnGroup } from "@/lib/derived";
 import { requireLeague, type League, type LeagueId } from "@/lib/leagues";
 import { buildTabs, sortByGroup } from "@/lib/columnGroups";
@@ -22,7 +22,7 @@ const COLUMNS: { key: ColumnKey; label: string; group: ColumnGroup }[] = [
   { key: "CG", label: "CG", group: "standard" },
   { key: "SHO", label: "SHO", group: "standard" },
   { key: "SV", label: "SV", group: "standard" },
-  // 홀드: 기록이 있는 리그(KBO)만 보인다 — PitchingStatsTable이 리그 features.holds로 거른다
+  // 홀드: 기록이 있는 리그(KBO·NPB)만 보인다 — PitchingStatsTable이 리그 features.holds로 거른다
   { key: "HLD", label: "HLD", group: "standard" },
   { key: "IPdisplay", label: "IP", group: "standard" },
   { key: "H", label: "H", group: "standard" },
@@ -56,7 +56,7 @@ function toLeagueTotal(L: League, group: PitchingSeason[]): PitchingSeason {
     playerID: first.playerID,
     year: first.year,
     stint: 0,
-    teamID: `${group.length}TM`,
+    teamID: totalRowLabel(group),
     lgID: first.lgID,
     // ERA+·FIP는 팀별 값을 평균 내면 틀린다(구장·이닝이 다름). 파이프라인의 합계 행(stint 0) 값을 쓴다.
     ...L.derived.getPitchingDerived(first.playerID, first.year, first.lgID, 0),
@@ -108,6 +108,8 @@ function Row({
           >
             {col.key === "teamID" && variant === "stint" ? (
               <TeamLink teamID={season.teamID} year={season.year} league={L.id} />
+            ) : col.key === "year" ? (
+              yearLabel(season)
             ) : (
               renderCell(col.key, season)
             )}

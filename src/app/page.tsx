@@ -3,7 +3,7 @@ import { PlayerSearch } from "@/components/PlayerSearch";
 import { HomeDiscovery } from "@/components/HomeDiscovery";
 import { getAnalysisTopics, getHeadlineStat, formatAnalysisValue } from "@/lib/analysis";
 import { SITE_NAME } from "@/lib/site";
-import { isKboEnabled } from "@/lib/leagues";
+import { enabledRecordRooms, npbPeerNames } from "@/lib/leagues";
 import { pageMetadata, SITE_DESCRIPTION } from "@/lib/seo";
 import type { Metadata } from "next";
 
@@ -22,7 +22,15 @@ const SECTIONS = [
   { href: "/glossary", title: "용어집", desc: "약어·지표 정의·표기" },
 ] as const;
 
+/** 다른 리그 기록실 안내 — 데이터가 있는 판에서만 보인다(enabledRecordRooms) */
+const roomTexts = (): Record<string, { title: string; desc: string }> => ({
+  kbo: { title: "KBO 기록실", desc: "KBO 리그 선수·구단 기록과 리더보드 · MLB와 KBO를 모두 뛴 선수는 서로 연결" },
+  npb: { title: "NPB 기록실", desc: `일본프로야구 1936년부터의 선수·구단 기록과 리더보드 · ${npbPeerNames()} 선수와 서로 연결` },
+});
+
 export default function Home() {
+  const rooms = enabledRecordRooms();
+  const ROOM = roomTexts();
   // 주제마다 대표 분석 하나(그 주제의 첫 분석)와 대표 수치 하나. 전체 목록은 /analysis
   const topics = getAnalysisTopics();
   const total = topics.reduce((n, t) => n + t.analyses.length, 0);
@@ -43,19 +51,22 @@ export default function Home() {
         <PlayerSearch />
       </div>
 
-      {isKboEnabled() && (
-        <Link
-          href="/kbo"
-          className="mb-8 flex items-center justify-between gap-3 rounded border border-board/30 bg-board/5 px-4 py-3 hover:bg-board/10"
-        >
-          <span>
-            <span className="block font-bold text-board">KBO 기록실</span>
-            <span className="block text-xs text-gray-600">
-              KBO 리그 선수 기록 · 같은 기록표·리더보드 규칙 · MLB와 KBO를 모두 뛴 선수는 서로 연결
-            </span>
-          </span>
-          <span aria-hidden className="text-board">→</span>
-        </Link>
+      {rooms.length > 0 && (
+        <div className="mb-8 grid gap-3 sm:grid-cols-2">
+          {rooms.map((r) => (
+            <Link
+              key={r.id}
+              href={r.href}
+              className="flex items-center justify-between gap-3 rounded border border-board/30 bg-board/5 px-4 py-3 hover:bg-board/10"
+            >
+              <span>
+                <span className="block font-bold text-board">{ROOM[r.id].title}</span>
+                <span className="block text-xs text-gray-600">{ROOM[r.id].desc}</span>
+              </span>
+              <span aria-hidden className="text-board">→</span>
+            </Link>
+          ))}
+        </div>
       )}
 
       {analyses.length > 0 && (

@@ -66,3 +66,16 @@ export function withLeagueTotals<T extends Groupable>(
 
   return rows;
 }
+
+const HALF_LABEL: Record<string, string> = { 春: "봄", 夏: "여름", 秋: "가을" };
+
+/** 연도 칸. 한 해에 시즌이 둘 이상이던 때(NPB 1936–38년)는 '1937 봄' */
+export function yearLabel(s: { year: number; half?: string }): string {
+  return s.half ? `${s.year} ${HALF_LABEL[s.half] ?? s.half}` : String(s.year);
+}
+
+/** 합계 행의 팀 칸: 합친 팀 수(2TM). 같은 팀의 봄·가을 시즌을 합친 것이면 '합계' */
+export function totalRowLabel(group: { teamID: string; half?: string }[]): string {
+  const teams = group.some((s) => s.half) ? new Set(group.map((s) => s.teamID)).size : group.length;
+  return teams > 1 ? `${teams}TM` : "합계";
+}

@@ -48,7 +48,7 @@ export function buildCareerStrips({
   league?: LeagueId;
   headingSuffix?: string;
 }): CareerStrip[] {
-  const { derived } = requireLeague(league);
+  const { derived, features } = requireLeague(league);
   const isPitcher = primaryPosition === "P";
   const strips: CareerStrip[] = [];
 
@@ -66,8 +66,8 @@ export function buildCareerStrips({
     strips.push({
       heading: `통산 타격${headingSuffix}`,
       kind: "batting",
-      // KBO는 WAR이 없다(수비 기록 없음) → 타율을 맨 앞에. OPS+는 모든 시즌이 리그 전체가 있는 선수만 값이 있다
-      items: league === "kbo" ? [
+      // KBO·NPB는 WAR이 없다(수비 기록 없음) → 타율을 맨 앞에. OPS+는 모든 시즌이 리그 전체가 있는 선수만 값이 있다
+      items: !features.war ? [
         { label: "타율", value: formatAvg(t.BA) },
         { label: "홈런", value: int(t.HR) },
         { label: "안타", value: int(t.H) },
@@ -91,11 +91,17 @@ export function buildCareerStrips({
     strips.push({
       heading: `통산 투구${headingSuffix}`,
       kind: "pitching",
-      items: league === "kbo" ? [
+      items: !features.war ? [
         { label: "평균자책점", value: formatRate2(pitchingTotals.ERA) },
         { label: "승–패", value: `${pitchingTotals.W}–${pitchingTotals.L}` },
-        { label: "세이브", value: int(pitchingTotals.SV) },
-        { label: "홀드", value: int(pitchingTotals.HLD) },
+        // 세이브·홀드가 없던 시대의 투수(NPB 1973년까지)는 빈 칸 둘 대신 리그 대비 지표를
+        ...(pitchingTotals.SV === null && pitchingTotals.HLD === null ? [
+          { label: "ERA+", value: d.ERAplus === null ? "—" : String(d.ERAplus) },
+          { label: "FIP", value: d.FIP === null ? "—" : formatRate2(d.FIP) },
+        ] : [
+          { label: "세이브", value: int(pitchingTotals.SV) },
+          { label: "홀드", value: int(pitchingTotals.HLD) },
+        ]),
         { label: "이닝", value: formatIP(pitchingTotals.IPouts) },
         { label: "삼진", value: int(pitchingTotals.SO) },
       ] : [

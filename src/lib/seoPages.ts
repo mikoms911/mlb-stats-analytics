@@ -4,7 +4,7 @@ import { describePlayer } from "./careerSummary";
 import { computeTeamCareerTotals } from "./teamStats";
 import { formatAvg } from "./stats";
 import { formatAnalysisValue } from "./analysisFormat";
-import { bbrefPlayerUrl, formatPlace, retrosheetPlayerUrl } from "./places";
+import { bbrefPlayerUrl, formatPlace, npbPlayerUrl, retrosheetPlayerUrl } from "./places";
 import { getPostseasonOverview, seriesScore } from "./postseason";
 import { mlbRecords } from "./lahman";
 import { getHeadlineStat, type AnalysisDef } from "./analysis";
@@ -21,8 +21,13 @@ import { SITE_NAME } from "./site";
 // 페이지 종류별 제목·설명·구조화 데이터(JSON-LD). 값은 화면과 같은 함수에서 가져온다 — 따로 계산하지 말 것.
 // 규칙과 이유는 docs/seo.md.
 
-const leagueHome = (leagueId: LeagueId) =>
-  leagueId === "kbo" ? [{ name: "KBO 기록실", path: "/kbo" }] : [];
+const leagueHome = (leagueId: LeagueId) => {
+  const league = leagueId === "mlb" ? null : getLeague(leagueId);
+  return league ? [{ name: `${league.name} 기록실`, path: league.basePath }] : [];
+};
+
+/** 제목에 붙는 리그 이름: '이대호 KBO 기록'. MLB는 빈 문자열 */
+const titleLeague = (league: { text: { titleName: string } }) => (league.text.titleName ? `${league.text.titleName} ` : "");
 
 // ---------------------------------------------------------------- 선수
 
@@ -41,7 +46,7 @@ export function playerMetadata(leagueId: LeagueId, playerID: string): Metadata {
     managed ? "감독" : "",
   ].filter(Boolean);
   return pageMetadata({
-    title: leagueId === "kbo" ? `${bio.fullName} KBO 기록` : `${bio.fullName} 기록`,
+    title: `${bio.fullName} ${titleLeague(league)}기록`,
     description: `${name} — ${summary.text}${tables.length > 0 ? ` ${tables.join("·")} 기록.` : ""}`,
     path: playerHref(leagueId, playerID),
     type: "profile",
@@ -58,7 +63,7 @@ export function playerJsonLd(leagueId: LeagueId, playerID: string): object[] {
   const birthPlace = formatPlace(bio.birthCity, bio.birthState, bio.birthCountry);
   const deathPlace = formatPlace(bio.deathCity, bio.deathState, bio.deathCountry);
   // 같은 인물의 다른 기록 사이트 — 화면의 외부 기록 링크와 같은 주소 (docs/seo.md)
-  const sameAs = [bbrefPlayerUrl(bio.bbrefID), retrosheetPlayerUrl(bio.retroID)].filter((u): u is string => u !== null);
+  const sameAs = [bbrefPlayerUrl(bio.bbrefID), retrosheetPlayerUrl(bio.retroID), npbPlayerUrl(bio.npbID)].filter((u): u is string => u !== null);
   const person: Record<string, unknown> = {
     "@type": "Person",
     name: bio.fullName,
@@ -109,7 +114,7 @@ export function teamMetadata(leagueId: LeagueId, franchID: string): Metadata {
   const t = teamSummary(leagueId, franchID);
   if (!t) return {};
   return pageMetadata({
-    title: leagueId === "kbo" ? `${t.name} KBO 구단 기록` : `${t.name} 구단 기록`,
+    title: `${t.name} ${titleLeague(t.league)}구단 기록`,
     description: `${t.name} — ${t.text} 시즌별 승패·순위와 연도별 로스터.`,
     path: `${t.league.basePath}/teams/${franchID}`,
   });

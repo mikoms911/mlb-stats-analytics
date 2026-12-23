@@ -116,3 +116,13 @@ export function retrosheetPlayerUrl(retroID: string): string | null {
   if (!retroID) return null;
   return `https://www.retrosheet.org/boxesetc/${retroID[0].toUpperCase()}/P${encodeURIComponent(retroID)}.htm`;
 }
+
+/** NPB 공식 사이트의 선수 페이지 (링크만 — 그쪽 자료는 2차 이용 금지라 가져오지 않는다, docs/npb.md) */
+export function npbPlayerUrl(npbID: string): string | null {
+  return npbID ? `https://npb.jp/bis/players/${encodeURIComponent(npbID)}.html` : null;
+}
+
+/** 일본어 위키백과 문서의 특정 판 — NPB 기록을 옮겨 온 바로 그 판을 가리킨다 (CC BY-SA 출처 표시) */
+export function wikipediaRevisionUrl(revision: string): string | null {
+  return revision ? `https://ja.wikipedia.org/w/index.php?oldid=${encodeURIComponent(revision)}` : null;
+}

@@ -1,5 +1,5 @@
 import { getEditionInfo } from "@/lib/edition";
-import { isKboEnabled } from "@/lib/leagues";
+import { isKboEnabled, isNpbEnabled } from "@/lib/leagues";
 
 // 출처·라이선스 표시. Lahman(CC BY-SA 3.0)은 출처 표시와 같은 조건 공유가 조건이다.
 // 로컬 열람판은 Savant(MLB 소유) 지표가 섞여 있어 공개 배포 금지 문구를 함께 단다.
@@ -47,6 +47,14 @@ export function SiteFooter() {
             기록실 수집본(<a className="underline" href="https://huggingface.co/datasets/juhonov/KBOresearch">juhonov/KBOresearch</a>
             , 라이선스 없음) — 개인·비상업 열람 전용, 재배포 금지(로컬 열람판에만 있다). MLB↔KBO 선수 연결은{" "}
             <a className="underline" href="https://www.wikidata.org">Wikidata</a>(CC0).
+          </p>
+        )}
+        {isNpbEnabled() && (
+          <p>
+            NPB 기록실: <a className="underline" href="https://ja.wikipedia.org/">일본어 위키백과</a> 선수 문서의 연도별 성적표와
+            연도별 순위표(<a className="underline" href="https://creativecommons.org/licenses/by-sa/4.0/deed.ko">CC BY-SA 4.0</a>
+            )를 표로 옮기고 OPS+·ERA+ 등을 계산했다. NPB 기록실의 표와 계산값은 같은 조건(CC BY-SA 4.0)을 따른다. 선수마다 옮겨 온
+            문서는 선수 페이지에 있다. 리그 사이 선수 연결은 <a className="underline" href="https://www.wikidata.org">Wikidata</a>(CC0).
           </p>
         )}
         {info.savant ? (

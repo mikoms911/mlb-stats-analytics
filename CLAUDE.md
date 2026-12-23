@@ -199,6 +199,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
   (Savant·Chadwick 미사용, WAR 수비는 전 기간 Total Zone). 상세·값 비교·라이선스는 `docs/public-edition.md`
 - **판**(`lib/edition.ts`): 환경 변수 `BASEBALL_EDITION`이 파생 데이터 폴더와 빌드 폴더를 함께 정한다. 빌드·실행에 같은 값을 줄 것
   (`scripts/edition.mjs`). 데이터 폴더를 직접 `data/derived`로 적지 말고 `DERIVED_DIR`을 쓸 것
+- **투수 타격을 가르는 규칙은 `02_league.sql`의 `pitcher_batting_stints` 하나다**(타격 경기 ≤ 투구 경기 × 2). '투구 기록이 있으면 투수'로 되돌리지 말 것:
+  오타니와 대패 경기에 던진 야수가 리그 평균에서 빠져 2020년대 OPS+가 평균 1점 낮아진다(`pipeline/README.md` 'OPS+'). `checks.py`가 지명타자만 있던 시즌으로 잡는다
 - 수비 출처는 `fld_source.frv_from`(Savant FRV 있으면 2016, 없으면 9999)로 정한다 — SQL에 2016을 직접 쓰지 말 것
 - **사용자 지표**(현재: 시대 보정·압도도·Statcast·WAR, 타격·투구 각각)는 `pipeline/metrics/<id>.json + .sql`만 추가하면 기록표 컬럼·리더보드 부문·용어집에 자동으로 붙는다.
   앱 코드를 고치지 말 것. 용어집은 정적 페이지라 지표 추가 후 **다시 빌드**해야 보인다
@@ -321,7 +323,7 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 
 ## 알려진 한계
 
-- **파생 지표는 공개 사이트 재현값**: OPS+·ERA+는 bbref와 평균 1점 안팎(최대 6점), wRC+는 FanGraphs와 평균 2.5점,
+- **파생 지표는 공개 사이트 재현값**: OPS+·ERA+는 bbref와 평균 1점 안팎(최대 4점), wRC+는 FanGraphs와 평균 2점,
   FIP는 일치. wOBA 가중치는 타석별 기록이 없어 BaseRuns로 유도하므로 FanGraphs와 소수 셋째 자리에서 다를 수 있다.
   니그로리그는 구장 계수가 없어 중립으로 계산하고, 1~3팀 규모 리그 시즌은 `—`, 1871–73 NA는 wOBA·wRC+만 `—`
 - 투구 기록표는 파생 지표·사용자 지표도 1위 강조가 없다(코어 투구 부문과 같은 상태)

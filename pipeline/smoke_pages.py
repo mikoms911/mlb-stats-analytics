@@ -119,25 +119,25 @@ TABLE_KIND = {0: "batting", 1: "pitching"}
 # (선수, 첫 기록표 종류) — 주 포지션이 투수면 투구표가 먼저
 FIRST_TABLE = [("riverma01", "pitching"), ("ryanno01", "pitching"), ("ruthba01", "batting")]
 TABLE_CELLS = [
-    ("troutmi01", 0, "2018", "LAA", "OPS+", "199", True),     # 2018 AL OPS+ 1위
+    ("troutmi01", 0, "2018", "LAA", "OPS+", "200", True),     # 2018 AL OPS+ 1위
     ("henderi01", 0, "1989", "NYA", "OPS+", "112", False),    # 이적 시즌 팀별 행은 강조 금지
     ("henderi01", 0, "1989", "OAK", "OPS+", "148", False),
     ("henderi01", 0, "1989", "2TM", "OPS+", "133", None),     # 팀별 값의 평균(130)이 아님
     ("piazzmi01", 0, "1998", "3TM", "OPS+", "152", None),
-    ("ruthba01", 0, "1920", "NYA", "OPS+", "261", True),
-    ("ruthba01", 0, "통산", "", "OPS+", "208", None),
+    ("ruthba01", 0, "1920", "NYA", "OPS+", "255", True),
+    ("ruthba01", 0, "통산", "", "OPS+", "207", None),
     ("martipe02", 1, "2000", "BOS", "ERA+", "291", None),
     ("riverma01", 1, "통산", "", "ERA+", "204", None),
     # wOBA · wRC+ · FIP
     ("troutmi01", 0, "2018", "LAA", "wOBA", ".453", True),
-    ("troutmi01", 0, "2018", "LAA", "wRC+", "192", True),     # FanGraphs 191
+    ("troutmi01", 0, "2018", "LAA", "wRC+", "193", True),     # FanGraphs 191
     ("henderi01", 0, "1989", "OAK", "wRC+", "154", False),    # 팀별 행 강조 금지
     ("henderi01", 0, "1989", "2TM", "wRC+", "141", None),
     ("martipe02", 1, "2000", "BOS", "FIP", "2.17", None),      # FanGraphs 2.17
     # 사용자 지표: 시대 보정 성적 (기준 2025)
-    ("ruthba01", 0, "1920", "NYA", "보정 HR", "69", None),
-    ("ruthba01", 0, "1920", "NYA", "보정 OPS", "1.345", None),
-    ("bondsba01", 0, "2001", "SFN", "보정 OPS", "1.344", True),  # 2001 NL 1위
+    ("ruthba01", 0, "1920", "NYA", "보정 HR", "68", None),
+    ("ruthba01", 0, "1920", "NYA", "보정 OPS", "1.325", None),
+    ("bondsba01", 0, "2001", "SFN", "보정 OPS", "1.342", True),  # 2001 NL 1위
     ("judgeaa01", 0, "2022", "NYA", "보정 HR", "64", None),       # 현대 선수는 거의 그대로
     # 사용자 지표: 압도도 (season_level — 이적 시즌 팀별 행은 비고 합계 행에만)
     ("bondsba01", 0, "2004", "SFN", "압도도", "4.36", True),     # 역대 시즌 1위, 2004 NL 1위
@@ -286,14 +286,14 @@ SAVANT_PAGE_TEXT = [
 
 # (URL, 부문 라벨, 1위 선수, 1위 값)
 LEADERS = [
-    ("/leaders?view=career", "OPS+", "Babe Ruth", "208"),
+    ("/leaders?view=career", "OPS+", "Babe Ruth", "207"),
     ("/leaders?view=career&group=pitching", "ERA+", "Mariano Rivera", "204"),
     ("/leaders?year=2000&lg=AL&group=pitching", "ERA+", "Pedro Martinez", "291"),
-    ("/leaders?year=2018", "OPS+", "Mike Trout", "199"),
-    ("/leaders?view=career", "wRC+", "Babe Ruth", "204"),
+    ("/leaders?year=2018", "OPS+", "Mike Trout", "200"),
+    ("/leaders?view=career", "wRC+", "Babe Ruth", "203"),
     ("/leaders?view=career", "wOBA", "Babe Ruth", ".507"),
     ("/leaders?view=career&group=pitching", "FIP", "Ed Walsh", "2.02"),
-    ("/leaders?view=career", "보정 HR", "Babe Ruth", "933"),
+    ("/leaders?view=career", "보정 HR", "Babe Ruth", "927"),
     ("/leaders?view=career", "압도도", "Aaron Judge", "3.15"),
     ("/leaders?view=career&group=pitching", "압도도", "Pedro Martinez", "2.47"),
     ("/leaders?view=career&group=pitching", "보정 SO", "Nolan Ryan", "7,594"),

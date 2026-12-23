@@ -159,7 +159,7 @@ def _cache_key() -> str:
     h = hashlib.sha256()
     here = Path(__file__).resolve().parent
     for p in (Path(__file__).resolve(), here / "projection.py", projection.PARAMS_FILE, here / "analyses" / "bayes_base.sql",
-              here / "sql" / "01_staging.sql", here / "sql" / "03_batting_plus.sql", here / "sql" / "05_war_context.sql"):
+              here / "sql" / "01_staging.sql", here / "sql" / "02_league.sql", here / "sql" / "03_batting_plus.sql", here / "sql" / "05_war_context.sql"):
         h.update(p.read_bytes())
     for name in ("Batting.csv", "People.csv", "Teams.csv"):
         st = (here.parent / "data" / "lahman" / name).stat()

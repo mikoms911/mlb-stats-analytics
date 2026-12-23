@@ -13,13 +13,17 @@ FROM teams
 GROUP BY ALL
 HAVING COUNT(*) >= 4;
 
--- 투수의 타격 행: 그해 같은 팀에서 투구 기록이 있는 타격 행.
+-- 투수의 타격 행: 타격 경기가 투구 경기의 2배 이하인 행 (일반 투수: 투구 32·타격 32).
 -- bbref처럼 리그 타격 평균에서 투수 타격을 뺀다. 빼지 않으면 OPS+가 평균 +8점 부풀었다
 -- (기준 시즌 22개 대조, pipeline/README.md 참고).
+-- '투구 기록이 하나라도 있으면 투수'로 보지 말 것: 오타니(2025년 725타석)와 대패 경기에 1이닝 던진 야수들이 통째로 빠져
+-- 2020년대 리그 평균이 실제보다 높아진다(2026-12-23까지 그랬다). Retrosheet 타석 기록과 견준 오차는 pipeline/README.md 'OPS+'.
+-- WAR·시대 보정·예측·분석이 모두 이 표 하나로 투수 타격을 가른다
 CREATE OR REPLACE TABLE pitcher_batting_stints AS
-SELECT DISTINCT b.playerID, b.yearID, b.stint
+SELECT b.playerID, b.yearID, b.stint
 FROM batting b
-JOIN pitching p USING (playerID, yearID, teamID);
+JOIN (SELECT playerID, yearID, stint, SUM(G) AS pg FROM pitching GROUP BY ALL) p USING (playerID, yearID, stint)
+WHERE b.G <= 2 * p.pg;
 
 CREATE OR REPLACE TABLE league_batting AS
 SELECT

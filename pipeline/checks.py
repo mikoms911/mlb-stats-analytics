@@ -31,6 +31,8 @@ OPS_PLUS_REF: Ref = {
     ("mayswi01", 1965): 185, ("aaronha01", 1971): 194, ("troutmi01", 2018): 199,
     ("mcgwima01", 1998): 216, ("thomafr04", 1994): 212, ("cobbty01", 1911): 196,
     ("wagneho01", 1908): 205,
+    # 투수 타격을 가르는 규칙에 민감한 시즌 (야수 등판이 잦은 2020년대, 이도류가 많던 1880년대)
+    ("judgeaa01", 2025): 215, ("dunlafr01", 1884): 256, ("oneilti01", 1887): 213,
     # 통산
     ("ruthba01", None): 206, ("willite01", None): 191, ("bondsba01", None): 182,
     ("gehrilo01", None): 179, ("mantlmi01", None): 172, ("hornsro01", None): 175,
@@ -54,7 +56,7 @@ WOBA_REF: Ref = {
 
 WRC_PLUS_REF: Ref = {
     ("judgeaa01", 2022): 207, ("bondsba01", 2002): 244, ("bondsba01", 2004): 233,
-    ("ohtansh01", 2023): 180,
+    ("ohtansh01", 2023): 180, ("judgeaa01", 2024): 220, ("judgeaa01", 2025): 204, ("ohtansh01", 2025): 172,
 }
 
 FIP_REF: Ref = {
@@ -120,6 +122,20 @@ def check_integrity(con: duckdb.DuckDBPyConnection) -> bool:
            OR NOT (wBB < w1B AND w1B < w2B AND w2B < w3B AND w3B < wHR)""").fetchone()[0]
     if bad:
         ok = _fail(f"리그 평균·가중치가 범위를 벗어난 연도·리그 {bad}개")
+
+    # 투수가 타석에 서지 않은 리그 시즌(지명타자만 있던 1973–96 AL, 2020·2022년 이후)은 리그 전체 타격이 곧 '투수 제외' 평균이다.
+    # 투수 타격을 가르는 규칙이 야수를 잘못 빼면 여기서 벌어진다(예전 규칙은 2022–25년에 OPS가 최대 .006 높았다)
+    off = con.execute("""
+        SELECT yearID, lgID, ROUND(lb.lgOBP + lb.lgSLG - t.ops, 4) AS diff
+        FROM league_batting lb
+        JOIN (SELECT yearID, lgID,
+                     SUM(H + BB + COALESCE(HBP, 0))::DOUBLE / SUM(AB + BB + COALESCE(HBP, 0) + COALESCE(SF, 0))
+                       + SUM(H + b2 + 2 * b3 + 3 * HR)::DOUBLE / SUM(AB) AS ops
+              FROM batting GROUP BY ALL) t USING (yearID, lgID)
+        WHERE ((lgID = 'AL' AND yearID BETWEEN 1973 AND 1996) OR (lgID IN ('AL', 'NL') AND (yearID = 2020 OR yearID >= 2022)))
+          AND ABS(lb.lgOBP + lb.lgSLG - t.ops) > 0.0005""").fetchall()
+    if off:
+        ok = _fail(f"투수가 타석에 서지 않은 리그 시즌의 타격 평균이 전체와 다름: {off[:5]}")
 
     for table in ("batting_plus", "pitching_plus"):
         dup = con.execute(f"""

@@ -30,12 +30,9 @@ SELECT
     runs / (ip * 3)                    AS runs_per_out
 FROM g JOIN r USING (yearID, env) JOIN ip USING (yearID, env);
 
--- WAR에서 '타자'로 보는 행: 투수 타격은 뺀다. 투구 경기 × 2 보다 타격 경기가 많으면 타자로 본다
--- (오타니 2023: 투구 23·타격 135 → 타자 포함 / 일반 투수: 투구 32·타격 32 → 제외).
--- OPS+ 리그 평균의 pitcher_batting_stints(투구 기록이 하나라도 있으면 제외)보다 느슨하다 — 이도류를 살리기 위함
+-- WAR에서 '타자'로 보는 행: 투수 타격(02_league.sql의 pitcher_batting_stints)이 아닌 모든 타격 행
+-- (오타니 2023: 투구 23·타격 135 → 타자 포함 / 일반 투수: 투구 32·타격 32 → 제외)
 CREATE OR REPLACE TABLE war_hitter_stints AS
-SELECT b.playerID, b.yearID, b.stint
-FROM batting b
-LEFT JOIN (SELECT playerID, yearID, stint, SUM(G) AS pg FROM pitching GROUP BY ALL) p
-       USING (playerID, yearID, stint)
-WHERE p.pg IS NULL OR b.G > 2 * p.pg;
+SELECT playerID, yearID, stint
+FROM batting
+ANTI JOIN pitcher_batting_stints USING (playerID, yearID, stint);

@@ -163,66 +163,74 @@ def load_kbo_for_analyses(con: duckdb.DuckDBPyConnection) -> bool:
     return True
 
 
-def run_kbo(args: argparse.Namespace) -> int:
-    """KBO: data/kbo(pipeline/kbo.py 출력) → data/derived/kbo. 로컬 열람판 전용(공개판에는 KBO 기록이 없다).
+def run_league(args: argparse.Namespace) -> int:
+    """KBO·NPB: data/<리그>(pipeline/kbo.py·npb.py 출력) → data/derived/<리그>.
 
     코어 SQL 02–04(리그 평균·wOBA 가중치·FIP 상수·OPS+·wRC+·ERA+·FIP)를 MLB와 같은 파일로 돌린다.
-    적재만 sql_kbo/01_staging.sql — 완전한 시즌만 리그 평균을 만든다. 05–06(WAR·Total Zone)·사용자 지표·분석은 돌리지 않는다
+    적재만 sql_<리그>/01_staging.sql — 선수가 모인 시즌만 리그 평균을 만든다. 05–06(WAR·Total Zone)·사용자 지표·분석은 돌리지 않는다
     (수비·출전 포지션 기록이 없고, 분석은 MLB 기준값 대조로 짜여 있다).
+    KBO는 로컬 열람판 전용이다(MyKBO 약관). NPB는 재배포할 수 있는 자료(CC BY-SA)라 공개판 폴더에도 낼 수 있다.
     """
-    import kbo_checks  # noqa: PLC0415 — KBO 실행에서만 필요
+    league = args.league
+    name = league.upper()
+    if league == "kbo":
+        import kbo_checks as league_checks  # noqa: PLC0415 — 그 리그 실행에서만 필요
+        # 보강 시즌(core)은 타격 리그 평균이 없다 → 타격 통산은 모든 시즌이 full, 투구는 core 이상인 선수만
+        extra_sql, need = [PIPELINE_DIR / "sql_kbo" / "02b_batting_full_only.sql"], {"batting": "complete", "pitching": "core"}
+    else:
+        import npb_checks as league_checks  # noqa: PLC0415
+        extra_sql, need = [], {"batting": "core", "pitching": "core"}
 
-    kbo_dir = APP_DIR / "data" / "kbo"
-    out_dir = APP_DIR / "data" / "derived" / "kbo"
-    if args.public:
+    data_dir = APP_DIR / "data" / league
+    out_dir = APP_DIR / "data" / ("derived-public" if args.public else "derived") / league
+    if args.public and league == "kbo":
         print("공개판에는 KBO 기록을 싣지 않는다(MyKBO 약관: 재배포 금지) — docs/kbo-data.md")
         return 1
-    if not (kbo_dir / "Batting.csv").exists():
-        print(f"KBO 정규화 결과가 없습니다: {kbo_dir} — pipeline/kbo.py 를 먼저 실행하세요")
+    if not (data_dir / "Batting.csv").exists():
+        print(f"{name} 정규화 결과가 없습니다: {data_dir} — pipeline/{league}.py 를 먼저 실행하세요")
         return 1
 
-    db_path = PIPELINE_DIR / "build" / "kbo.duckdb"
+    db_path = PIPELINE_DIR / "build" / f"{league}.duckdb"
     db_path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(db_path))
-    print("[1/3] SQL 단계 (KBO)")
+    print(f"[1/3] SQL 단계 ({name})")
     stages = [
-        PIPELINE_DIR / "sql_kbo" / "01_staging.sql",
+        PIPELINE_DIR / f"sql_{league}" / "01_staging.sql",
         PIPELINE_DIR / "sql" / "02_league.sql",
-        PIPELINE_DIR / "sql_kbo" / "02b_batting_full_only.sql",   # 보강 시즌 타격 평균 지우기
+        *extra_sql,
         PIPELINE_DIR / "sql" / "03_batting_plus.sql",
         PIPELINE_DIR / "sql" / "04_pitching_plus.sql",
     ]
     for sql_file in stages:
         started = time.perf_counter()
-        con.execute(sql_file.read_text(encoding="utf-8").replace("{lahman}", kbo_dir.as_posix()))
+        con.execute(sql_file.read_text(encoding="utf-8").replace("{lahman}", data_dir.as_posix()))
         print(f"  ✓ {sql_file.parent.name}/{sql_file.name}  ({time.perf_counter() - started:.2f}s)")
 
-    print("[2/3] 검증 (KBO)")
-    if not kbo_checks.run_all(con, kbo_dir, allow_partial=args.allow_partial):
+    print(f"[2/3] 검증 ({name})")
+    if not league_checks.run_all(con, data_dir, allow_partial=args.allow_partial):
         print(f"\n검증 실패 — {out_dir.relative_to(APP_DIR).as_posix()} 는 갱신하지 않았습니다.")
         return 1
 
     if args.no_export:
         print("[3/3] 출력 생략 (--no-export)")
     else:
-        print("[3/3] 출력 (KBO)")
+        print(f"[3/3] 출력 ({name})")
         out_dir.mkdir(parents=True, exist_ok=True)
-        for name, query in EXPORTS.items():
+        for file, query in EXPORTS.items():
             # 통산 파생값은 리그 평균이 있는 시즌만으로 이뤄진 선수만 낸다 — 평균이 없는 시즌은 계산에서 빠지므로
-            # 그대로 두면 '통산'이 경력 일부만의 값이 된다(이대호 통산 OPS+가 2014년 이후 값이 되는 식).
-            # 타격은 모든 시즌이 full, 투구는 모든 시즌이 core 이상(보강 시즌도 투구 평균은 있다)
-            if name.endswith("_career.csv"):
-                src, need = ("batting", "complete") if name.startswith("batting") else ("pitching", "core")
+            # 그대로 두면 '통산'이 경력 일부만의 값이 된다(이대호 통산 OPS+가 2014년 이후 값이 되는 식)
+            if file.endswith("_career.csv"):
+                src = "batting" if file.startswith("batting") else "pitching"
                 query = query.replace(
                     "WHERE scope = 'career'",
                     f"WHERE scope = 'career' AND playerID NOT IN (SELECT playerID FROM {src} "
-                    f"WHERE yearID NOT IN (SELECT yearID FROM kbo_seasons WHERE {need}))",
+                    f"WHERE yearID NOT IN (SELECT yearID FROM {league}_seasons WHERE {need[src]}))",
                 )
-            copy_csv(con, query, out_dir / name)
+            copy_csv(con, query, out_dir / file)
         custom = out_dir / "custom"
         custom.mkdir(exist_ok=True)
-        (custom / "metrics.json").write_text("[]", encoding="utf-8")   # KBO는 사용자 지표 없음
-        edition = {"edition": "full", "league": "KBO", "savant": False, "fielding": "none",
+        (custom / "metrics.json").write_text("[]", encoding="utf-8")   # 사용자 지표 없음
+        edition = {"edition": "public" if args.public else "full", "league": name, "savant": False, "fielding": "none",
                    "splits": False, "retrosheet": False}
         (out_dir / "edition.json").write_text(json.dumps(edition, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"  → {(out_dir / 'edition.json').relative_to(APP_DIR).as_posix()}")
@@ -238,13 +246,13 @@ def main() -> int:
                         help="공개판: 외부 데이터(Savant·Chadwick)를 읽지 않고 data/derived-public 에 쓴다")
     parser.add_argument("--rebuild-pbp", action="store_true",
                         help="Retrosheet 계산 캐시(pipeline/build/pbp_cache)를 무시하고 다시 계산")
-    parser.add_argument("--league", choices=["mlb", "kbo"], default="mlb",
-                        help="kbo: data/kbo → data/derived/kbo (pipeline/kbo.py 를 먼저 실행, 로컬 열람판 전용)")
+    parser.add_argument("--league", choices=["mlb", "kbo", "npb"], default="mlb",
+                        help="kbo·npb: data/<리그> → data/derived/<리그> (pipeline/kbo.py·npb.py 를 먼저 실행. KBO는 로컬 열람판 전용)")
     parser.add_argument("--allow-partial", action="store_true",
-                        help="KBO 수집 중 시험용: 완전성·기준값 실패를 무시하고 출력한다")
+                        help="KBO·NPB 수집 중 시험용: 완전성·기준값 실패를 무시하고 출력한다")
     args = parser.parse_args()
-    if args.league == "kbo":
-        return run_kbo(args)
+    if args.league != "mlb":
+        return run_league(args)
 
     # 공개판은 출력 폴더를 따로 둔다 — 로컬 열람판(Savant 포함) 결과를 덮어쓰지 않도록
     global DERIVED_DIR, CUSTOM_DIR, ANALYSIS_DIR

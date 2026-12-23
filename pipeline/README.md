@@ -755,3 +755,14 @@ pipeline/.venv/Scripts/python -I pipeline/run.py --league kbo     # data/kbo →
 - 구원 레버리지 실측: Savant 투구 단위 데이터의 경기 상황(이닝·아웃·주자·점수차) + 레버리지 표로 gmLI 계산
 - Savant 투구 단위 데이터(필요한 분석이 생길 때, 캐시 + 느린 요청)
 
+## NPB (2026-12-23)
+
+KBO와 같은 흐름이다(`run.py`의 `run_league`가 둘을 함께 처리한다). 명령·범위·검산 결과는 `docs/npb.md`.
+
+| 단계 | 하는 일 |
+|---|---|
+| `fetch_npb.py` | 일본어 위키백과 선수 문서(MediaWiki API, 50개씩·5초 간격)·연도별 순위표 → `data/raw/jawiki`, Wikidata 연결표 → `data/raw/wikidata/npb_links.json`. 판 번호를 함께 남기고 `--refresh`는 바뀐 문서만 다시 받는다 |
+| `npb.py` | 성적 표 틀 해석 → 구단 계보로 NPB 행만 고름 → 행 안·통산·팀 승패·Lahman 대조 → `data/npb/*.csv`. 고친 칸과 어긋난 칸은 `Issues.csv` |
+| `kana_hangul.py` | 가나 읽기 → 한글 이름(외래어 표기법). 장모음과 이어진 모음(井上 이노우에 / 能見 노미)을 뒷말로 가른다 |
+| `run.py --league npb` | `sql_npb/01_staging.sql` + MLB와 같은 `sql/02–04` → OPS+·wOBA·wRC+·ERA+·FIP. 구장 보정 없음, 사용자 지표·분석·WAR 없음 |
+| `npb_checks.py` | 완전성(1957년~ 모두 full) · 무결성(리그 평균 OPS+ = 100 등) · 연도별 타이틀 수상자 = 우리 표의 리그 1위 · 알려진 기록 |

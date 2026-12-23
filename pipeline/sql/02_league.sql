@@ -53,10 +53,12 @@ GROUP BY ALL;
 --   MLB   : 19세기~현재의 백인 메이저리그 계열 7개 코드
 --   NEGRO : 그 외 (니그로리그·독립 클럽)
 --   KBO   : KBO 리그 (run.py --league kbo — 같은 DB에 MLB와 섞이지 않지만 이름은 제대로 둔다)
+--   NPB   : 일본프로야구 1리그 시대(JBL)·센트럴·퍼시픽 (run.py --league npb). 'PL'은 1890년 플레이어스 리그와 코드가 같아 연도로 가른다
 CREATE OR REPLACE TABLE league_group AS
 SELECT yearID, lgID,
-       CASE WHEN lgID IN ('NA', 'NL', 'AA', 'UA', 'PL', 'AL', 'FL') THEN 'MLB'
+       CASE WHEN lgID IN ('NA', 'NL', 'AA', 'UA', 'AL', 'FL') OR (lgID = 'PL' AND yearID = 1890) THEN 'MLB'
             WHEN lgID = 'KBO' THEN 'KBO'
+            WHEN lgID IN ('JBL', 'CL', 'PL') THEN 'NPB'
             ELSE 'NEGRO' END AS env
 FROM league_seasons;
 

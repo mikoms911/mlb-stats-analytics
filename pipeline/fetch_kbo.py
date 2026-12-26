@@ -6,6 +6,7 @@
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --players 1952  # 이 선수(MyKBO ID) 페이지만 다시 (쉼표로 여럿)
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --sitemap       # 사이트맵을 다시 받아 새 선수 찾기
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --teams         # 구단 시즌 성적 쪽(현 10개 구단 × 2014–)
+    pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --splits        # 구장별·구단 홈/원정별 합계 쪽(2014–, 26쪽)
 
 이용 조건 (docs/kbo-data.md, 2026-12-14 확인):
   MyKBO Stats 약관은 자동 도구(AI 에이전트 포함) 접근을 '본인의 개인적·비상업 용도'에 한해 허용한다.
@@ -24,6 +25,10 @@
   현 구단 ID의 연도 선택(2014–)으로 받는다. 연도 목록은 현 시즌 쪽의 선택 상자에서 읽는다.
   넥센(2014–18)·SK(2014–20) 시즌은 현 구단 쪽에도 성적이 없다 → 시즌 상대 전적표 /stats/matrix/<연도>도 받는다
   → data/raw/mykbo/matrix/<연도>.html.gz (kbo.py가 구단 쪽 성적과 모두 맞는 시즌에서만 빈 팀을 채운다)
+
+구장별·구단별 나눔 합계(--splits): /stats/park_splits/<연도> · /stats/team_splits/<연도>
+  → data/raw/mykbo/splits/park-<연도>.html.gz · team-<연도>.html.gz (2026-12-25 추가)
+  팀 득점·실점(선수 합과 달리 이적의 영향이 없다)과 홈/원정, 구장별 득점·안타·홈런이 있다. 해석은 kbo_splits.py
 
     pipeline/.venv/Scripts/python -I pipeline/fetch_kbo.py --links        # Wikidata 연결표만 (질의 1회)
 
@@ -51,6 +56,7 @@ RAW_DIR = APP_DIR / "data" / "raw" / "mykbo"
 PLAYER_DIR = RAW_DIR / "players"
 TEAM_DIR = RAW_DIR / "teams"
 MATRIX_DIR = RAW_DIR / "matrix"
+SPLIT_DIR = RAW_DIR / "splits"
 # 현 구단 MyKBO ID (두산·롯데·삼성·한화·KIA·LG·NC·KT·키움·SSG)
 CURRENT_TEAM_IDS = (1, 2, 3, 4, 5, 6, 9, 22, 23, 24)
 MISSING_FILE = RAW_DIR / "missing.txt"
@@ -260,6 +266,51 @@ def fetch_teams(refresh_latest: bool) -> int:
     return 0
 
 
+def fetch_splits(refresh_latest: bool) -> int:
+    """구장별(park)·구단별(team) 나눔 합계 쪽. 연도 목록은 화면의 선택 상자에서 읽는다"""
+    SPLIT_DIR.mkdir(parents=True, exist_ok=True)
+    got = 0
+
+    def get(url: str) -> bytes:
+        nonlocal got
+        if got:
+            time.sleep(CRAWL_DELAY)
+        body = fetch(url)
+        if body is None:
+            raise SystemExit(f"{url}: 없음(404) — 주소가 바뀌었는지 볼 것")
+        got += 1
+        return body
+
+    def selected(body: bytes) -> tuple[int | None, list[int]]:
+        text = body.decode("utf-8", "replace")
+        years = [int(y) for y in re.findall(r'<option[^>]*value="(\d{4})"', text)]
+        sel = re.search(r'<option selected[^>]*value="(\d{4})"|<option value="(\d{4})" selected', text)
+        return (int(sel.group(1) or sel.group(2)) if sel else None), years
+
+    for kind in ("park", "team"):
+        cached = sorted(SPLIT_DIR.glob(f"{kind}-*.html.gz"))
+        if cached and not refresh_latest:
+            body = gzip.decompress(cached[-1].read_bytes())
+        else:
+            body = get(f"{BASE}/stats/{kind}_splits")
+        latest, years = selected(body)
+        if latest is None or not years:
+            raise SystemExit(f"{kind}_splits 쪽에서 연도 선택 상자를 찾지 못했다 — 화면 구조가 바뀌었는지 볼 것")
+        if refresh_latest or not (SPLIT_DIR / f"{kind}-{latest}.html.gz").exists():
+            (SPLIT_DIR / f"{kind}-{latest}.html.gz").write_bytes(gzip.compress(body))
+        for year in years:
+            path = SPLIT_DIR / f"{kind}-{year}.html.gz"
+            if path.exists():
+                continue
+            page = get(f"{BASE}/stats/{kind}_splits/{year}")
+            if selected(page)[0] != year:
+                raise SystemExit(f"{kind}_splits {year} 요청에 다른 시즌 쪽이 왔다 — 주소 규칙이 바뀌었는지 볼 것")
+            path.write_bytes(gzip.compress(page))
+        print(f"  {kind}: {min(years)}–{max(years)}")
+    print(f"나눔 합계 쪽 {got}개 새로 받음 → {SPLIT_DIR.relative_to(APP_DIR).as_posix()}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--limit", type=int, default=0, help="이번에 받을 최대 쪽 수 (시험용)")
@@ -268,12 +319,15 @@ def main() -> int:
     ap.add_argument("--players", default="", help="이 선수(MyKBO ID, 쉼표로 여럿) 페이지만 다시 받는다")
     ap.add_argument("--links", action="store_true", help="Wikidata 연결표(KBO ID ↔ bbref ID)만 받는다")
     ap.add_argument("--teams", action="store_true", help="구단 시즌 성적 쪽·시즌 상대 전적표만 받는다(현 10개 구단 × 2014–)")
-    ap.add_argument("--refresh-latest", action="store_true", help="--teams 와 함께: 최신 시즌 쪽을 다시 받는다")
+    ap.add_argument("--splits", action="store_true", help="구장별·구단 홈/원정별 합계 쪽만 받는다(2014–)")
+    ap.add_argument("--refresh-latest", action="store_true", help="--teams·--splits 와 함께: 최신 시즌 쪽을 다시 받는다")
     args = ap.parse_args()
     if args.links:
         return fetch_links()
     if args.teams:
         return fetch_teams(args.refresh_latest)
+    if args.splits:
+        return fetch_splits(args.refresh_latest)
 
     PLAYER_DIR.mkdir(parents=True, exist_ok=True)
     if args.sitemap or not SITEMAP_FILE.exists():

@@ -644,7 +644,7 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py   # data/raw/retro
 - `milestones.py`: 현역 타자의 남은 경력 추첨. 표 `mile_next`·`mile_dist`·`mile_test`·`mile_age`(노장 출전 보정 계수), 캐시 `pipeline/build/milestone_cache`(계산 약 30초, 캐시되면 0초)
 - `forecast.py`: 예측 백테스트(2026-12-26). 경기 승패·팀 승수·선수 다음 시즌을 해마다 그 전 기록만으로 예측해 채점한다. 표 `fc_game`·`fc_signal`·`fc_team`·`fc_player`·`fc_board`(로컬판은 `fc_statcast`도),
   캐시 `pipeline/build/forecast_cache`(계산 약 40초). numpy를 쓴다(`requirements.txt`). 타석 기록이 없으면 선수 예측만 만든다. 채점 규칙·결과는 `docs/forecast.md`,
-  재료 계산을 고치면 `forecast.py --leak-test`
+  재료 계산을 고치면 `forecast.py --leak-test`. 새 시즌을 Lahman보다 먼저 채점할 때는 `score_new_season.py`
 - `projection.py`·`milestones.py`는 표준 라이브러리만 쓴다. 파이썬에서 만든 많은 행은 `_bulk`(임시 CSV)로 넣는다 — `executemany`는 수십만 행에서 너무 느리다
 
 ## 성능 정리 (2026-12-14)

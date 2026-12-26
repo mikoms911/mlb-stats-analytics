@@ -98,7 +98,7 @@ NPB(`/npb`)는 `fetch_npb.py`(일본어 위키백과·Wikidata → `data/raw/jaw
 베이지안 분석(표본 크기·4월 성적·클러치·좌우·다음 시즌 예측·통산 기록 도달 확률)의 모형·채점 결과·함정은 `docs/bayes.md` —
 **`projection.py`·`milestones.py`를 고치기 전에 읽을 것**(도달 확률은 확인용 시점을 모두 써 버렸다 — 2026년 이후 기록으로만 다시 확인할 수 있다).
 예측 백테스트(경기 승패·팀 승수·선수 다음 시즌, `pipeline/forecast.py`)의 채점 규칙·결과·버린 재료는 `docs/forecast.md` — **`forecast.py`를 고치기 전에 읽을 것**.
-남겨 둔 2015–2025년은 2026-12-26에 이미 열었다. 그 결과를 보고 고치면 시험이 아니게 되고, 재료 계산을 고치면 `forecast.py --leak-test`로 미래 정보가 새는지 확인한다.
+남겨 둔 2015–2025년과 2026년(경기·팀)은 2026-12-26에 이미 열었다. 그 결과를 보고 고치면 시험이 아니게 되고, 재료 계산을 고치면 `forecast.py --leak-test`로 미래 정보가 새는지 확인한다.
 
 - `lahman.ts`·`derived.ts`·`leaders.ts`는 **폴더를 받는 공장 함수**(`createRecordSource`·`createDerivedSource`·`createLeaderSource`)다.
   파일 아래의 이름 붙은 함수(`getPlayerBio` 등)는 MLB 한 벌을 그대로 내보낸 것 → MLB 화면 코드는 그대로 쓴다.

@@ -98,6 +98,8 @@ ANALYSIS_CELLS = [
     ("/analysis/forecast_board", 0, "채점 수", "25,190"),
     ("/analysis/forecast_board", 2, "견준 방법", "마르셀"),
     ("/analysis/forecast_board", 2, "줄인 오차", "7.0%"),
+    ("/analysis/forecast_board?view=new", 0, "이 사이트의 오차", "680.6"),  # 2026년 시험 (reference/forecast_new_season.csv)
+    ("/analysis/forecast_board?view=new", 1, "이 사이트의 오차", "8.7"),
     ("/analysis/game_forecast", 0, "연도", "2025"),
     ("/analysis/game_forecast", 3, "이 사이트", "60.0%"),                 # 2022년
     ("/analysis/game_calibration", 0, "실제 승률", "52.5%"),

@@ -1,0 +1,153 @@
+{
+  "id": "forecast_board",
+  "order": 1,
+  "topic": "예측",
+  "headline": "scored",
+  "title": "예측 성적표 — 과거로 돌아가 다시 맞혀 보면",
+  "summary": "경기 승패·팀 승률·선수 성적·출전 시간을 해마다 그 전 기록만으로 예측하고 실제와 견줬다. 흔한 예측 방법보다 얼마나 나은가",
+  "description": "예측을 평가하는 가장 확실한 방법은 과거로 돌아가 다시 맞혀 보는 것이다(백테스트). 어떤 해를 예측할 때는 그 전 해까지의 기록만 쓰고, 계산식의 계수도 그 전 해들로만 다시 맞췄다. 1965–2014년은 모형을 고르는 데 썼고, 2015–2025년은 모형을 다 정할 때까지 열어 보지 않다가 한 번만 채점했다. 그래서 '남겨 둔 기간'의 성적이 진짜 실력에 가깝다. 견준 방법은 과제마다 널리 쓰이는 단순한 방법이다: 경기는 Elo 점수, 팀은 작년 승률(평균 쪽으로 당김), 선수 성적은 톰 탱고의 마르셀, 출전 시간은 '작년 그대로'와 마르셀 가운데 더 나은 쪽. '줄인 오차'는 그 방법보다 제곱오차(경기는 로그 손실)를 얼마나 줄였는지다. 경기 승패의 숫자가 작은 것은 야구 한 경기가 대부분 운이기 때문이다. 95% 구간은 해를 통째로 다시 뽑아 구했다.",
+  "grain": "category",
+  "sql": "forecast_board.sql",
+  "requires": [
+    "pbp"
+  ],
+  "columns": [
+    {
+      "key": "n",
+      "label": "채점 수",
+      "format": "int",
+      "description": "경기 · 팀 시즌 · 선수 시즌"
+    },
+    {
+      "key": "rival_name",
+      "label": "견준 방법",
+      "format": "text"
+    },
+    {
+      "key": "unit",
+      "label": "오차 단위",
+      "format": "text"
+    },
+    {
+      "key": "err_naive",
+      "label": "단순 기준",
+      "format": "dec1",
+      "description": "경기는 홈 승률만, 팀은 모두 5할, 선수 성적은 리그 평균, 출전은 모두 평균만큼"
+    },
+    {
+      "key": "err_rival",
+      "label": "견준 방법의 오차",
+      "format": "dec1"
+    },
+    {
+      "key": "err_ours",
+      "label": "이 사이트의 오차",
+      "format": "dec1",
+      "description": "작을수록 좋다"
+    },
+    {
+      "key": "gain",
+      "label": "줄인 오차",
+      "format": "pct",
+      "description": "견준 방법보다 제곱오차(경기는 로그 손실)를 줄인 비율"
+    },
+    {
+      "key": "gain_lo",
+      "label": "95% 아래",
+      "format": "pct"
+    },
+    {
+      "key": "gain_hi",
+      "label": "95% 위",
+      "format": "pct"
+    },
+    {
+      "key": "years_won",
+      "label": "이긴 해",
+      "format": "int",
+      "description": "견준 방법보다 정확했던 해의 수"
+    },
+    {
+      "key": "years",
+      "label": "채점한 해",
+      "format": "int"
+    },
+    {
+      "key": "cover80",
+      "label": "80% 범위 적중",
+      "format": "pct",
+      "description": "함께 낸 80% 범위에 실제 값이 든 비율. 80%에 가까울수록 좋다"
+    }
+  ],
+  "views": [
+    {
+      "id": "final",
+      "label": "남겨 둔 기간 (2015–2025)",
+      "where": "period = 'final'",
+      "order_by": "ord",
+      "limit": 20
+    },
+    {
+      "id": "dev",
+      "label": "모형을 고른 기간 (–2014)",
+      "where": "period = 'dev'",
+      "order_by": "ord",
+      "limit": 20,
+      "description": "경기·팀은 1965년부터, 선수는 1970년부터"
+    }
+  ],
+  "stats": [
+    {
+      "key": "scored",
+      "label": "채점한 예측",
+      "format": "int",
+      "description": "두 기간, 여섯 과제",
+      "sql": "SELECT SUM(n) FROM fc_board WHERE period <> 'new'"
+    },
+    {
+      "key": "won",
+      "label": "견준 방법을 이긴 과제 (6개 중)",
+      "format": "int",
+      "description": "남겨 둔 기간",
+      "sql": "SELECT COUNT(*) FROM fc_board WHERE period = 'final' AND gain > 0"
+    },
+    {
+      "key": "games",
+      "label": "경기 승패 적중",
+      "format": "pct",
+      "description": "남겨 둔 기간. 홈 팀만 찍으면 53.3%",
+      "sql": "SELECT AVG(((p_ours > 0.5) = (home_win = 1))::INTEGER) FROM fc_game WHERE yearID BETWEEN 2015 AND 2025"
+    },
+    {
+      "key": "team",
+      "label": "팀 승수 오차 (162경기)",
+      "format": "dec1",
+      "description": "남겨 둔 기간. 운만으로도 6.8승은 빗나간다",
+      "sql": "SELECT err_ours FROM fc_board WHERE task = 'team' AND period = 'final'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "마르셀을 옳게 재현했다 — 원문 예제로 검사한 projection_score 의 마르셀과 같은 값(타자 wRC+, 2004년 이후 — 그 표는 2001년 기록부터 쓴다)",
+      "sql": "SELECT f.playerID, f.yearID, f.marcel, m.rate FROM fc_player f JOIN marcel m ON m.role = f.role AND m.stat = 'wrc' AND m.playerID = f.playerID AND m.yearID = f.yearID WHERE f.role = '타자' AND f.yearID >= 2004 AND f.exp IS NOT NULL AND ABS(f.marcel - m.rate) > 0.01"
+    },
+    {
+      "reference": true,
+      "description": "경기 예측의 정확도가 공개 논문의 범위 안 — Choe·Ramdas(2023, arXiv 2110.00115): 2010–2019년 '반반' 대비 브라이어 점수 개선이 FiveThirtyEight .006–.009, 베팅 시장 배당 .007–.011. 시장보다 크게 좋으면 미래 정보가 샌 것이다",
+      "sql": "SELECT v FROM (SELECT 0.25 - AVG((p_ours - home_win) ** 2) AS v FROM fc_game WHERE yearID BETWEEN 2010 AND 2019) WHERE v NOT BETWEEN 0.006 AND 0.011"
+    },
+    {
+      "description": "어느 과제도 단순 기준보다 나쁘지 않다",
+      "sql": "SELECT task, period FROM fc_board WHERE err_ours >= err_naive AND period <> 'new'"
+    },
+    {
+      "description": "80% 범위 적중 72–87%",
+      "sql": "SELECT task, period, cover80 FROM fc_board WHERE period <> 'new' AND cover80 NOT BETWEEN 0.72 AND 0.87"
+    },
+    {
+      "description": "해마다 정규 시즌 경기의 99% 이상을 예측했다 (무승부 제외)",
+      "sql": "SELECT f.yearID, f.n, t.g FROM (SELECT yearID, COUNT(*) AS n FROM fc_game GROUP BY 1) f JOIN (SELECT yearID, SUM(W + L) / 2.0 AS g FROM teams WHERE lgID IN ('AL', 'NL') GROUP BY 1) t USING (yearID) WHERE f.n < 0.99 * t.g OR f.n > 1.001 * t.g"
+    }
+  ]
+}

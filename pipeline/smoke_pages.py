@@ -90,7 +90,21 @@ ANALYSIS_CELLS = [
     ("/analysis/next_season_bat", 0, "선수", "Aaron Judge"),
     ("/analysis/next_season_bat", 2, "선수", "Shohei Ohtani"),            # 이도류가 타자 자료에서 빠지지 않는다
     ("/analysis/next_season_bat", 2, "지난 홈런", "55"),
-    ("/analysis/next_season_pit?view=starter", 0, "지난 이닝", "112.7"),  # 커쇼 (2025년 뒤 은퇴 — 모형은 모른다)
+    ("/analysis/next_season_bat?view=hr", 0, "선수", "Shohei Ohtani"),    # 예상 타석까지 곱한 홈런
+    ("/analysis/next_season_pit?view=starter", 0, "선수", "Paul Skenes"),
+    ("/analysis/next_season_pit?view=starter", 0, "지난 이닝", "187.7"),
+    # 예측 백테스트 (docs/forecast.md) — 모형 코드가 바뀌면 이 값도 바뀐다. 바꾼 이유를 문서에 남길 것
+    ("/analysis/forecast_board", 0, "구분", "경기 승패"),
+    ("/analysis/forecast_board", 0, "채점 수", "25,190"),
+    ("/analysis/forecast_board", 2, "견준 방법", "마르셀"),
+    ("/analysis/forecast_board", 2, "줄인 오차", "7.0%"),
+    ("/analysis/game_forecast", 0, "연도", "2025"),
+    ("/analysis/game_forecast", 3, "이 사이트", "60.0%"),                 # 2022년
+    ("/analysis/game_calibration", 0, "실제 승률", "52.5%"),
+    ("/analysis/forecast_signals", 0, "구분", "투수 (선발과 구원진)"),
+    ("/analysis/forecast_signals?view=unused", 0, "판정", "보탬 없음"),
+    ("/analysis/team_forecast?view=over", 0, "팀", "Seattle Mariners"),   # 2001년 116승
+    ("/analysis/team_forecast?view=over", 0, "실제 승", "116"),
     ("/analysis/projection_score", 0, "구분", "타자 wRC+"),
     ("/analysis/projection_score", 0, "마르셀", "77.8%"),
     ("/analysis/milestone_hr", 0, "선수", "Aaron Judge"),
@@ -109,6 +123,8 @@ SAVANT_ANALYSIS_CELLS = [
     ("/analysis/arm_slot_compare", 0, "구분", "언더핸드"),
     ("/analysis/arm_slot_compare", 0, "ERA+", "133"),
     ("/analysis/arm_slot_compare", 3, "선발 비율", "26.8%"),              # 스리쿼터·오버핸드
+    ("/analysis/forecast_statcast", 0, "선수", "Oneil Cruz"),              # 기대보다 못 친 타자
+    ("/analysis/forecast_statcast", 0, "구분", "타자"),
     ("/analysis/arm_slot_pitchers?view=starters", 0, "선수", "Luis Castillo"),  # 2023 33선발 197이닝 — 선발 사이드암
 ]
 

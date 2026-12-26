@@ -29,8 +29,10 @@ export function formatAnalysisValue(raw: string | number | null, format: Analysi
       return formatRate2(v);
     case "avg":
       return formatAvg(v);
-    case "pct":
-      return `${(v * 100).toFixed(1)}%`;
+    case "pct": {
+      const p = (v * 100).toFixed(1);
+      return `${p === "-0.0" ? "0.0" : p}%`;   // 반올림하면 0이 되는 작은 음수
+    }
     case "pctp": {
       // 비율끼리의 차이(0.025 → +2.5%p). 반올림해 0이면 부호 없이
       const p = Math.round(v * 1000) / 10;

@@ -25,6 +25,7 @@ sys.path.insert(0, str(PIPELINE_DIR))
 import analyses  # noqa: E402
 import checks  # noqa: E402
 import external  # noqa: E402
+import forecast  # noqa: E402
 import metrics  # noqa: E402
 import milestones  # noqa: E402
 import pbp  # noqa: E402
@@ -303,6 +304,11 @@ def main() -> int:
     source = milestones.build(con)
     print(f"  ✓ 예측 모형: 다음 시즌 · 통산 기록 도달 확률  ({source} {time.perf_counter() - started:.1f}s)")
 
+    # 예측 백테스트: 경기 승패·팀 승률·선수 다음 시즌 (docs/forecast.md). 경기·팀은 Retrosheet 가 있어야 한다
+    started = time.perf_counter()
+    source = forecast.build(con, with_games=has_pbp)
+    print(f"  ✓ 예측 백테스트: 경기 · 팀 · 선수  ({source} {time.perf_counter() - started:.1f}s)")
+
     # KBO 기록(로컬 열람판 + run.py --league kbo 출력이 있을 때만) → KBO·MLB 비교 분석(requires: kbo)
     if not args.public and load_kbo_for_analyses(con):
         available = available | {"kbo"}
@@ -320,6 +326,9 @@ def main() -> int:
         metrics.build(con, d)
         defs.append(d)
         print(f"  ✓ metrics/{d.id}  ({time.perf_counter() - started:.2f}s)")
+
+    if {"savant_bat", "savant_pit"} <= available:       # 사용자 지표(savant)가 만든 표를 쓴다
+        forecast.statcast_table(con)
 
     analysis_defs = []
     for a in analyses.load_defs():

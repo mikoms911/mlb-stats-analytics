@@ -1,0 +1,136 @@
+{
+  "id": "team_forecast",
+  "order": 5,
+  "topic": "예측",
+  "headline": "err",
+  "title": "개막 열흘이면 시즌이 보이나 — 팀 승수 예측",
+  "summary": "개막 10경기의 선발 명단과 선수 평가로 시즌 승수를 예상한다. 1965년 이후 가장 크게 빗나간 팀은 어디였나",
+  "description": "팀마다 개막 뒤 10경기에 누가 나왔는지를 보고, 그 선수들의 실력 평가와 팀 전적으로 남은 시즌의 승률을 예측했다. 예상 승수 = 첫 10경기의 실제 승수 + 예측 승률 × 남은 경기. 이적·신인·개막 부상은 명단에 드러나지만 그 뒤의 트레이드와 부상은 모른다. 실력을 완벽히 알아도 운 때문에 162경기에 7승쯤은 빗나간다. 단축 시즌(1981·1994·1995·2020년)은 경기 수가 적어 승수 차이가 작게 나온다.",
+  "grain": "team_season",
+  "sql": "team_forecast.sql",
+  "requires": [
+    "pbp"
+  ],
+  "columns": [
+    {
+      "key": "exp_w",
+      "label": "예상 승",
+      "format": "dec1"
+    },
+    {
+      "key": "w_lo",
+      "label": "80% 아래",
+      "format": "dec1"
+    },
+    {
+      "key": "w_hi",
+      "label": "80% 위",
+      "format": "dec1"
+    },
+    {
+      "key": "W",
+      "label": "실제 승",
+      "format": "int"
+    },
+    {
+      "key": "diff",
+      "label": "실제 − 예상",
+      "format": "signed1"
+    },
+    {
+      "key": "w10",
+      "label": "첫 10경기 승",
+      "format": "int"
+    },
+    {
+      "key": "exp_wpct",
+      "label": "예측 승률",
+      "format": "avg",
+      "description": "남은 경기"
+    },
+    {
+      "key": "last_wpct",
+      "label": "작년 승률",
+      "format": "avg"
+    }
+  ],
+  "views": [
+    {
+      "id": "latest",
+      "label": "가장 최근 시즌",
+      "where": "yearID = (SELECT MAX(yearID) FROM analysis_team_forecast)",
+      "order_by": "exp_w DESC",
+      "limit": 40
+    },
+    {
+      "id": "over",
+      "label": "예상을 뛰어넘은 팀",
+      "order_by": "diff DESC",
+      "limit": 50
+    },
+    {
+      "id": "under",
+      "label": "기대에 못 미친 팀",
+      "order_by": "diff",
+      "limit": 50
+    },
+    {
+      "id": "final",
+      "label": "남겨 둔 기간 (2015–2025)",
+      "where": "yearID BETWEEN 2015 AND 2025",
+      "order_by": "ABS(diff) DESC",
+      "limit": 100,
+      "description": "크게 빗나간 순"
+    }
+  ],
+  "stats": [
+    {
+      "key": "err",
+      "label": "승수 오차 (162경기)",
+      "format": "dec1",
+      "description": "2015–2025, 제곱평균제곱근",
+      "sql": "SELECT err_ours FROM fc_board WHERE task = 'team' AND period = 'final'"
+    },
+    {
+      "key": "last",
+      "label": "작년 승률로 예측할 때",
+      "format": "dec1",
+      "sql": "SELECT err_rival FROM fc_board WHERE task = 'team' AND period = 'final'"
+    },
+    {
+      "key": "half",
+      "label": "모두 5할로 볼 때",
+      "format": "dec1",
+      "sql": "SELECT err_naive FROM fc_board WHERE task = 'team' AND period = 'final'"
+    },
+    {
+      "key": "luck",
+      "label": "운만으로 생기는 오차",
+      "format": "dec1",
+      "description": "실력을 정확히 알아도 빗나가는 크기",
+      "sql": "SELECT 162 * SQRT(SUM(0.25) / SUM(n_rest)) FROM fc_team WHERE yearID BETWEEN 2015 AND 2025"
+    },
+    {
+      "key": "cover",
+      "label": "80% 범위 적중",
+      "format": "pct",
+      "description": "2015–2025",
+      "sql": "SELECT cover80 FROM fc_board WHERE task = 'team' AND period = 'final'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "알려진 승수 — 2001 매리너스 116 · 1998 양키스 114 · 2024 화이트삭스 41 · 2025 로키스 43",
+      "sql": "SELECT * FROM (VALUES (2001, 'SEA', 116), (1998, 'NYA', 114), (2024, 'CHA', 41), (2025, 'COL', 43)) r(y, t, w) WHERE NOT EXISTS (SELECT 1 FROM analysis_team_forecast a WHERE a.yearID = r.y AND a.teamID = r.t AND a.W = r.w)"
+    },
+    {
+      "description": "경기에서 센 승수가 Lahman 승수와 2승 안에서 같다",
+      "sql": "SELECT yearID, teamID, W, w_count FROM analysis_team_forecast WHERE ABS(W - w_count) > 2"
+    },
+    {
+      "description": "해마다 예상 승수의 평균이 실제 평균과 1승 안에서 같다",
+      "sql": "SELECT yearID, AVG(diff) AS d FROM analysis_team_forecast GROUP BY 1 HAVING ABS(d) > 1"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "id": "forecast_signals",
+  "order": 4,
+  "topic": "예측",
+  "headline": "shrink",
+  "title": "무엇이 승패를 예측하나 — 분석 결과를 재료로 넣어 본 시험",
+  "summary": "홈 이점·좌우 상대·상승세·휴식일… 이 사이트의 분석이 다룬 요인을 하나씩 넣고 빼며 예측이 정말 나아지는지 쟀다",
+  "description": "흥미로운 사실과 예측에 쓸모 있는 사실은 다르다. 모형에 든 재료는 하나씩 빼 보고, 넣지 않은 재료는 하나씩 더해 보며 예측이 얼마나 달라지는지 쟀다. 값은 '반반으로 찍기보다 나아진 정도' 전체에서 그 재료가 혼자 맡은 몫이다. 재료끼리 겹치는 부분은 어느 쪽에도 안 잡히므로 합이 100%가 되지 않는다(타선을 빼면 팀 전적이 대신한다). 판정은 채점 전에 정한 규칙이다: 고른 기간의 95% 구간이 0보다 크고 남겨 둔 기간에도 보탬이 되면 '확인됨', 모형에는 있지만 고른 기간의 구간이 0에 걸치면 '흐릿함', 넣지 않은 재료가 0에 걸치면 '보탬 없음'. 보탬이 없다는 것은 그 요인이 없다는 뜻이 아니라, 이미 넣은 재료 위에 더해지는 것이 없다는 뜻이다.",
+  "grain": "category",
+  "sql": "forecast_signals.sql",
+  "requires": [
+    "pbp"
+  ],
+  "columns": [
+    {
+      "key": "used",
+      "label": "모형에 있음",
+      "format": "flag"
+    },
+    {
+      "key": "share_dev",
+      "label": "몫 (–2014)",
+      "format": "pct",
+      "description": "모형을 고른 기간"
+    },
+    {
+      "key": "share_final",
+      "label": "몫 (2015–)",
+      "format": "pct",
+      "description": "남겨 둔 기간"
+    },
+    {
+      "key": "won_dev",
+      "label": "도움 된 해 (50년 중)",
+      "format": "int"
+    },
+    {
+      "key": "won_final",
+      "label": "도움 된 해 (11년 중)",
+      "format": "int"
+    },
+    {
+      "key": "verdict",
+      "label": "판정",
+      "format": "text"
+    },
+    {
+      "key": "related",
+      "label": "관련 분석",
+      "format": "text"
+    }
+  ],
+  "views": [
+    {
+      "id": "all",
+      "label": "전체",
+      "order_by": "share_final DESC",
+      "limit": 30
+    },
+    {
+      "id": "unused",
+      "label": "보탬이 없던 재료",
+      "where": "used = 0",
+      "order_by": "ord",
+      "limit": 30
+    }
+  ],
+  "stats": [
+    {
+      "key": "shrink",
+      "label": "표본 크기 보정이 맡은 몫",
+      "format": "pct",
+      "description": "남겨 둔 기간. 적은 기록을 평균 쪽으로 당기지 않으면 잃는 정확도",
+      "sql": "SELECT share_final FROM analysis_forecast_signals WHERE signal = 'shrink'"
+    },
+    {
+      "key": "staff",
+      "label": "투수가 맡은 몫",
+      "format": "pct",
+      "sql": "SELECT share_final FROM analysis_forecast_signals WHERE signal = 'staff'"
+    },
+    {
+      "key": "line",
+      "label": "타선이 맡은 몫",
+      "format": "pct",
+      "sql": "SELECT share_final FROM analysis_forecast_signals WHERE signal = 'line'"
+    },
+    {
+      "key": "form",
+      "label": "상승세가 맡은 몫",
+      "format": "pct",
+      "sql": "SELECT share_final FROM analysis_forecast_signals WHERE signal = 'form'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "공개된 사실과 맞는 방향 — 홈 이점과 선발·구원 투수는 어느 기간에도 분명한 보탬이다(95% 구간이 0보다 크다)",
+      "sql": "SELECT signal, period FROM fc_signal WHERE signal IN ('home', 'staff') AND period <> 'new' AND NOT lo > 0"
+    },
+    {
+      "description": "재료 하나의 몫이 −2~40% 안",
+      "sql": "SELECT category FROM analysis_forecast_signals WHERE share_dev NOT BETWEEN -0.02 AND 0.4 OR share_final NOT BETWEEN -0.02 AND 0.4"
+    }
+  ]
+}

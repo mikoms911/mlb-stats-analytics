@@ -84,17 +84,17 @@ def venv_python() -> Path:
 
 
 def duckdb_hint() -> None:
-    """duckdb 를 못 찾았을 때 — 원인과 이 저장소의 절대경로 명령을 그대로 보여 준다."""
+    """duckdb·numpy 를 못 찾았을 때 — 원인과 이 저장소의 절대경로 명령을 그대로 보여 준다."""
     in_venv = sys.prefix != sys.base_prefix
     py, req, me = venv_python(), PIPELINE_DIR / "requirements.txt", Path(__file__).resolve()
-    print(f"  ✗ duckdb 를 찾지 못했습니다. 지금 실행한 python: {sys.executable}")
+    print(f"  ✗ duckdb·numpy 를 찾지 못했습니다. 지금 실행한 python: {sys.executable}")
     if in_venv:
-        print("    이 가상환경에 duckdb가 설치돼 있지 않습니다. 설치:")
+        print("    이 가상환경에 duckdb·numpy가 설치돼 있지 않습니다. 설치:")
         print(f"      {sys.executable} -m pip install -r {req}")
         return
     print("    가상환경이 아니라 시스템 python으로 실행했습니다. -I(격리) 모드는 사용자 설치 패키지")
     print("    (pip가 'Defaulting to user installation'으로 깐 것, AppData\\Roaming\\Python 등)를 보지 않아서")
-    print("    duckdb가 깔려 있어도 안 보입니다. 파이프라인 단계도 -I로 돌기 때문에 가상환경으로 실행해야 합니다.")
+    print("    깔려 있어도 안 보입니다. 파이프라인 단계도 -I로 돌기 때문에 가상환경으로 실행해야 합니다.")
     if not py.is_file():
         print("    1) 가상환경 만들기(처음 한 번):")
         print(f"      {sys.executable} -m venv {VENV_DIR}")
@@ -123,6 +123,7 @@ def main() -> int:
 
     try:
         import duckdb  # noqa: F401
+        import numpy  # noqa: F401
     except ImportError:
         duckdb_hint()
         return 1

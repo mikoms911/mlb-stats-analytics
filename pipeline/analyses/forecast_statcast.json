@@ -1,0 +1,125 @@
+{
+  "id": "forecast_statcast",
+  "order": 8,
+  "topic": "예측",
+  "headline": "gain_bat",
+  "title": "타구의 질은 다음 시즌을 더 잘 알려 주나 — Statcast를 보탠 예측",
+  "summary": "결과(기록)만 쓴 예측에 지난해 타구 속도·각도로 본 기대 성적을 보태면 얼마나 정확해지는지 재고, 다음 시즌 예상이 어떻게 달라지는지 본다",
+  "description": "기본 예측은 삼진·볼넷·홈런·안타 같은 결과만 쓴다. 여기에 지난 시즌의 Statcast 값을 보탰다. 타자는 '타구의 질로 본 기대 wOBA − 실제 wOBA', 배럴 비율, 주력이고, 투수는 '기대 평균자책점 − 실제', 허용한 배럴 비율과 기대 wOBA다. 기대보다 못 친 타자는 올리고 잘 친 타자는 내린다. 재료와 계산식은 채점 전에 정했고 결과를 보고 고치지 않았다. Statcast는 2015년부터라 2019–2025년 일곱 해만 채점할 수 있다. 줄어든 오차는 작지만 95% 구간이 0보다 크다. Baseball Savant 자료를 쓰므로 로컬 열람판에만 있다.",
+  "grain": "player_career",
+  "sql": "forecast_statcast.sql",
+  "requires": [
+    "savant_bat",
+    "savant_pit"
+  ],
+  "columns": [
+    {
+      "key": "kind",
+      "label": "구분",
+      "format": "text"
+    },
+    {
+      "key": "base",
+      "label": "기본 예상",
+      "format": "dec1",
+      "description": "타자 wRC+ · 투수 ERA+"
+    },
+    {
+      "key": "adj",
+      "label": "Statcast 반영",
+      "format": "dec1"
+    },
+    {
+      "key": "change",
+      "label": "차이",
+      "format": "signed1",
+      "description": "+면 Statcast가 더 좋게 본다"
+    },
+    {
+      "key": "gap",
+      "label": "기대 − 실제",
+      "format": "signed1",
+      "description": "타자는 wOBA × 1000, 투수는 평균자책점 × 100 (리그 평균을 뺀 값)"
+    },
+    {
+      "key": "barrel",
+      "label": "배럴 비율",
+      "format": "pct",
+      "description": "타구 가운데 배럴. 투수는 허용한 비율"
+    },
+    {
+      "key": "last_n",
+      "label": "지난 타석·이닝",
+      "format": "int"
+    }
+  ],
+  "views": [
+    {
+      "id": "bat_up",
+      "label": "타자: 더 좋게 본 선수",
+      "where": "kind = '타자' AND last_n >= 300",
+      "order_by": "change DESC",
+      "limit": 40
+    },
+    {
+      "id": "bat_down",
+      "label": "타자: 더 나쁘게 본 선수",
+      "where": "kind = '타자' AND last_n >= 300",
+      "order_by": "change",
+      "limit": 40
+    },
+    {
+      "id": "pit_up",
+      "label": "투수: 더 좋게 본 선수",
+      "where": "kind = '투수' AND last_n >= 60",
+      "order_by": "change DESC",
+      "limit": 40
+    },
+    {
+      "id": "pit_down",
+      "label": "투수: 더 나쁘게 본 선수",
+      "where": "kind = '투수' AND last_n >= 60",
+      "order_by": "change",
+      "limit": 40
+    }
+  ],
+  "stats": [
+    {
+      "key": "gain_bat",
+      "label": "타자 예측의 제곱오차 감소",
+      "format": "pct",
+      "description": "2019–2025 채점",
+      "sql": "SELECT 1 - SUM(n_act * (act - adj) ** 2) / SUM(n_act * (act - base) ** 2) FROM fc_statcast WHERE role = '타자' AND act IS NOT NULL"
+    },
+    {
+      "key": "gain_pit",
+      "label": "투수 예측의 제곱오차 감소",
+      "format": "pct",
+      "description": "2019–2025 채점",
+      "sql": "SELECT 1 - SUM(n_act * (act - adj) ** 2) / SUM(n_act * (act - base) ** 2) FROM fc_statcast WHERE role = '투수' AND act IS NOT NULL"
+    },
+    {
+      "key": "years",
+      "label": "더 정확했던 해 (타자, 7년 중)",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM (SELECT yearID FROM fc_statcast WHERE role = '타자' AND act IS NOT NULL GROUP BY 1 HAVING SUM(n_act * (act - adj) ** 2) < SUM(n_act * (act - base) ** 2))"
+    },
+    {
+      "key": "n",
+      "label": "채점한 선수 시즌",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM fc_statcast WHERE act IS NOT NULL AND n_act > 0"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "Savant 리더보드 값과 같다 — 2024년 기대 wOBA 저지 .479 · 소토 .464 · 오타니 .444",
+      "sql": "SELECT * FROM (VALUES ('judgeaa01', 0.479), ('sotoju01', 0.464), ('ohtansh01', 0.444)) r(p, v) WHERE NOT EXISTS (SELECT 1 FROM savant_batting_stint s WHERE s.playerID = r.p AND s.yearID = 2024 GROUP BY s.playerID HAVING ROUND(SUM(xw_n) / SUM(xw_d), 3) = r.v)"
+    },
+    {
+      "description": "조정 폭이 상식 범위 안 (wRC+ 15점 · ERA+ 20점)",
+      "sql": "SELECT playerID, change FROM analysis_forecast_statcast WHERE ABS(change) > CASE kind WHEN '타자' THEN 15 ELSE 20 END"
+    }
+  ]
+}

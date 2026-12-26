@@ -1,0 +1,98 @@
+{
+  "id": "game_calibration",
+  "order": 3,
+  "topic": "예측",
+  "headline": "gap",
+  "title": "70%라고 하면 정말 70% 이기나 — 확률의 눈금",
+  "summary": "예측 확률이 같은 경기끼리 모아 실제로 몇 번 이겼는지 센다. 확률을 믿고 써도 되는지 보는 시험이다",
+  "description": "확률 예측은 맞고 틀림보다 눈금이 맞는지가 중요하다. '이길 확률 65%'라고 한 경기를 모두 모으면 65%쯤 이겨야 한다. 더 유리하다고 본 팀의 확률을 5%p씩 묶어 실제 승률과 견줬다. 95% 구간은 그 경기 수에서 운으로 생기는 폭이다.",
+  "grain": "category",
+  "sql": "game_calibration.sql",
+  "requires": [
+    "pbp"
+  ],
+  "columns": [
+    {
+      "key": "n",
+      "label": "경기",
+      "format": "int"
+    },
+    {
+      "key": "expected",
+      "label": "예측 확률",
+      "format": "pct",
+      "description": "묶음의 평균"
+    },
+    {
+      "key": "actual",
+      "label": "실제 승률",
+      "format": "pct"
+    },
+    {
+      "key": "diff",
+      "label": "차이",
+      "format": "pctp",
+      "description": "실제 − 예측"
+    },
+    {
+      "key": "lo",
+      "label": "95% 아래",
+      "format": "pct"
+    },
+    {
+      "key": "hi",
+      "label": "95% 위",
+      "format": "pct"
+    }
+  ],
+  "views": [
+    {
+      "id": "final",
+      "label": "남겨 둔 기간 (2015–2025)",
+      "where": "period = 'final'",
+      "order_by": "ord",
+      "limit": 20
+    },
+    {
+      "id": "dev",
+      "label": "모형을 고른 기간 (1965–2014)",
+      "where": "period = 'dev'",
+      "order_by": "ord",
+      "limit": 20
+    }
+  ],
+  "stats": [
+    {
+      "key": "gap",
+      "label": "예측과 실제의 평균 차이",
+      "format": "pct",
+      "description": "남겨 둔 기간, 경기 수로 가중",
+      "sql": "SELECT SUM(ABS(diff) * n) / SUM(n) FROM analysis_game_calibration WHERE period = 'final'"
+    },
+    {
+      "key": "inside",
+      "label": "95% 구간에 예측이 든 묶음",
+      "format": "pct",
+      "description": "두 기간",
+      "sql": "SELECT AVG((expected BETWEEN lo AND hi)::INTEGER) FROM analysis_game_calibration"
+    },
+    {
+      "key": "top",
+      "label": "70% 이상 본 경기의 실제 승률",
+      "format": "pct",
+      "description": "남겨 둔 기간",
+      "sql": "SELECT SUM(actual * n) / SUM(n) FROM analysis_game_calibration WHERE period = 'final' AND ord >= 5"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "경기 수 합 = 예측한 경기 전체이고, 예측 확률의 평균이 실제 홈 승률과 1.5%p 안에서 같다(두 기간)",
+      "sql": "SELECT 1 WHERE (SELECT SUM(n) FROM analysis_game_calibration) <> (SELECT COUNT(*) FROM fc_game WHERE yearID <= 2025) UNION ALL SELECT 2 FROM (SELECT yearID > 2014 AS p, AVG(p_ours) - AVG(home_win) AS d FROM fc_game WHERE yearID <= 2025 GROUP BY 1) WHERE ABS(d) > 0.015"
+    },
+    {
+      "description": "1,000경기 이상 묶음은 예측과 실제가 3%p 안에서 같다",
+      "sql": "SELECT category, expected, actual FROM analysis_game_calibration WHERE n >= 1000 AND ABS(diff) > 0.03"
+    }
+  ]
+}

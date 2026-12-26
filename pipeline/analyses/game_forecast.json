@@ -1,0 +1,150 @@
+{
+  "id": "game_forecast",
+  "order": 2,
+  "topic": "예측",
+  "headline": "acc",
+  "title": "오늘 경기는 누가 이길까 — 1965년부터 13만 경기를 맞혀 보기",
+  "summary": "선발 명단이 나온 뒤, 그 전날까지의 기록만으로 홈 팀이 이길 확률을 낸다. 야구에서 얼마나 맞힐 수 있는지의 한계도 보인다",
+  "description": "1965년 이후 정규 시즌 모든 경기를 하나씩 예측했다. 선수마다 전날까지의 타석 결과를 삼진·볼넷·홈런·인플레이 타구로 나눠 실력을 매기고(오래된 기록은 덜 믿고, 적은 기록은 평균 쪽으로 당긴다), 그날의 타선·선발·구원진·수비에 팀 전적(Elo)을 더해 확률로 바꾼다. 계수는 해마다 직전 30년으로 다시 맞췄다. 야구는 최고의 팀도 셋 중 하나는 지는 경기라 적중률의 천장이 낮다. 공개 논문(Choe·Ramdas 2023)이 2010–2019년 경기를 '반반'과 견준 값으로 보면 이 모형은 FiveThirtyEight와 비슷하고, 베팅 시장의 배당이 가장 정확했다. 실제로 나온 선발 투수와 타순을 쓰므로 명단이 발표된 뒤의 예측이다. 날씨·부상·불펜의 그날 상태는 모른다.",
+  "grain": "league_season",
+  "sql": "game_forecast.sql",
+  "requires": [
+    "pbp"
+  ],
+  "columns": [
+    {
+      "key": "games",
+      "label": "경기",
+      "format": "int",
+      "description": "무승부 제외"
+    },
+    {
+      "key": "acc_home",
+      "label": "홈 팀만 찍기",
+      "format": "pct"
+    },
+    {
+      "key": "acc_elo",
+      "label": "Elo",
+      "format": "pct",
+      "description": "팀 전적만으로 낸 확률이 높은 쪽을 찍을 때"
+    },
+    {
+      "key": "acc_ours",
+      "label": "이 사이트",
+      "format": "pct",
+      "description": "확률이 높은 쪽을 찍을 때 맞힌 비율"
+    },
+    {
+      "key": "ll_home",
+      "label": "로그 손실: 홈만",
+      "format": "dec1",
+      "description": "× 1000. 확률의 정확도, 작을수록 좋다. 반반으로 찍으면 693.1"
+    },
+    {
+      "key": "ll_elo",
+      "label": "로그 손실: Elo",
+      "format": "dec1"
+    },
+    {
+      "key": "ll_ours",
+      "label": "로그 손실: 이 사이트",
+      "format": "dec1"
+    },
+    {
+      "key": "sure",
+      "label": "60% 이상 본 경기",
+      "format": "pct",
+      "description": "한 팀의 확률을 60% 이상으로 본 경기의 비율"
+    },
+    {
+      "key": "acc_sure",
+      "label": "그 경기의 적중",
+      "format": "pct"
+    }
+  ],
+  "charts": [
+    {
+      "id": "acc",
+      "title": "승패를 맞힌 비율",
+      "x": "yearID",
+      "series": [
+        "acc_home",
+        "acc_elo",
+        "acc_ours"
+      ],
+      "y_min": 0.5,
+      "events": [
+        {
+          "x": 2015,
+          "label": "남겨 둔 기간"
+        }
+      ],
+      "description": "한 해 2,000경기 안팎이라 해마다 1%p쯤은 운으로 흔들린다"
+    }
+  ],
+  "views": [
+    {
+      "id": "years",
+      "label": "연도별",
+      "order_by": "yearID DESC",
+      "limit": 200
+    },
+    {
+      "id": "best",
+      "label": "잘 맞은 해",
+      "order_by": "acc_ours DESC",
+      "limit": 15
+    },
+    {
+      "id": "worst",
+      "label": "안 맞은 해",
+      "order_by": "acc_ours",
+      "limit": 15
+    }
+  ],
+  "stats": [
+    {
+      "key": "acc",
+      "label": "맞힌 비율 (2015–2025)",
+      "format": "pct",
+      "description": "남겨 둔 기간. 홈 팀만 찍으면 53.3%, Elo 57.1%",
+      "sql": "SELECT AVG(((p_ours > 0.5) = (home_win = 1))::INTEGER) FROM fc_game WHERE yearID BETWEEN 2015 AND 2025"
+    },
+    {
+      "key": "sure",
+      "label": "60% 이상 본 경기의 적중",
+      "format": "pct",
+      "description": "남겨 둔 기간",
+      "sql": "SELECT AVG(((p_ours > 0.5) = (home_win = 1))::INTEGER) FROM fc_game WHERE yearID BETWEEN 2015 AND 2025 AND ABS(p_ours - 0.5) >= 0.1"
+    },
+    {
+      "key": "won",
+      "label": "Elo보다 정확했던 해 (61년 중)",
+      "format": "int",
+      "description": "로그 손실 기준, 1965–2025",
+      "sql": "SELECT COUNT(*) FROM analysis_game_forecast WHERE ll_ours < ll_elo AND yearID <= 2025"
+    },
+    {
+      "key": "n",
+      "label": "예측한 경기",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM fc_game"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "경기 결과를 옳게 셌다 — 2001 매리너스 116승 46패, 2018 레드삭스 108승 54패, 2024 화이트삭스 41승 121패",
+      "sql": "WITH t AS (SELECT yearID, team, SUM(w) AS w, SUM(1 - w) AS l FROM (SELECT yearID, home_team AS team, home_win AS w FROM fc_game UNION ALL SELECT yearID, away_team, 1 - home_win FROM fc_game) GROUP BY ALL) SELECT * FROM (VALUES (2001, 'SEA', 116, 46), (2018, 'BOS', 108, 54), (2024, 'CHA', 41, 121)) r(y, team, w, l) WHERE NOT EXISTS (SELECT 1 FROM t WHERE t.yearID = r.y AND t.team = r.team AND t.w = r.w AND t.l = r.l)"
+    },
+    {
+      "description": "확률이 5–95% 안",
+      "sql": "SELECT gid, p_ours FROM fc_game WHERE p_ours NOT BETWEEN 0.05 AND 0.95"
+    },
+    {
+      "description": "적중률이 해마다 52–62% 안 (넘으면 미래 정보가 샌 것을 의심한다)",
+      "sql": "SELECT yearID, acc_ours FROM analysis_game_forecast WHERE acc_ours NOT BETWEEN 0.52 AND 0.62"
+    }
+  ]
+}

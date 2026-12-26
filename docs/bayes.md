@@ -14,6 +14,9 @@ Lahman·Retrosheet·retrosplits만 쓰므로 **로컬판·공개판 모두** 나
 | 3. 다음 시즌 예측 | `next_season_bat` · `next_season_pit` · `projection_score`(채점) | 해마다 변하는 실력(칼만 필터) | `pipeline/projection.py` |
 | 4. 통산 기록 도달 확률 | `milestone_hr` · `milestone_hits` · `milestone_score`(채점) | 3번 모형 + 비슷한 선수의 출전, 반복 추첨 | `pipeline/milestones.py` |
 
+> **2026-12-26**: 다음 시즌 목록(`next_season_bat`·`next_season_pit`)의 wRC+·평균자책점·출전은 더 정확한 `pipeline/forecast.py` 모형으로 바꿨다(`docs/forecast.md`).
+> 3번 모형(칼만 필터)은 타율·출루율·홈런율·삼진율·볼넷율과 4번(통산 기록)에 그대로 쓴다. 아래 3번의 채점은 이 모형의 성적이다.
+
 ## 결과
 
 **1. 믿을 수 있는 표본 크기** — 본인 기록과 리그 평균을 반씩 믿는 지점(2000–14년으로 추정)

@@ -39,7 +39,7 @@ function niceStep(range: number, target: number): number {
 
 function tickLabel(v: number, format: AnalysisFormat, step: number): string {
   if (format === "pct") {
-    const dec = step * 100 >= 1 ? 0 : 1;
+    const dec = Number.isInteger(Math.round(step * 1000) / 10) ? 0 : 1;   // 2.5%p 간격이면 소수까지 (52.5%)
     return `${(v * 100).toFixed(dec)}%`;
   }
   if (format === "avg") return v.toFixed(3).replace(/^0/, "");

@@ -1,0 +1,165 @@
+{
+  "id": "forecast_transfer",
+  "order": 2,
+  "topic": "예측",
+  "headline": "scored",
+  "title": "예측 모형은 처음 보는 자료에도 통할까 — 포스트시즌·옛날 야구·일본",
+  "summary": "보관해 둔 모형을 고치지 않고, 만들 때 한 번도 쓰지 않은 자료로 시험했다. 포스트시즌, 1950년 전의 경기와 선수, 일본 프로야구에서도 흔한 방법보다 나은가",
+  "description": "예측 모형이 진짜로 배운 것이 있다면 처음 보는 자료에서도 통해야 한다. 2025년까지의 메이저리그로 맞춘 모형(보관본 v1)을 고치지 않고 그대로 가져와 네 가지 자료로 시험했다. 무엇을 시험하고 무엇을 통과로 볼지는 돌리기 전에 적었다. 포스트시즌은 해마다 그 전 정규 시즌으로 맞춘 계수를 썼고, 나머지는 1996–2025년에 배운 계수를 옛날과 다른 나라에 썼다 — 그때 예측할 수 있었다는 뜻이 아니라, 배운 것이 다른 시대와 다른 리그에도 통하는지를 본 것이다. '판정'은 줄인 오차의 95% 구간으로 정한다: 구간이 모두 0보다 크면 앞섬, 모두 작으면 뒤짐, 0을 걸치면 가리기 어려움. '더 센 상대'는 결과를 본 뒤에 더한 확인으로, 그 리그의 사정을 미리 아는 단순한 방법과 견줬다. 일본에서 타자의 출전은 그런 단순한 방법이 더 정확했다: 선수의 실력을 보는 부분은 옮겨 가지만, 얼마나 나올지는 리그마다 달라 다시 맞춰야 한다. '묵힌 계수'는 계수를 다시 맞추지 않고 오래 쓰면 얼마나 나빠지는지다. 일본 기록은 일본어 위키백과에서 모은 것이다.",
+  "grain": "category",
+  "sql": "forecast_transfer.sql",
+  "requires": [
+    "pbp"
+  ],
+  "columns": [
+    {
+      "key": "verdict",
+      "label": "판정",
+      "format": "text",
+      "description": "95% 구간이 모두 0보다 크면 앞섬, 모두 작으면 뒤짐, 0을 걸치면 가리기 어려움"
+    },
+    {
+      "key": "span",
+      "label": "기간",
+      "format": "text"
+    },
+    {
+      "key": "n",
+      "label": "채점 수",
+      "format": "int",
+      "description": "경기 · 선수 시즌"
+    },
+    {
+      "key": "rival",
+      "label": "견준 방법",
+      "format": "text"
+    },
+    {
+      "key": "unit",
+      "label": "오차 단위",
+      "format": "text"
+    },
+    {
+      "key": "err_rival",
+      "label": "견준 방법의 오차",
+      "format": "dec1"
+    },
+    {
+      "key": "err_ours",
+      "label": "보관한 모형의 오차",
+      "format": "dec1",
+      "description": "작을수록 좋다"
+    },
+    {
+      "key": "gain",
+      "label": "줄인 오차",
+      "format": "pct",
+      "description": "견준 방법보다 제곱오차(경기는 로그 손실)를 줄인 비율"
+    },
+    {
+      "key": "gain_lo",
+      "label": "95% 아래",
+      "format": "pct",
+      "description": "해를 통째로 다시 뽑아 구한 구간"
+    },
+    {
+      "key": "gain_hi",
+      "label": "95% 위",
+      "format": "pct"
+    },
+    {
+      "key": "years_won",
+      "label": "이긴 해",
+      "format": "int"
+    },
+    {
+      "key": "years",
+      "label": "채점한 해",
+      "format": "int"
+    },
+    {
+      "key": "cover80",
+      "label": "80% 범위 적중",
+      "format": "pct",
+      "description": "함께 낸 80% 범위에 실제 값이 든 비율(주전만). 80%에 가까울수록 좋다"
+    },
+    {
+      "key": "kept",
+      "label": "남은 이득",
+      "format": "pct",
+      "description": "계수를 해마다 다시 맞췄을 때의 이득을 100%로 본 값"
+    }
+  ],
+  "views": [
+    {
+      "id": "new",
+      "label": "처음 보는 자료",
+      "where": "view = 'main'",
+      "order_by": "ord",
+      "limit": 30,
+      "description": "옛날 선수의 출전은 많은 선수가 입대한 1942–46년을 빼고 채점했다(돌리기 전에 정했다)"
+    },
+    {
+      "id": "tough",
+      "label": "더 센 상대와",
+      "where": "view = 'tough'",
+      "order_by": "ord",
+      "limit": 30,
+      "description": "결과를 본 뒤에 더한 확인. 성적은 마르셀의 평균 치우침을 미리 안다고 치고 뺀 값, 출전은 그 리그의 지난 해들로 맞춘 직선(지난 3년 출전 → 올해)과 견줬다"
+    },
+    {
+      "id": "stale",
+      "label": "묵힌 계수",
+      "where": "view = 'stale'",
+      "order_by": "ord",
+      "limit": 40,
+      "description": "경기는 1995–2025년, 선수는 2000–2025년. 5·10·20·30년 전에 맞춘 계수를 그대로 썼을 때"
+    }
+  ],
+  "stats": [
+    {
+      "key": "scored",
+      "label": "새로 채점한 예측",
+      "format": "int",
+      "description": "포스트시즌·옛날 경기와 선수·일본",
+      "sql": "SELECT SUM(n) FROM analysis_forecast_transfer WHERE view = 'main'"
+    },
+    {
+      "key": "clear",
+      "label": "분명히 앞선 과제 (10개 중)",
+      "format": "int",
+      "description": "95% 구간이 모두 0보다 큰 것",
+      "sql": "SELECT COUNT(*) FROM analysis_forecast_transfer WHERE view = 'main' AND verdict = '앞섬'"
+    },
+    {
+      "key": "tough_lost",
+      "label": "더 센 상대에게 뒤진 과제 (8개 중)",
+      "format": "int",
+      "description": "일본 타자의 출전",
+      "sql": "SELECT COUNT(*) FROM analysis_forecast_transfer WHERE view = 'tough' AND verdict = '뒤짐'"
+    },
+    {
+      "key": "kept10",
+      "label": "10년 묵힌 계수에 남은 이득",
+      "format": "pct",
+      "description": "다섯 과제 가운데 가장 많이 잃은 것",
+      "sql": "SELECT MIN(kept) FROM analysis_forecast_transfer WHERE view = 'stale' AND lag = 10"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "포스트시즌 경기 수가 Lahman 포스트시즌 기록의 선발 등판 수 ÷ 2와 맞는다(서로 다른 자료). 5경기 차이는 Lahman 쪽 누락이다 — 2023년 디비전·챔피언십 시리즈는 실제 28경기인데 23경기만 있다",
+      "sql": "SELECT a.n, b.g FROM (SELECT n FROM analysis_forecast_transfer WHERE view = 'main' AND test = 'post') a, (SELECT SUM(GS) / 2.0 AS g FROM pitching_post WHERE yearID BETWEEN 1965 AND 2025) b WHERE a.n - b.g <> 5"
+    },
+    {
+      "reference": true,
+      "description": "1913–1949년 채점한 경기가 공식 승패(AL·NL·FL)의 99.5% 이상",
+      "sql": "SELECT a.n, b.g FROM (SELECT n FROM analysis_forecast_transfer WHERE view = 'main' AND test = 'old_games') a, (SELECT SUM(W + L) / 2.0 AS g FROM teams WHERE lgID IN ('AL', 'NL', 'FL') AND yearID BETWEEN 1913 AND 1949) b WHERE a.n NOT BETWEEN 0.995 * b.g AND 1.001 * b.g"
+    },
+    {
+      "description": "판정한 과제가 모두 있다 (처음 보는 자료 10 · 더 센 상대 8 · 묵힌 계수 25)",
+      "sql": "SELECT view, COUNT(*) AS n FROM analysis_forecast_transfer GROUP BY 1 HAVING COUNT(*) <> CASE view WHEN 'main' THEN 10 WHEN 'tough' THEN 8 ELSE 25 END"
+    }
+  ]
+}

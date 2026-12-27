@@ -100,6 +100,11 @@ ANALYSIS_CELLS = [
     ("/analysis/forecast_board", 2, "줄인 오차", "7.0%"),
     ("/analysis/forecast_board?view=new", 0, "이 사이트의 오차", "680.6"),  # 2026년 시험 (reference/forecast_new_season.csv)
     ("/analysis/forecast_board?view=new", 1, "이 사이트의 오차", "8.7"),
+    ("/analysis/forecast_transfer", 0, "판정", "가리기 어려움"),              # 포스트시즌 (reference/forecast_extra_tests.csv)
+    ("/analysis/forecast_transfer", 1, "채점 수", "46,206"),                  # 1913–1949년 경기
+    ("/analysis/forecast_transfer", 6, "줄인 오차", "3.1%"),                  # 일본 타자 성적
+    ("/analysis/forecast_transfer?view=tough", 5, "판정", "뒤짐"),            # 일본 타자 출전
+    ("/analysis/forecast_transfer?view=stale", 2, "남은 이득", "98.9%"),      # 경기 10년 묵힌 계수
     ("/analysis/game_forecast", 0, "연도", "2025"),
     ("/analysis/game_forecast", 3, "이 사이트", "60.0%"),                 # 2022년
     ("/analysis/game_calibration", 0, "실제 승률", "52.5%"),

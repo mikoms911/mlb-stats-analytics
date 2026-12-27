@@ -3,7 +3,7 @@
     pipeline/.venv/Scripts/python -I pipeline/score_new_season.py --fetch   # 새 시즌 타석 기록 받기 → data/raw/retrosheet/plays-new
     pipeline/.venv/Scripts/python -I pipeline/score_new_season.py           # 채점 → 화면 출력 + reference/forecast_new_season.csv
 
-모형(forecast.py)은 건드리지 않고 그대로 부른다. 팀 이름·프랜차이즈 연결은 Lahman 이 아직 없으므로 마지막 해의 것을 쓴다.
+모형은 보관본(models/forecast_v1)을 꺼내 쓴다 — forecast.py 를 고친 뒤에도 같은 모형으로 채점된다. 팀 이름·프랜차이즈 연결은 Lahman 이 아직 없으므로 마지막 해의 것을 쓴다.
 새 시즌 파일을 plays/ 가 아니라 plays-new/ 에 두는 이유: plays/ 에 넣으면 승리 확률·득점 기대값 표(pbp.py)까지 바뀐다.
 Lahman 새 판을 넣을 때 파일을 plays/ 로 옮기고 이 결과는 지운다 — 그때부터는 run.py 가 직접 채점한다(docs/forecast.md).
 """
@@ -21,7 +21,7 @@ import numpy as np
 PIPELINE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(PIPELINE_DIR))
 import fetch_retrosheet  # noqa: E402
-import forecast  # noqa: E402
+import forecast_model  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 NEW_DIR = fetch_retrosheet.OUT_DIR.parent / "plays-new"
@@ -31,7 +31,9 @@ RESULT = PIPELINE_DIR / "reference" / "forecast_new_season.csv"
 def main() -> int:
     ap = argparse.ArgumentParser(description="새 시즌의 경기·팀 예측 채점")
     ap.add_argument("--fetch", action="store_true", help="새 시즌 타석 기록을 받는다")
+    ap.add_argument("--model", default="v1", help="채점할 보관본 (기본 v1)")
     args = ap.parse_args()
+    forecast, model = forecast_model.load(args.model)
     con = duckdb.connect()
     con.execute(f"ATTACH '{(PIPELINE_DIR / 'build' / 'lahman.duckdb').as_posix()}' AS src (READ_ONLY)")
     for t in ("pbp_teammap", "teams", "fc_game"):
@@ -48,6 +50,8 @@ def main() -> int:
         print(f"  ✗ {target} 가 없습니다 — --fetch 로 먼저 받으세요")
         return 1
 
+    if forecast_model.digest(PIPELINE_DIR / "forecast.py") != model["code_sha256"]:
+        forecast.game_tables(con)                                          # 지금 forecast.py 가 보관본과 다르면 비교할 지난 예측도 보관본으로 낸다
     con.execute(f"INSERT INTO pbp_teammap SELECT * REPLACE ({year} AS yearID) FROM pbp_teammap WHERE yearID = {last}")
     con.execute(f"INSERT INTO teams SELECT * REPLACE ({year} AS yearID) FROM teams WHERE yearID = {last}")
     con.execute("ALTER TABLE fc_game RENAME TO fc_before")

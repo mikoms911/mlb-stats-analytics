@@ -22,8 +22,9 @@ baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱�
 출생지·bbref/Retrosheet 링크)은 구현했고 SABR 링크는 아직 없다.
 
 - **현재 상태와 남은 일**: `docs/status.md`. 일을 마치면 거기 상태도 고칠 것
-- **모델 역할 분담**: `docs/model-roles.md`(총괄 Opus · 실행 Sonnet · 탐색 Haiku · 외부 검산 Gemini · 로컬 정제). 일을 다른 모델에 맡기기 전에
-  '자료 경계'를 볼 것 — MyKBO·수집본·Savant와 그 파생값은 외부 모델로 보내지 않고, Baseball-Reference 페이지 내용은 어떤 모델에도 넣지 않는다
+- **모델 역할 분담**: `docs/model-roles.md`(총괄 Opus · 실행 Sonnet · 탐색 Haiku · 외부 검산 Gemini · 로컬 정제). 실행·탐색은 `.claude/agents/`의
+  역할 파일이고, 앱 폴더에서 세션을 열어야 읽힌다. 일을 다른 모델에 맡기기 전에 '자료 경계'를 볼 것 —
+  MyKBO·수집본·Savant와 그 파생값은 외부 모델로 보내지 않고, Baseball-Reference 페이지 내용은 어떤 모델에도 넣지 않는다
 - **스택**: Next.js 16.5.0 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
 - **데이터**: `data/lahman/*.csv` — 서버에서 직접 파싱, DB·API 없음
 - **`AGENTS.md`도 함께 읽을 것**: 이 Next.js 16은 학습 데이터와 API가 다르다는 경고와
@@ -203,8 +204,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
 - **KBO**: `fetch_kbo.py`(MyKBO 선수 페이지 → `data/raw/mykbo`, 5초 간격·캐시, `--teams`는 구단 시즌 성적·상대 전적표, `--links`는 Wikidata 연결표) → `kbo.py`(→ `data/kbo`, 수집본 `data/raw/hf_juhonov`와 병합)
   → `run.py --league kbo`(→ `data/derived/kbo`, 검증 `kbo_checks.py` — 2014년~ 완전성·공식 기록실 기준값). 상세는 `pipeline/README.md` 'KBO'
 - **외부 데이터**(Baseball Savant·Chadwick)는 수집(`fetch_external.py` → `data/raw`, git 제외)과 계산(`run.py`)이 분리돼 있다.
-  Savant·Chadwick이 없어도 파이프라인은 돌고 Savant 지표만 빠진다(2016년~ WAR 수비는 Total Zone). **Retrosheet 타석 기록은 있어야 한다** —
-  없으면 `home_advantage`·`rule_changes` 검사에서 멈춘다(2026-12-27 확인, `docs/status.md`). Savant 데이터는 MLB 소유 — 커밋 금지.
+  Savant·Chadwick·Retrosheet가 없어도 파이프라인은 돌고 그 자료를 쓰는 지표·분석만 빠진다(2016년~ WAR 수비는 Total Zone, 구원 레버리지는 세이브 근사).
+  **자료가 있어야 하는 정의에는 `requires`를 꼭 적을 것** — 빠뜨리면 자료가 없는 새 환경에서 검사에 걸려 전체가 멈춘다(실제로 있었던 문제, `docs/status.md`). Savant 데이터는 MLB 소유 — 커밋 금지.
   MLB.com 이용약관은 개인적·비상업적 이용만 허용하고 자동 수집도 금지한다 → **사이트는 로컬 열람 전용, 공개 배포하지 않는다**(2026-12 결정).
   공개는 **공개판**으로만 한다: `run.py --public` → `data/derived-public`, `npm run build:public` → `.next-public`
   (Savant·Chadwick 미사용, WAR 수비는 전 기간 Total Zone). 상세·값 비교·라이선스는 `docs/public-edition.md`

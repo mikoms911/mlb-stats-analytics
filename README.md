@@ -108,7 +108,7 @@ python -m venv pipeline/.venv
 # (Linux·macOS에서는 .venv/Scripts/python 대신 .venv/bin/python)
 pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt
 
-# 최초 1회: Retrosheet 타석 기록(약 25분, 136MB)과 스플릿(30MB)
+# (선택, 최초 1회) Retrosheet 타석 기록(약 25분, 136MB)과 스플릿(30MB)
 pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py
 pipeline/.venv/Scripts/python -I pipeline/fetch_retrosplits.py
 
@@ -116,7 +116,7 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosplits.py
 pipeline/.venv/Scripts/python -I pipeline/run_local.py
 ```
 
-> 지금은 Retrosheet 타석 기록이 없으면 파이프라인 검증에서 멈춥니다(원인과 고치는 법은 [`docs/status.md`](docs/status.md)).
+> Retrosheet 자료가 없어도 사이트는 뜹니다. 경기 예측·홈 어드밴티지 같은 분석과 RE24·WPA, 스플릿이 빠지고 구원 투수 WAR은 근사값이 됩니다.
 > NPB·KBO 기록실을 만드는 명령은 [`docs/npb.md`](docs/npb.md)와 [`pipeline/README.md`](pipeline/README.md)에 있습니다.
 
 `run_local.py`가 하는 일과 옵션:

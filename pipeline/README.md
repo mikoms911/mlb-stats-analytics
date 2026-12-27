@@ -36,7 +36,7 @@ pipeline/.venv/Scripts/python -I pipeline/run_local.py          # --port · --re
 pipeline/.venv/Scripts/python -I pipeline/fetch_lahman.py
 
 # 외부 데이터 수집 (처음 한 번 약 4분, 이후 시즌 갱신 때만). 없어도 파이프라인은 돈다(Savant 지표만 빠짐)
-# Retrosheet 타석 기록(아래 '상황 기록')은 처음 한 번 받아 둘 것 — 없으면 home_advantage·rule_changes 검사에서 멈춘다(docs/status.md)
+# Retrosheet 타석 기록·스플릿은 따로 받는다(아래 '상황 기록'·'스플릿' 절). 없어도 돌고 그 자료를 쓰는 지표·분석만 빠진다
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py --refresh   # 최신 시즌만 다시 받기
 
@@ -283,7 +283,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | `views[]` | 탭 하나 = `id` · `label` · `where` · `order_by` · `limit`(≤200) · `description`. 파이프라인이 뷰마다 CSV로 내보낸다 |
 | `stats[]` | 요약 수치 카드: `key` · `label` · `format` · `sql`(값 하나) · `description` |
 | `checks[]` | 위반 행을 돌려주는 `sql`. **`reference: true`(알려진 값과 대조) 검사가 최소 1개 없으면 정의를 거부한다** |
-| `requires` | 필요한 자료(없으면 건너뜀): 외부 데이터 테이블(`player_ids`·`savant_bat` 등)·`pbp`(Retrosheet)·`splits`(retrosplits)·`kbo`(KBO 기록 — 로컬 열람판, `run.py --league kbo` 출력이 있을 때만. `kbo_batting`·`kbo_pitching`·`kbo_people`·`kbo_seasons`·`kbo_batting_plus`·`kbo_pitching_plus`) |
+| `requires` | 필요한 자료(없으면 건너뜀). 빠뜨리면 자료가 없는 환경에서 검사에 걸려 **전체 출력이 막힌다**: 외부 데이터 테이블(`player_ids`·`savant_bat` 등)·`pbp`(Retrosheet)·`splits`(retrosplits)·`kbo`(KBO 기록 — 로컬 열람판, `run.py --league kbo` 출력이 있을 때만. `kbo_batting`·`kbo_pitching`·`kbo_people`·`kbo_seasons`·`kbo_batting_plus`·`kbo_pitching_plus`) |
 | `order` | 분석 목록 순서(작을수록 앞, 기본 100) |
 | `charts[]` | 시계열 선 그래프(선택). 아래 '그래프' 참고 |
 | `topic` | 주제 묶음(분석 목록·사이트맵의 절, 기본 '기타'). 절 순서는 그 주제 분석들의 가장 작은 `order` |

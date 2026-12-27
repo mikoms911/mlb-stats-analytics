@@ -2,18 +2,24 @@
 
 1871~2025년 MLB·니그로리그 공개 기록(Lahman Baseball Database, 약 38만 행)으로 만든 **기록 열람·분석 웹 서비스**입니다.
 원본 데이터를 정제해 리그 평균·구장 보정·득점 가중치가 필요한 세이버메트릭스 지표를 직접 계산하고,
-선수·팀 기록표와 리더보드로 보여 줍니다.
+선수·팀 기록표와 리더보드로 보여 줍니다. 같은 화면 규칙으로 일본(NPB, 1936~2026년) 기록실이 있고,
+한국(KBO) 기록실은 원 자료의 이용 조건 때문에 로컬 열람판에서만 켜집니다.
 
 데이터 분석가가 **AI 코딩 에이전트(Claude Code)로 데이터 처리부터 웹 화면까지 직접 구현**해 본 프로젝트입니다.
+
+**어디까지 됐고 무엇이 남았는지는 [`docs/status.md`](docs/status.md)** 한 장에 정리해 두었습니다.
 
 ## 무엇을 만들었나
 
 | 화면 | 내용 |
 |---|---|
-| 선수 기록표 (`/players/[id]`) | 타격·투구·수비 시즌별 기록, 기본 · 세이버 · Statcast · 시대 보정 탭, 리그 1위 강조, 유사 선수 |
+| 선수 기록표 (`/players/[id]`) | 타격·투구·수비 시즌별 기록, 기본 · 세이버 · Statcast · 시대 보정 탭, 리그 1위 강조, 포스트시즌·감독 기록, 1969년~ 스플릿, 유사 선수 |
 | 리더보드 (`/leaders`) | 시즌·통산 부문별 순위 (규정타석·규정이닝 적용, 리그 선택) |
-| 팀 (`/teams`, `/teams/[franchID]`) | 프랜차이즈별 연도 기록 |
-| 분석 (`/analysis`) | 질문 하나에 결과 표 하나 — 득실점·WAR로 본 팀 승수, 명예의 전당 JAWS, MVP·사이영 투표 vs WAR 1위, 다음 시즌 예측과 채점, 500홈런·3,000안타 도달 확률 |
+| 팀 (`/teams`, `/teams/[franchID]`) | 프랜차이즈별 연도 기록, 감독·홈구장 관중 |
+| 포스트시즌 (`/postseason`) | 역대 시리즈 결과와 구단별 월드시리즈 우승 |
+| 분석 (`/analysis`) | 질문 하나에 결과 표 하나, 35개(공개판 28개) — 경기 승패·팀 승수·다음 시즌 예측과 채점, 득실점·WAR로 본 팀 승수, 명예의 전당 JAWS, MVP·사이영 투표 vs WAR 1위, 500홈런·3,000안타 도달 확률 |
+| NPB 기록실 (`/npb`) | 일본프로야구 선수 7,308명의 기록표·리더보드·구단 |
+| KBO 기록실 (`/kbo`) | 로컬 열람판에만 있습니다. MLB·NPB 기록과 같은 선수끼리 연결 |
 | 용어집 (`/glossary`) | 지표 정의·계산식·표기 범례 |
 
 ## 구조
@@ -21,12 +27,14 @@
 ```
  data/lahman/*.csv (원본)
    │
-   ├─▶ pipeline/ (Python + DuckDB, 1회 약 8초)
+   ├─▶ pipeline/ (Python + DuckDB, 첫 실행 때 계산 캐시를 만들어 그 뒤로는 빠르다)
    │     01_staging       타입 지정 적재 — 쓰는 컬럼이 사라지면 여기서 실패
    │     02_league        리그 평균 · 득점 환경 · wOBA 가중치 · FIP 상수
    │     03~06            OPS+ · wOBA · wRC+ · ERA+ · FIP · WAR 성분
+   │     pbp              Retrosheet 타석 기록 → RE24 · WPA · 레버리지
+   │     projection · milestones · forecast   다음 시즌 · 통산 기록 · 경기 예측과 채점
    │     metrics/*.json+.sql  사용자 지표 (시대 보정 · 압도도 · WAR …)
-   │     analyses/*.json+.sql 분석 (팀 승수 · 명예의 전당 · 수상 투표) — 알려진 값 대조 검사 필수
+   │     analyses/*.json+.sql 분석 (예측 성적표 · 팀 승수 · 명예의 전당 …) — 알려진 값 대조 검사 필수
    │     checks           공개 사이트 대조 · 매핑 검사 — 실패하면 출력하지 않음
    │     ▼
    │   data/derived/*.csv
@@ -35,7 +43,10 @@
          csv.ts       인코딩 자동 판별 · BOM · CRLF 처리
          lahman.ts    지연 로딩 + 조회 색인 (콜드 1회 약 0.5초, 이후 재파싱 없음)
          leaders.ts   연도·리그별 1회 집계 캐시 — 기록표 강조와 리더보드가 같은 집계로 판정
+         leagues.ts   MLB · NPB · KBO 한 벌씩 — 세 리그가 같은 화면 규칙을 쓴다
 ```
+
+NPB·KBO는 `npb.py`·`kbo.py`가 원 자료를 Lahman과 같은 모양으로 바꾼 뒤 같은 SQL로 계산합니다.
 
 ## 지표와 검증
 
@@ -84,6 +95,7 @@
 - **직접 한 것**: 어떤 지표를 만들지, 계산식 후보와 선택 근거, 공개 사이트 대조 기준, 데이터 함정 판단, 화면 구성
 - **에이전트에 맡긴 것**: 파이프라인 SQL·Python, Next.js 화면과 데이터 계층 구현, 검증 스크립트 작성
 - **확인 방법**: 공개 사이트 수치 대조(파이프라인 `checks`), 검증 실패 시 출력 중단, 프로덕션 빌드 + 화면 스모크 테스트(`smoke_pages.py`)
+- **모델 역할 분담**: 총괄·실행·탐색·외부 검산·로컬 정제로 나눈 설계와 자료 경계는 [`docs/model-roles.md`](docs/model-roles.md)에 있습니다
 
 ## 실행
 
@@ -96,16 +108,35 @@ python -m venv pipeline/.venv
 # (Linux·macOS에서는 .venv/Scripts/python 대신 .venv/bin/python)
 pipeline/.venv/Scripts/python -m pip install -r pipeline/requirements.txt
 
+# 최초 1회: Retrosheet 타석 기록(약 25분, 136MB)과 스플릿(30MB)
+pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py
+pipeline/.venv/Scripts/python -I pipeline/fetch_retrosplits.py
+
 # 한 번에 띄우기: 데이터 확인·수집 → 파이프라인 → npm install → 빌드 → 서버 (http://localhost:3000)
 pipeline/.venv/Scripts/python -I pipeline/run_local.py
 ```
 
+> 지금은 Retrosheet 타석 기록이 없으면 파이프라인 검증에서 멈춥니다(원인과 고치는 법은 [`docs/status.md`](docs/status.md)).
+> NPB·KBO 기록실을 만드는 명령은 [`docs/npb.md`](docs/npb.md)와 [`pipeline/README.md`](pipeline/README.md)에 있습니다.
+
 `run_local.py`가 하는 일과 옵션:
-- 빠진 Lahman CSV(12개)는 [SABR 배포처](https://sabr.org/lahman-database/)에서 받습니다(`pipeline/fetch_lahman.py`). 이미 있는 파일은 건드리지 않습니다
+- 빠진 Lahman CSV(20개)는 [SABR 배포처](https://sabr.org/lahman-database/)에서 받습니다(`pipeline/fetch_lahman.py`). 이미 있는 파일은 건드리지 않습니다
 - Baseball Savant·Chadwick 데이터는 `data/raw`가 없을 때만 받습니다(처음 약 4분). 최신 시즌을 다시 받으려면 `--refresh-savant`, 건너뛰려면 `--no-savant`
 - 파이프라인 검증이 실패하면 거기서 멈춥니다. 매번 다시 빌드하므로 파이프라인 결과가 화면에 그대로 반영됩니다
 - 포트가 이미 쓰이고 있으면(예전 서버가 남아 있으면 옛 빌드가 응답합니다) 띄우지 않고 확인 방법을 알려 줍니다. 다른 포트는 `--port 3001`
 - 빌드까지만: `--no-start` · 파이프라인 생략: `--skip-pipeline`
+
+## 문서
+
+| 알고 싶은 것 | 문서 |
+|---|---|
+| 지금 상태와 남은 일 | [`docs/status.md`](docs/status.md) |
+| 일을 어떤 모델에 맡기나 | [`docs/model-roles.md`](docs/model-roles.md) |
+| 계산식·검증·지표와 분석 추가법 | [`pipeline/README.md`](pipeline/README.md) |
+| 예측 모형과 채점 | [`docs/forecast.md`](docs/forecast.md) · [`docs/bayes.md`](docs/bayes.md) |
+| KBO · NPB | [`docs/kbo.md`](docs/kbo.md) · [`docs/kbo-data.md`](docs/kbo-data.md) · [`docs/npb.md`](docs/npb.md) |
+| 공개판·호스팅·검색 | [`docs/public-edition.md`](docs/public-edition.md) · [`docs/seo.md`](docs/seo.md) |
+| 화면 디자인, SABR 자료 검토 | [`docs/design.md`](docs/design.md) · [`docs/sabr.md`](docs/sabr.md) |
 
 ## 스택
 
@@ -114,6 +145,9 @@ Python · DuckDB · SQL · Next.js 16 (App Router) · React 19 · TypeScript · 
 ## 데이터 출처
 
 - 기록: SABR Lahman Baseball Database (1871–2025) — CC BY-SA 3.0 (출처 표시·동일조건 변경허락)
+- 타석 기록·스플릿: Retrosheet, Chadwick retrosplits(ODbL 1.0) — The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org.
+- NPB: 일본어 위키백과 — CC BY-SA 4.0. 리그 사이 선수 연결은 Wikidata(CC0)
+- KBO: MyKBO Stats와 KBO 기록실 수집본 — 개인·비상업 열람 전용이라 자료를 저장소에 넣지 않고 로컬 열람에만 씁니다
 - 선수 ID 연결: Chadwick Baseball Bureau Register — ODC-By 1.0
 - Statcast: Baseball Savant (MLB Advanced Media) — MLB.com 이용약관상 개인적·비상업적 이용만 허용되고 자동 수집도 금지돼 있어,
   이 저장소는 Savant 데이터와 그 파생 파일을 커밋하지 않고 로컬 열람에만 씁니다

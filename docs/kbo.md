@@ -33,7 +33,7 @@ pipeline/fetch_kbo.py                             pipeline/kbo.py
                                                          (Lahman과 같은 컬럼 + KBO 전용 컬럼)
                                                   pipeline/run.py --league kbo
                                                     ─▶ data/derived/kbo/*.csv (OPS+·wOBA·wRC+·ERA+·FIP)
-앱 lib/leagues.ts: getLeague("mlb" | "kbo") → 같은 공장 함수로 만든 데이터·파생·리더 계층
+앱 lib/leagues.ts: getLeague("mlb" | "kbo" | "npb") → 같은 공장 함수로 만든 데이터·파생·리더 계층
 ```
 
 `data/raw`·`data/kbo`·`data/derived`는 모두 git 제외다.

@@ -4,7 +4,7 @@
 `data/derived/`로 내보낸다. 앱은 `src/lib/derived.ts`에서 이 파일을 읽어 선수 기록표·리더보드·용어집에 붙인다.
 
 ```
- [수집 — 네트워크, 가끔]                     [계산 — 오프라인, 매번 약 8초]
+ [수집 — 네트워크, 가끔]                     [계산 — 오프라인]
  fetch_external.py                           data/lahman/*.csv
    Savant 리더보드 9종 × 2015–2025  ─┐         ──▶ sql/01_staging        타입 지정 적재 (쓰는 컬럼이 사라지면 여기서 실패)
    Chadwick ID register            ─┼▶ data/raw ──▶ sql/02_league         리그 평균 · 득점 환경 묶음 · wOBA 가중치 · FIP 상수
@@ -36,6 +36,7 @@ pipeline/.venv/Scripts/python -I pipeline/run_local.py          # --port · --re
 pipeline/.venv/Scripts/python -I pipeline/fetch_lahman.py
 
 # 외부 데이터 수집 (처음 한 번 약 4분, 이후 시즌 갱신 때만). 없어도 파이프라인은 돈다(Savant 지표만 빠짐)
+# Retrosheet 타석 기록(아래 '상황 기록')은 처음 한 번 받아 둘 것 — 없으면 home_advantage·rule_changes 검사에서 멈춘다(docs/status.md)
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py
 pipeline/.venv/Scripts/python -I pipeline/fetch_external.py --refresh   # 최신 시즌만 다시 받기
 
@@ -244,7 +245,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 
 사용자 지표가 '선수 기록표의 컬럼'이라면, 분석은 **질문 하나에 대한 결과 표**다(예: 득실점보다 많이 이긴 팀,
 명예의 전당 밖 최고 선수). `pipeline/analyses/`에 **JSON 정의 + SQL**을 두면 `/analysis/<id>` 페이지가 자동으로 생긴다.
-앱 코드는 고치지 않는다. 현재 분석: `team_wins`(팀 승수 · 피타고라스 · WAR) · `hof_jaws`(명예의 전당 JAWS) ·
+앱 코드는 고치지 않는다. 현재 분석 35개(공개판 28개): `team_wins`(팀 승수 · 피타고라스 · WAR) · `hof_jaws`(명예의 전당 JAWS) ·
 `award_mvp` · `award_cy`(수상 투표 vs WAR 1위) · `war_check`(WAR 검증: bbref 통산 대조) ·
 `three_outcomes`(삼진·볼넷·홈런 시계열) · `starter_workload`(완투·경기당 투수·선발 이닝 시계열) ·
 `home_advantage`(홈 승률) · `rule_changes`(2023 규칙 변경: 도루·좌우 BABIP) · `competitive_balance`(Noll–Scully 전력 평준화) ·
@@ -252,7 +253,9 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 `arm_slot_trend`·`arm_slot_compare`·`arm_slot_pitchers`(사이드암·언더핸드, Savant 팔 각도 — 로컬판) · `submarine_history`(언더핸드 투수 100년, 위키백과 명단) ·
 `stat_reliability`(지표별 필요한 표본 크기) · `april_start`(4월 타율과 남은 시즌) · `clutch_real`·`platoon_real`(득점권·좌우 차이에서 실력의 몫) ·
 `next_season_bat`·`next_season_pit`·`projection_score`(다음 시즌 예측과 채점) · `milestone_hr`·`milestone_hits`·`milestone_score`(통산 기록 도달 확률과 채점) —
-모형·결과·함정은 `docs/bayes.md`.
+모형·결과·함정은 `docs/bayes.md` ·
+`forecast_board`·`forecast_signals`·`forecast_transfer`·`game_forecast`·`game_calibration`·`team_forecast`(예측 백테스트와 추가 시험)·`forecast_statcast`(로컬판) — `docs/forecast.md` ·
+`kbo_mlb_environment`·`kbo_mlb_hitters`·`kbo_mlb_pitchers`(KBO와 MLB 비교, 로컬판) — `docs/kbo.md`.
 여러 분석이 같은 재료를 쓰면 공통 SQL을 앞에 둔다(`arm_slot_base.sql` → `arm_slot_ps`).
 공개 사이트 기준값 파일은 `pipeline/reference/`에 두고 SQL에서 `'{reference_dir}/파일.csv'`로 읽는다(출처는 그 폴더 README).
 
@@ -490,13 +493,13 @@ FIP·RA9 평균은 인플레이 타구 몫의 절반을 투수에게서 빼는�
 | 저지 2022 | 11.3 | 10.6 |
 | 페드로 2000 | 12.9 (FIP 판 10.2) | 11.7 |
 | 오타니 2023 | 타격 6.3 + 투구 4.2 = 10.5 | 10.0 |
-| 리베라 통산 | 55.2 | 56.3 (기준값 파일) |
+| 리베라 통산 | 55.2 (레버리지를 실측으로 바꾼 뒤 51.4) | 56.3 (기준값 파일) |
 
 **알려진 편향**:
 - 명수비 야수 과소 · 좋은 수비 뒤 투수 과대 — 수비 눈금(FRV) 차이, 위 설명
 - 데드볼·19세기 강타자 과대(스피커 +26 · 콥 +26 · 루스 +28) — 포지션 보정이 시대 불변 상수(bbref는 시대별)인 영향으로 보이나 미확인
 - 19세기 투수 과대 — 비자책 실점 시대의 RA9
-- 셋업맨 과소·패전 처리조 약간 과대 — 레버리지를 세이브로만 근사
+- 셋업맨 과소·패전 처리조 약간 과대 — Retrosheet로 레버리지를 재지 못한 옛 시즌에만 남아 있다(세이브로 근사)
 - 주루는 도루만 — 추가 진루·병살 회피가 빠진다
 
 ### Total Zone 근사 — 2016년 이전 수비 (`sql/06_total_zone.sql`)
@@ -755,10 +758,10 @@ pipeline/.venv/Scripts/python -I pipeline/run.py --league kbo     # data/kbo →
   명수비 야수 과소·투수 과대가 함께 준다. 근거 검사는 `analyses/war_check`(bbref)와 `team_wins`(기울기)
 - 시대별 포지션 보정: 데드볼 시대 외야수 과대가 이 때문인지 확인
 
-- Total Zone 정밀화: Retrosheet 플레이별 기록(타구 위치, 1950년대~)이 있으면 원래 방식으로 바꿀 수 있다.
+- Total Zone 정밀화: Retrosheet 플레이별 기록(타구 위치, 1950년대~)이 있으면 원래 방식으로 바꿀 수 있다. 지금 받아 둔 파일에는 타구 위치 칸을 남기지 않아 다시 받아야 한다.
   (~~통산용 축소 계수~~ → **완료**: 통산 축소 배율, 위 Total Zone 절)
 - ~~시즌 축소도 출전량에 따라~~ → **완료**: 시즌 배율(season_k = 0.5), 위 Total Zone 절
-- 구원 레버리지 실측: Savant 투구 단위 데이터의 경기 상황(이닝·아웃·주자·점수차) + 레버리지 표로 gmLI 계산
+- ~~구원 레버리지 실측~~ → **완료**(2026-12-11): Savant 대신 Retrosheet 타석 기록으로 gmLI를 쟀다, 위 '상황 기록' 절
 - Savant 투구 단위 데이터(필요한 분석이 생길 때, 캐시 + 느린 요청)
 
 ## NPB (2026-12-23)

@@ -646,7 +646,7 @@ pipeline/.venv/Scripts/python -I pipeline/fetch_retrosheet.py   # data/raw/retro
   캐시 `pipeline/build/forecast_cache`(계산 약 40초). numpy를 쓴다(`requirements.txt`). 타석 기록이 없으면 선수 예측만 만든다. 채점 규칙·결과는 `docs/forecast.md`,
   재료 계산을 고치면 `forecast.py --leak-test`. 새 시즌을 Lahman보다 먼저 채점할 때는 `score_new_season.py`
 - `forecast_model.py`: 예측 모형 보관소. `models/forecast_v1.py`(코드 사본)·`.json`(계수)·`_players.csv`(선수 예측 봉인본)를 만들고(`--save`) 확인하고(`--check`) 채점한다(`--score`).
-  보관본은 덮어쓰지 않는다. 새 모형은 `v2`로 보관해 같은 자료로 나란히 비교한다
+  보관본은 덮어쓰지 않는다. v2(2026-12-28)는 선수 출전만 바꾼 모형이고 지금 `forecast.py`와 같다. 다음 모형은 `v3`으로 보관해 같은 자료로 나란히 비교한다
 - `forecast_tests.py`: 보관본을 포스트시즌·1950년 전·NPB·KBO·묵힌 계수로 시험한다(약 1분). 결과 `reference/forecast_extra_tests.csv`(KBO 제외) → `/analysis/forecast_transfer`. `npb.duckdb`·`kbo.duckdb`가 있어야 한다
 - `forecast_leagues.py`: 일본·한국의 다음 시즌 출전(타석·이닝)을 그 리그 기록으로 다시 맞춘 모형(약 5초). 뛸 확률 × 뛴다면 얼마나. `--final`이 남겨 둔 기간까지 채점해 `reference/forecast_leagues.csv`(일본만)를 쓰고,
   `/analysis/forecast_transfer`의 '출전 다시 맞춤' 탭이 그것을 읽는다. 재료 계산을 고치면 `--leak-test`

@@ -20,7 +20,7 @@ WITH y AS (SELECT MAX(yearID) AS y FROM proj_state), f AS (
     SELECT 27.0 * SUM(ER) / SUM(IPouts) AS lg_era FROM pitching JOIN y ON yearID = y.y JOIN league_group USING (yearID, lgID) WHERE env = 'MLB'
 )
 SELECT w.playerID, w.age, ip_last, era_last, c.exp * lg_era AS era_exp, GREATEST(c.exp - c.half80_typical, 0) * lg_era AS era_lo, (c.exp + c.half80_typical) * lg_era AS era_hi,
-       100 / c.exp AS eraplus_exp, k_exp, bb_exp, hr_exp, c.pt_exp AS ip_exp
+       100 / c.exp AS eraplus_exp, k_exp, bb_exp, hr_exp, c.pt_exp AS ip_exp, c.pt_play AS play
 FROM w JOIN l USING (playerID) CROSS JOIN a CROSS JOIN y
 JOIN fc_player c ON c.role = '투수' AND c.playerID = w.playerID AND c.yearID = y.y + 1
 WHERE ip_last >= {min_ip};

@@ -55,7 +55,13 @@
       "key": "ip_exp",
       "label": "예상 이닝",
       "format": "int",
-      "description": "부상·부진으로 덜 던질 가능성까지 평균 낸 값"
+      "description": "뛸 확률 × 뛴다면 던질 이닝. 부상·부진으로 덜 던질 가능성까지 평균 낸 값"
+    },
+    {
+      "key": "play",
+      "label": "뛸 확률",
+      "format": "pct",
+      "description": "다음 시즌에 메이저리그에서 한 번이라도 던질 확률. 이미 정해진 은퇴·부상은 모른다"
     },
     {
       "key": "k_exp",

@@ -5,6 +5,7 @@
 모든 채점은 같은 규칙이다(walk-forward): 어떤 해·어떤 날을 예측할 때 그 전 기록만 쓰고, 계수도 그 전 해들로만 다시 맞춘다.
   1965–2014년  모형을 고르는 데 쓴 기간 (재료·감쇠 기간·학습 기간을 여기서 비교했다)
   2015–2025년  남겨 둔 기간. 모형을 다 정한 뒤 한 번만 열었다(2026-12-26). 이 결과를 보고 다시 고치면 시험이 아니게 된다
+               출전 모형은 12-28에 바꿨다(v2). 깨끗한 시험은 봉인해 둔 2026년 예측이다
 상세·고른 과정·버린 재료는 docs/forecast.md. 고치기 전에 읽을 것.
 
 경기 모형
@@ -18,7 +19,7 @@
 만드는 표
   fc_game (gid, yearID, home_team, away_team, home_win, p_home, p_elo, p_ours)
   fc_signal (signal, kind, ord, period, gain, lo, hi, total, years_better, years)
-  fc_team (yearID, teamID, …)   fc_player (role, playerID, yearID, …)   fc_board (task, period, …)
+  fc_team (yearID, teamID, …)   fc_player (role, playerID, yearID, …, pt_play 뛸 확률, pt_exp 기대 출전)   fc_board (task, period, …)
   fc_statcast (role, playerID, yearID, base, adj, …)   Savant 자료가 있는 로컬 열람판만 (statcast_table)
 """
 
@@ -503,19 +504,24 @@ SHRINK_GRID = [(r, k) for r in (0.4, 0.5, 0.6, 0.7, 0.8, 0.9) for k in (50, 100,
 Y0 = 1950
 
 
+TIME_L2 = {"play": 1e-3, "amount": 1e-2}
+TIME_EXTRA = ["경기당 출전", "출장 경기 비율", "경기당 출전²", "출장 경기 비율²"]
+
+
 def player_table(con: duckdb.DuckDBPyConnection) -> None:
     """다음 시즌 성적(타자 wRC+ · 투수 조정 평균자책점)과 출전(타석 · 이닝, 162경기 환산)
 
     성적: 지표마다 '직전 4년을 감쇠해 더하고 리그 평균을 섞는' 추정을 과거 자료로 맞추고(감쇠·섞는 양·나이 곡선을 해마다 다시 고른다),
           그 여섯(다섯) 추정을 능형 회귀로 묶는다. 마르셀과 같은 꼴에서 출발해 숫자를 자료로 정하고 삼진·볼넷·홈런·BABIP을 함께 보는 셈이다
-    출전: 전 해에 한 번이라도 뛴 모든 선수. 다음 해에 못 나온 선수는 0으로 채점한다(살아남은 선수만 채점하면 낙관적이 된다)"""
+    출전: 전 해에 한 번이라도 뛴 모든 선수. 다음 해에 못 나온 선수는 0으로 채점한다(살아남은 선수만 채점하면 낙관적이 된다).
+          뛸 확률(pt_play) × 뛴다면 얼마나 = 기대 출전(pt_exp)"""
     last = con.execute("SELECT MAX(yearID) FROM proj_obs").fetchone()[0]          # 예측은 last + 1 년까지 낸다
     birth = dict(con.execute("SELECT playerID, birthYear FROM people WHERE birthYear IS NOT NULL").fetchall())
     games = np.full(last + 2 - Y0, 162.0)
     for year, n in con.execute(f"SELECT yearID, MAX(G) FROM teams WHERE yearID >= {Y0} GROUP BY ALL").fetchall():
         games[year - Y0] = min(n, 162)
     out: dict[str, list] = {k: [] for k in ("role", "playerID", "yearID", "exp", "marcel", "prev", "act", "n_act", "half80", "half80_typical",
-                                            "pt_prev", "pt_marcel", "pt_exp", "pt_act")}
+                                            "pt_prev", "pt_marcel", "pt_exp", "pt_act", "pt_play")}
     for role, spec in PLAYER.items():
         ids, Y, N = _panel(con, role, spec["stats"], last)
         n_p, n_t = Y.shape[:2]
@@ -526,7 +532,7 @@ def player_table(con: duckdb.DuckDBPyConnection) -> None:
         lag_y = [_lag(Y, j) for j in range(1, 5)]
         rate_ok = (born[:, None] > 0) & (year >= 1954) & ((lag[0] + lag[1] + lag[2])[:, :, 0] > 0)
         q = _rate_forecast(spec, Y, N, lag, lag_y, year, age, rate_ok, last)
-        pt = _playing_time(spec, Y, N, games, year, age, born, last)
+        pt = _playing_time(spec, Y, N, games_played(con, role, ids, last), games, year, age, born, last)
         use = (year >= 1970) & (np.isfinite(q["exp"]) | np.isfinite(pt["exp"])) & ((N[:, :, 0] > 0) | np.isfinite(pt["exp"]))
         i, t = np.where(use)
         future = year[i, t] > last
@@ -538,7 +544,7 @@ def player_table(con: duckdb.DuckDBPyConnection) -> None:
             out[k].append(q[k][i, t])
         out["act"].append(np.where(N[i, t, 0] > 0, spec["level"] + Y[i, t, 0], np.nan))
         out["n_act"].append(blank(N[i, t, 0]))
-        for k, a in (("pt_prev", pt["prev"]), ("pt_marcel", pt["marcel"]), ("pt_exp", pt["exp"])):
+        for k, a in (("pt_prev", pt["prev"]), ("pt_marcel", pt["marcel"]), ("pt_exp", pt["exp"]), ("pt_play", pt["play"])):
             out[k].append(a[i, t])
         out["pt_act"].append(blank(np.where(np.isfinite(pt["exp"][i, t]), pt["act"][i, t], np.nan)))
     _table(con, "fc_player", {k: np.concatenate(v) for k, v in out.items()})
@@ -615,7 +621,49 @@ def _rate_forecast(spec: dict, Y, N, lag, lag_y, year, age, ok, last: int) -> di
     return result
 
 
-def _playing_time(spec: dict, Y, N, games, year, age, born, last: int) -> dict[str, np.ndarray]:
+def games_played(con: duckdb.DuckDBPyConnection, role: str, ids: list[str], last: int) -> np.ndarray:
+    """선수 × 연도: 나온 경기 수 (타자는 타격 기록, 투수는 투구 기록)"""
+    G, at = np.zeros((len(ids), last + 2 - Y0)), {p: i for i, p in enumerate(ids)}
+    for p, y, g in con.execute(f"SELECT playerID, yearID, SUM(G) FROM {'batting' if role == '타자' else 'pitching'} WHERE yearID BETWEEN {Y0} AND {last} GROUP BY ALL").fetchall():
+        if p in at:
+            G[at[p], y - Y0] = g or 0
+    return G
+
+
+def usage(spec: dict, n: np.ndarray, G: np.ndarray, games: np.ndarray) -> np.ndarray:
+    """지난해의 쓰임새(선수 × 연도 × 4). 경기당 출전이 많은데 나온 경기가 적으면 부상으로 빠진 주전, 거꾸로면 대타·원포인트다.
+    n = 환산하지 않은 출전 — 환산한 값을 경기 수로 나누면 단축 시즌의 경기당 출전이 부풀어 오른다"""
+    g, share = _lag(G, 1), _lag(G / games[None, : G.shape[1]], 1)
+    per = np.where(g > 0, _lag(n, 1) / np.maximum(g, 1), 0) / (4 if spec["cap"] == 600 else 5)
+    return np.stack([per, share, per ** 2, share ** 2], 2)
+
+
+def two_step_fit(X: np.ndarray, y: np.ndarray) -> dict:
+    """1. 다음 해에 뛸 확률(로지스틱) 2. 뛴다면 얼마나(능형 회귀). 첫 열은 상수항"""
+    out, on = {}, y > 0
+    for part, tr in (("play", np.ones(len(y), bool)), ("amount", on)):
+        mu, sd = X[tr].mean(0), X[tr].std(0)
+        mu[0], sd[0] = 0, 1
+        sd[sd == 0] = 1
+        Z = (X[tr] - mu) / sd
+        if part == "play":
+            c = logistic(Z, on.astype(float), l2=TIME_L2[part])
+        else:
+            reg = np.eye(Z.shape[1]) * len(Z) * TIME_L2[part]
+            reg[0, 0] = 0
+            c = np.linalg.solve(Z.T @ Z + reg, Z.T @ y[tr])
+        out[part] = {"mean": mu.tolist(), "sd": sd.tolist(), "coef": c.tolist()}
+    return out
+
+
+def two_step_use(fit: dict, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(뛸 확률, 기대 출전)"""
+    play, amount = (((X - np.array(f["mean"])) / np.array(f["sd"])) @ np.array(f["coef"]) for f in (fit["play"], fit["amount"]))
+    play = 1 / (1 + np.exp(-play))
+    return play, play * np.maximum(amount, 0)
+
+
+def _playing_time(spec: dict, Y, N, G, games, year, age, born, last: int) -> dict[str, np.ndarray]:
     n = N[:, :, 0] * (162 / games[: N.shape[1]])[None, :]
     past = [_lag(n, j) for j in (1, 2, 3)]
     ok = (past[0] > 0) & (born[:, None] > 0) & (year >= 1954)
@@ -629,15 +677,15 @@ def _playing_time(spec: dict, Y, N, games, year, age, born, last: int) -> dict[s
     rookie = (L[1] + L[2] == 0).astype(float)
     career = np.minimum(_lag(n.cumsum(1), 1)[ix] / spec["cap"], 8)
     X = np.column_stack([np.ones(len(T)), *L, L[0] ** 2, L[1] ** 2, np.sqrt(L[0]), skill, skill * L[0], skill * top, top, a, a * a, a * L[0],
-                         old, old * L[0], old * skill, rookie, rookie * L[0], rookie * a, career])
-    exp = np.full(len(T), np.nan)
+                         old, old * L[0], old * skill, rookie, rookie * L[0], rookie * a, career, usage(spec, N[:, :, 0], G, games)[ix]])
+    exp, play = np.full(len(T), np.nan), np.full(len(T), np.nan)
     for target in range(1970, last + 2):
         tr, te = (T < target) & (T >= target - 25), T == target
-        exp[te] = np.maximum(ridge(X[tr], y[tr], np.ones(tr.sum()), X[te], 1e-3), 0)
+        play[te], exp[te] = two_step_use(two_step_fit(X[tr], y[tr]), X[te])
     p1, p2 = past[0][ix], past[1][ix]
     base = 200.0 if spec["cap"] == 600 else np.where(p1 > 120, 60.0, 25.0)          # 마르셀: 타자 +200타석, 선발 +60이닝·구원 +25이닝
     result = {}
-    for k, v in (("exp", exp), ("marcel", 0.5 * p1 + 0.1 * p2 + base), ("prev", p1), ("act", y)):
+    for k, v in (("exp", exp), ("play", play), ("marcel", 0.5 * p1 + 0.1 * p2 + base), ("prev", p1), ("act", y)):
         full = np.full(year.shape, np.nan)
         full[ix] = v
         result[k] = full
@@ -793,7 +841,8 @@ def build(con: duckdb.DuckDBPyConnection, with_games: bool = True) -> str:
         teams = str(con.execute("SELECT SUM(HASH(yearID, retro_team, teamID)::HUGEINT) FROM pbp_teammap").fetchone()[0])
         a = _cached(con, "game", digest(plays, teams), ["fc_game", "fc_signal", "fc_team"], game_tables)
     obs = str(con.execute("SELECT SUM(HASH(role, stat, playerID, yearID, ROUND(y, 6), n)::HUGEINT) FROM proj_obs").fetchone()[0])
-    b = _cached(con, "player", digest(obs), ["fc_player"], player_table)
+    g = str(con.execute("SELECT SUM(HASH(playerID, yearID, G)::HUGEINT) FROM (SELECT playerID, yearID, SUM(G) AS G FROM batting GROUP BY ALL UNION ALL SELECT playerID, yearID, -SUM(G) FROM pitching GROUP BY ALL)").fetchone()[0])
+    b = _cached(con, "player", digest(obs, g), ["fc_player"], player_table)
     con.execute(f"""CREATE OR REPLACE TABLE fc_player_cover AS          -- 80% 범위에 실제 값이 든 비율 (주전만, 남겨 둔 기간)
         SELECT role, AVG((ABS(act - exp) <= half80)::INTEGER) AS cover80 FROM fc_player
         WHERE yearID BETWEEN {FINAL[0]} AND {FINAL[1]} AND half80 IS NOT NULL AND n_act >= CASE role WHEN '타자' THEN 300 ELSE 70 END GROUP BY ALL""")
@@ -829,12 +878,15 @@ def leak_test(con: duckdb.DuckDBPyConnection) -> bool:
         print(f"  {'✓' if worst < 1e-9 else '✗'} {date} 경기 {len(today)}개: 재료의 가장 큰 차이 {worst:.1e}")
     player_table(con)
     con.execute("CREATE OR REPLACE TEMP TABLE fc_full AS SELECT * FROM fc_player; CREATE OR REPLACE TEMP TABLE obs_full AS SELECT * FROM proj_obs; "
-                "CREATE OR REPLACE TEMP TABLE teams_full AS SELECT * FROM teams")
+                "CREATE OR REPLACE TEMP TABLE teams_full AS SELECT * FROM teams; CREATE OR REPLACE TEMP TABLE batting_full AS SELECT * FROM batting; "
+                "CREATE OR REPLACE TEMP TABLE pitching_full AS SELECT * FROM pitching")
     for year in (1999, 2018, FINAL[1]):
         con.execute(f"CREATE OR REPLACE TABLE teams AS SELECT * FROM teams_full WHERE yearID <= {year}")
+        for t in ("batting", "pitching"):          # 그해의 경기 수도 엉뚱하게
+            con.execute(f"CREATE OR REPLACE TABLE {t} AS SELECT * REPLACE (CASE WHEN yearID = {year} THEN 1 ELSE G END AS G) FROM {t}_full WHERE yearID <= {year}")
         con.execute(f"CREATE OR REPLACE TABLE proj_obs AS SELECT * REPLACE (CASE WHEN yearID = {year} THEN y * -3 + RANDOM() ELSE y END AS y) FROM obs_full WHERE yearID <= {year}")
         player_table(con)
-        n, worst = con.execute(f"""SELECT COUNT(*), GREATEST(MAX(ABS(a.exp - b.exp)), MAX(ABS(a.pt_exp - b.pt_exp)), MAX(ABS(a.half80_typical - b.half80_typical)))
+        n, worst = con.execute(f"""SELECT COUNT(*), GREATEST(MAX(ABS(a.exp - b.exp)), MAX(ABS(a.pt_exp - b.pt_exp)), MAX(ABS(a.pt_play - b.pt_play)), MAX(ABS(a.half80_typical - b.half80_typical)))
             FROM fc_full a JOIN fc_player b USING (role, playerID, yearID) WHERE yearID = {year}""").fetchone()
         ok &= worst < 1e-9
         print(f"  {'✓' if worst < 1e-9 else '✗'} {year}년 선수 {n:,}명: 예측의 가장 큰 차이 {worst:.1e}")
@@ -847,7 +899,7 @@ def main() -> int:
     ap.parse_args()
     con = duckdb.connect()                     # 메모리에서 — 원본 DB 는 건드리지 않는다
     con.execute(f"ATTACH '{(PIPELINE_DIR / 'build' / 'lahman.duckdb').as_posix()}' AS src (READ_ONLY)")
-    for t in ("pbp_teammap", "teams", "people", "proj_obs"):
+    for t in ("pbp_teammap", "teams", "people", "proj_obs", "batting", "pitching"):
         con.execute(f"CREATE TABLE {t} AS SELECT * FROM src.{t}")
     return 0 if leak_test(con) else 1
 

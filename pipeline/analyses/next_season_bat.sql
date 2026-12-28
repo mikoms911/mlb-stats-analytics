@@ -16,7 +16,7 @@ WITH y AS (SELECT MAX(yearID) AS y FROM proj_state), f AS (
     FROM f GROUP BY 1
 )
 SELECT w.playerID, w.age, b.n::INTEGER AS pa_last, h.k::INTEGER AS hr_last, 100 + o.y AS wrc_last, c.exp AS wrc_exp, c.exp - c.half80_typical AS wrc_lo, c.exp + c.half80_typical AS wrc_hi,
-       c.exp - (100 + o.y) AS change, avg_exp, obp_exp, hr600, k_exp, bb_exp, c.pt_exp AS pa_exp, hr600 * c.pt_exp / 600 AS hr_exp
+       c.exp - (100 + o.y) AS change, avg_exp, obp_exp, hr600, k_exp, bb_exp, c.pt_exp AS pa_exp, c.pt_play AS play, hr600 * c.pt_exp / 600 AS hr_exp
 FROM w CROSS JOIN y
 JOIN fc_player c ON c.role = '타자' AND c.playerID = w.playerID AND c.yearID = y.y + 1
 JOIN bayes_ps b ON b.role = '타자' AND b.stat = 'bb' AND b.playerID = w.playerID AND b.yearID = y.y

@@ -90,7 +90,7 @@ ANALYSIS_CELLS = [
     ("/analysis/next_season_bat", 0, "선수", "Aaron Judge"),
     ("/analysis/next_season_bat", 2, "선수", "Shohei Ohtani"),            # 이도류가 타자 자료에서 빠지지 않는다
     ("/analysis/next_season_bat", 2, "지난 홈런", "55"),
-    ("/analysis/next_season_bat?view=hr", 0, "선수", "Shohei Ohtani"),    # 예상 타석까지 곱한 홈런
+    ("/analysis/next_season_bat?view=hr", 1, "선수", "Shohei Ohtani"),    # 예상 타석까지 곱한 홈런 (wRC+ 순으로는 3위). 출전 모형 v2 부터 저지 48.6 · 오타니 47.9
     ("/analysis/next_season_pit?view=starter", 0, "선수", "Paul Skenes"),
     ("/analysis/next_season_pit?view=starter", 0, "지난 이닝", "187.7"),
     # 예측 백테스트 (docs/forecast.md) — 모형 코드가 바뀌면 이 값도 바뀐다. 바꾼 이유를 문서에 남길 것
@@ -98,6 +98,8 @@ ANALYSIS_CELLS = [
     ("/analysis/forecast_board", 0, "채점 수", "25,190"),
     ("/analysis/forecast_board", 2, "견준 방법", "마르셀"),
     ("/analysis/forecast_board", 2, "줄인 오차", "7.0%"),
+    ("/analysis/forecast_board", 3, "이 사이트의 오차", "149.6"),          # 타자 출전 (2026-12-28 두 단계 모형으로 바꿈, 그 전 151.6)
+    ("/analysis/forecast_board", 5, "이 사이트의 오차", "38.3"),           # 투수 출전 (그 전 38.6)
     ("/analysis/forecast_board?view=new", 0, "이 사이트의 오차", "680.6"),  # 2026년 시험 (reference/forecast_new_season.csv)
     ("/analysis/forecast_board?view=new", 1, "이 사이트의 오차", "8.7"),
     ("/analysis/forecast_transfer", 0, "판정", "가리기 어려움"),              # 포스트시즌 (reference/forecast_extra_tests.csv)

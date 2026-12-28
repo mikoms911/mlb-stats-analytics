@@ -8,6 +8,7 @@
   forecast_v1.py            재료 계산까지 담긴 코드 사본. forecast.py 를 고쳐도 이 파일은 고치지 않는다
   forecast_v1.json          설정값과 맞춰 둔 계수 (2025년까지로 학습). 코드 없이 읽어도 무엇을 얼마나 보는지 알 수 있다
   forecast_v1_players.csv   2026년 선수 예측 봉인본. Lahman 이 옛 기록을 고쳐 다시 내도 예측이 흔들리지 않는다
+  forecast_v2.*             2026-12-28. 선수 출전만 바꾼 모형(뛸 확률 × 뛴다면 얼마나, 쓰임새 재료). 나머지는 v1 과 같다
 
     module, model = forecast_model.load("v1")      # 코드 사본(모듈)과 계수
     p = game_prob(model["game"]["ours"], module.game_columns(module.build_features(*module.load_games(con))))
@@ -59,7 +60,7 @@ def load(version: str = "v1") -> tuple[ModuleType, dict]:
     return _module(code), model
 
 
-def connect(tables: tuple[str, ...] = ("pbp_teammap", "teams", "people", "proj_obs", "fc_game", "fc_team", "fc_player"), db: Path = DB_FILE) -> duckdb.DuckDBPyConnection:
+def connect(tables: tuple[str, ...] = ("pbp_teammap", "teams", "people", "proj_obs", "batting", "pitching", "fc_game", "fc_team", "fc_player"), db: Path = DB_FILE) -> duckdb.DuckDBPyConnection:
     """메모리 DB 에 필요한 표만 옮긴다 (원본은 읽기 전용)"""
     con = duckdb.connect()
     con.execute(f"ATTACH '{db.as_posix()}' AS src (READ_ONLY)")
@@ -143,6 +144,7 @@ def panel(m: ModuleType, con: duckdb.DuckDBPyConnection, role: str, y0: int, las
     keep, m.Y0 = m.Y0, y0
     try:
         ids, Y, N = m._panel(con, role, m.PLAYER[role]["stats"], last)
+        extra = {"G": m.games_played(con, role, ids, last)} if hasattr(m, "usage") else {}        # v2 부터: 나온 경기 수
     finally:
         m.Y0 = keep
     birth = dict(con.execute("SELECT playerID, birthYear FROM people WHERE birthYear IS NOT NULL").fetchall())
@@ -151,7 +153,7 @@ def panel(m: ModuleType, con: duckdb.DuckDBPyConnection, role: str, y0: int, las
         games[year - y0] = min(n, 162)
     born = np.array([birth.get(i, 0) for i in ids], float)
     year = np.arange(y0, last + 2)[None, :] * np.ones((len(ids), 1))
-    return {"role": role, "ids": np.array(ids), "Y": Y, "N": N, "born": born, "year": year, "age": year - born[:, None], "games": games, "y0": y0}
+    return {"role": role, "ids": np.array(ids), "Y": Y, "N": N, "born": born, "year": year, "age": year - born[:, None], "games": games, "y0": y0, **extra}
 
 
 def rate_rows(m: ModuleType, d: dict, first: int) -> dict:
@@ -239,15 +241,22 @@ def time_rows(m: ModuleType, d: dict, first: int) -> dict:
                          old, old * L[0], old * skill, rookie, rookie * L[0], rookie * a, career])
     p1, p2 = past[0][ix], past[1][ix]
     base = 200.0 if spec["cap"] == 600 else np.where(p1 > 120, 60.0, 25.0)
-    return {"ix": ix, "T": d["year"][ix].astype(int), "X": X, "act": n[ix], "prev": p1, "marcel": 0.5 * p1 + 0.1 * p2 + base}
+    out = {"ix": ix, "T": d["year"][ix].astype(int), "X": X, "act": n[ix], "prev": p1, "marcel": 0.5 * p1 + 0.1 * p2 + base}
+    if hasattr(m, "usage"):          # v2 부터: 쓰임새 재료와 두 단계(뛸 확률 × 뛴다면 얼마나)
+        out |= {"X": np.column_stack([X, m.usage(spec, N, d["G"], d["games"])[ix]]), "two_step": m}
+    return out
 
 
 def time_fit(t: dict, target: int) -> dict:
     tr = (t["T"] < target) & (t["T"] >= target - 25)
+    if "two_step" in t:
+        return {"features": TIME_NAMES + t["two_step"].TIME_EXTRA, **t["two_step"].two_step_fit(t["X"][tr], t["act"][tr])}
     return {"features": TIME_NAMES, **ridge_fit(t["X"][tr], t["act"][tr], np.ones(tr.sum()), 1e-3)}
 
 
 def time_use(fit: dict, t: dict) -> np.ndarray:
+    if "two_step" in t:
+        return t["two_step"].two_step_use(fit, t["X"])[1]
     return np.maximum(ridge_use(fit, t["X"]), 0)
 
 
@@ -275,6 +284,8 @@ def fit_all(m: ModuleType, con: duckdb.DuckDBPyConnection) -> tuple[dict, dict]:
     half = con.execute(f"SELECT 1.2816 * SQRT(SUM(n_rest * POWER(act - ours, 2)) / SUM(n_rest)) FROM (SELECT * FROM fc_team WHERE yearID > {last - 25} AND n_rest >= 60)").fetchone()[0]
     model["team"]["half80"] = half
 
+    # 견줄 선수 예측은 그 코드로 새로 만든다 — DB 의 fc_player 는 지금 forecast.py 가 만든 것이라 옛 보관본과 다를 수 있다 (경기·팀 모형은 v1 뒤로 바뀌지 않았다)
+    m.player_table(con)
     model["player"] = {}
     for role in m.PLAYER:
         d = panel(m, con, role, m.Y0, last)
@@ -319,10 +330,11 @@ def save(version: str) -> int:
     MODEL_DIR.mkdir(exist_ok=True)
     (MODEL_DIR / f"forecast_{version}.py").write_text(source.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     sealed = MODEL_DIR / f"forecast_{version}_players.csv"
-    rows = con.execute(f"SELECT {', '.join(PLAYER_COLS)} FROM fc_player WHERE yearID = {last + 1} ORDER BY role, playerID").fetchall()
+    cols = PLAYER_COLS + (["pt_play"] if hasattr(m, "usage") else [])
+    rows = con.execute(f"SELECT {', '.join(cols)} FROM fc_player WHERE yearID = {last + 1} ORDER BY role, playerID").fetchall()
     with sealed.open("w", encoding="utf-8", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
-        w.writerow(PLAYER_COLS)
+        w.writerow(cols)
         w.writerows([[round(v, 5) if isinstance(v, float) else v for v in r] for r in rows])
     board = {}
     for task, period, n, *err in con.execute(f"SELECT task, period, n, err_naive, err_rival, err_ours FROM (SELECT * FROM src.fc_board) ORDER BY ord, period").fetchall():

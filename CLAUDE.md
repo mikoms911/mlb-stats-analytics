@@ -210,6 +210,9 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
   MLB.com 이용약관은 개인적·비상업적 이용만 허용하고 자동 수집도 금지한다 → **사이트는 로컬 열람 전용, 공개 배포하지 않는다**(2026-12 결정).
   공개는 **공개판**으로만 한다: `run.py --public` → `data/derived-public`, `npm run build:public` → `.next-public`
   (Savant·Chadwick 미사용, WAR 수비는 전 기간 Total Zone). 상세·값 비교·라이선스는 `docs/public-edition.md`
+- **공개판 자료를 밖으로 옮길 때는 `pack_public.py`가 만든 `dist-public`만 쓴다**(`data/`에는 공개 금지 자료가 같이 있다).
+  설명문에 로컬 전용 자료 이야기를 쓰면 `description_public`도 적을 것. 앱이 새 Lahman 파일을 읽게 하면 `fetch_lahman.py`의 `APP_FILES`에 넣을 것 —
+  빠지면 앱은 멈추지 않고 그 칸만 숨긴다. 가진 자료 전체와 이용 조건은 `docs/data.md`
 - **판**(`lib/edition.ts`): 환경 변수 `BASEBALL_EDITION`이 파생 데이터 폴더와 빌드 폴더를 함께 정한다. 빌드·실행에 같은 값을 줄 것
   (`scripts/edition.mjs`). 데이터 폴더를 직접 `data/derived`로 적지 말고 `DERIVED_DIR`을 쓸 것
 - **투수 타격을 가르는 규칙은 `02_league.sql`의 `pitcher_batting_stints` 하나다**(타격 경기 ≤ 투구 경기 × 2). '투구 기록이 있으면 투수'로 되돌리지 말 것:

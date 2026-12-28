@@ -65,6 +65,8 @@ class Output:
     description: str = ""
     # 통산 범위에서만 다른 식을 쓸 때 (예: '규정 시즌 5개 이상일 때만'). 없으면 expr
     career_expr: str | None = None
+    # 공개판에서 쓸 설명 (로컬 전용 자료 이야기를 뺀 글). 없으면 description
+    description_public: str = ""
 
 
 @dataclass
@@ -88,6 +90,8 @@ class MetricDef:
     requires: list[str] = field(default_factory=list)
     # 앱 기록표에서 어느 탭에 놓을지 (advanced · statcast · era · custom)
     column_group: str = "custom"
+    # 공개판 용어집에 쓸 설명. 없으면 description
+    description_public: str = ""
 
     @property
     def stint_table(self) -> str:
@@ -112,6 +116,7 @@ def load_defs(directory: Path = METRICS_DIR) -> list[MetricDef]:
             season_level=bool(raw.get("season_level", False)),
             requires=list(raw.get("requires", [])),
             column_group=raw.get("column_group", "custom"),
+            description_public=raw.get("description_public", ""),
         )
         problems = []
         if not re.fullmatch(r"[a-z][a-z0-9_]*", d.id):
@@ -230,15 +235,18 @@ def check(con: duckdb.DuckDBPyConnection, d: MetricDef) -> bool:
     return ok
 
 
-def manifest(defs: list[MetricDef]) -> list[dict]:
-    """앱이 읽는 지표 목록 (data/derived/custom/metrics.json)."""
+def manifest(defs: list[MetricDef], public: bool = False) -> list[dict]:
+    """앱이 읽는 지표 목록 (data/derived/custom/metrics.json). 공개판은 description_public 이 있으면 그 글을 쓴다."""
+    def text(x: MetricDef | Output) -> str:
+        return (x.description_public if public else "") or x.description
+
     return [
         {
-            "id": d.id, "group": d.group, "title": d.title, "description": d.description,
+            "id": d.id, "group": d.group, "title": d.title, "description": text(d),
             "columnGroup": d.column_group,
             "outputs": [
                 {"key": o.key, "label": o.label, "format": o.format, "rate": o.rate,
-                 "lowerIsBetter": o.lowerIsBetter, "description": o.description}
+                 "lowerIsBetter": o.lowerIsBetter, "description": text(o)}
                 for o in d.outputs
             ],
         }

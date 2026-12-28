@@ -98,7 +98,7 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
             written.add(name)
     manifest = CUSTOM_DIR / "metrics.json"
     tmp = manifest.with_suffix(".tmp")
-    tmp.write_text(json.dumps(metrics.manifest(defs), ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps(metrics.manifest(defs, public=edition["edition"] == "public"), ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(manifest)
     print(f"  → {manifest.relative_to(APP_DIR).as_posix()}  (지표 {len(defs)}개)")
 
@@ -109,7 +109,7 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
             print(f"  ✕ {stale.relative_to(APP_DIR).as_posix()} (정의 없음 — 삭제)")
 
     # 분석: 뷰별 CSV + 목록(analysis/analyses.json)
-    analyses.export(con, analysis_defs, ANALYSIS_DIR, copy_csv)
+    analyses.export(con, analysis_defs, ANALYSIS_DIR, copy_csv, public=edition["edition"] == "public")
 
     # 스플릿 (retrosplits). 없으면 옛 출력을 지운다 — 앱이 지난 실행의 스플릿을 읽지 않게
     for name, query in retrosplits.export_queries().items():
@@ -336,10 +336,12 @@ def main() -> int:
         if missing:
             print(f"  · analyses/{a.id} 건너뜀 — 필요한 자료 없음: {', '.join(missing)}")
             continue
+        dropped = analyses.drop_unavailable_columns(a, available)
         started = time.perf_counter()
         analyses.build(con, a)
         analysis_defs.append(a)
-        print(f"  ✓ analyses/{a.id}  ({time.perf_counter() - started:.2f}s)")
+        print(f"  ✓ analyses/{a.id}  ({time.perf_counter() - started:.2f}s)"
+              + (f"  — 자료가 없어 뺀 칸: {', '.join(dropped)}" if dropped else ""))
 
     print("[2/3] 검증")
     t0 = time.perf_counter()

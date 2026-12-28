@@ -51,14 +51,14 @@ APP_FILES = {           # 앱(src/lib/lahman.ts)이 직접 읽는다
     "FieldingPost.csv": "InnOuts",       # 선수 페이지 포스트시즌 수비 표
     "Parks.csv": "parkkey",              # 구장 목록 (Retrosheet 구장 ID)
     "HomeGames.csv": "attendance",       # 팀-시즌-구장별 홈경기 수·관중 (구단 페이지)
+    "HallOfFame.csv": "inducted",        # 선수 페이지 명예의 전당 표시 (분석도 읽는다)
+    "BattingPost.csv": "round",          # 선수 페이지 포스트시즌 타격 표 (분석도 읽는다)
+    "PitchingPost.csv": "round",         # 선수 페이지 포스트시즌 투구 표 (분석도 읽는다)
 }
 PIPELINE_FILES = {      # 파이프라인만 읽는다 (WAR 포지션·Total Zone, 분석)
     "Appearances.csv": "G_dh",
     "FieldingOFsplit.csv": "InnOuts",
-    "HallOfFame.csv": "inducted",
     "AwardsSharePlayers.csv": "pointsWon",
-    "BattingPost.csv": "round",
-    "PitchingPost.csv": "round",
 }
 REQUIRED = {**APP_FILES, **PIPELINE_FILES}
 

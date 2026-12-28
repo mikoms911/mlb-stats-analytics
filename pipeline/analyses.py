@@ -87,6 +87,7 @@ class Column:
     label: str
     format: str
     description: str = ""
+    requires: list[str] = field(default_factory=list)   # 이 자료가 없으면 이 칸만 뺀다 (분석은 남는다)
 
 
 @dataclass
@@ -148,6 +149,7 @@ class AnalysisDef:
     order: int = 100            # 앱 목록 순서 (작을수록 앞)
     topic: str = "기타"         # 주제 묶음(분석 목록·사이트맵의 절). 절 순서는 그 주제 분석들의 가장 작은 order
     headline: str = ""          # 목록 카드·홈에 크게 보일 요약 수치 key. 비우면 첫 비율·소수 값
+    description_public: str = ""   # 공개판에서 쓸 설명(로컬 전용 자료 이야기를 뺀 글). 비우면 description
 
     @property
     def table(self) -> str:
@@ -182,6 +184,7 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
             order=int(raw.get("order", 100)),
             topic=str(raw.get("topic", "기타")),
             headline=str(raw.get("headline", "")),
+            description_public=raw.get("description_public", ""),
         )
         problems = []
         if not re.fullmatch(r"[a-z][a-z0-9_]*", d.id):
@@ -218,6 +221,10 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
         fmt = {c.key: c.format for c in d.columns}
         for k in GRAINS.get(d.grain, []):
             fmt[k] = "year" if k == "yearID" else "text"
+        optional = {c.key for c in d.columns if c.requires}   # 빠질 수 있는 칸은 그래프에 쓰지 않는다
+        for ch in d.charts:
+            if optional & {ch.x, ch.group_by, *ch.series}:
+                problems.append(f"chart '{ch.id}' 가 requires 붙은 컬럼을 쓴다 — 자료가 없으면 그래프가 깨진다")
         chart_ids = [c.id for c in d.charts]
         if len(set(chart_ids)) != len(chart_ids):
             problems.append("chart id 중복")
@@ -256,6 +263,13 @@ def load_defs(directory: Path = ANALYSES_DIR) -> list[AnalysisDef]:
             raise ValueError(f"analyses/{path.name}: " + "; ".join(problems))
         defs.append(d)
     return sorted(defs, key=lambda d: (d.order, d.id))
+
+
+def drop_unavailable_columns(d: AnalysisDef, available: set[str]) -> list[str]:
+    """필요한 자료가 없는 칸을 정의에서 뺀다(늘 빈 칸을 화면에 두지 않는다). 뺀 칸의 이름을 돌려준다."""
+    dropped = [c.label for c in d.columns if not set(c.requires) <= available]
+    d.columns = [c for c in d.columns if set(c.requires) <= available]
+    return dropped
 
 
 def build(con: duckdb.DuckDBPyConnection, d: AnalysisDef) -> None:
@@ -362,8 +376,8 @@ def compute_stats(con: duckdb.DuckDBPyConnection, d: AnalysisDef) -> dict[str, f
     return out
 
 
-def export(con: duckdb.DuckDBPyConnection, defs: list[AnalysisDef], out_dir: Path, copy_csv) -> None:
-    """뷰 CSV와 목록(analyses.json)을 쓴다. copy_csv는 run.py의 원자적 쓰기 함수."""
+def export(con: duckdb.DuckDBPyConnection, defs: list[AnalysisDef], out_dir: Path, copy_csv, public: bool = False) -> None:
+    """뷰 CSV와 목록(analyses.json)을 쓴다. copy_csv는 run.py의 원자적 쓰기 함수. 공개판은 description_public 을 쓴다."""
     out_dir.mkdir(parents=True, exist_ok=True)
     written: set[str] = set()
     manifest = []
@@ -391,7 +405,8 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[AnalysisDef], out_dir: Pat
             })
         stats = compute_stats(con, d)
         manifest.append({
-            "id": d.id, "order": d.order, "topic": d.topic, "headline": d.headline or None, "title": d.title, "summary": d.summary, "description": d.description,
+            "id": d.id, "order": d.order, "topic": d.topic, "headline": d.headline or None, "title": d.title, "summary": d.summary,
+            "description": (d.description_public if public else "") or d.description,
             "grain": d.grain, "keys": d.keys,
             "columns": [{"key": c.key, "label": c.label, "format": c.format, "description": c.description}
                         for c in d.columns],

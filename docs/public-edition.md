@@ -6,11 +6,12 @@
 ## 만들고 띄우기
 
 ```bash
-pipeline/.venv/Scripts/python -I pipeline/run.py --public   # data/derived-public (data/raw를 읽지 않는다)
+pipeline/.venv/Scripts/python -I pipeline/run.py --public   # data/derived-public (data/raw에서는 Retrosheet·retrosplits만 읽는다)
 pipeline/.venv/Scripts/python -I pipeline/run.py --league npb --public   # data/derived-public/npb (data/npb 가 있을 때 — docs/npb.md)
 npm run build:public                                        # .next-public (로컬판 .next를 덮어쓰지 않는다)
 npm run start:public -- -p 3457                             # 공개판 서버
 pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
+pipeline/.venv/Scripts/python -I pipeline/pack_public.py                 # 검사 → dist-public (올릴 자료 묶음, 아래)
 ```
 
 호스팅 주소가 정해지면 빌드·실행에 `SITE_URL=https://…`을 함께 줄 것 — 정규 주소·`sitemap.xml`·`robots.txt`의 sitemap 줄·JSON-LD가
@@ -47,6 +48,34 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
   bbref 통산 WAR 상관 전체 .923 → .923 · 야수 .935 → .936 · 투수 .960 → .961
 - 로컬판 파이프라인 출력은 이 변경 전후 바이트 단위로 같다
 
+## 자료 묶음 — `pack_public.py` (2026-12-28)
+
+어디에 올리든 필요한 자료만 `dist-public/`에 담는다(git 제외). `data/`에는 공개하면 안 되는 자료가 같이 있어 폴더째 올리면 섞여 나간다.
+
+| 담는 것 | 파일 | 크기 |
+|---|---|---|
+| `data/lahman` | 18개 (앱이 읽는 17개 + SABR 고지가 든 readme) | 28.7MB |
+| `data/derived-public` | 141개 (NPB 파생값 포함) | 55.8MB |
+| `data/npb` | 6개 | 4.5MB |
+| `DATA-LICENSES.md` · `MANIFEST.json` | 출처·라이선스·바꾼 점 / 파일마다 크기·sha256·라이선스 | |
+
+**빼는 목록이 아니라 싣는 목록으로 담는다.** 하나라도 걸리면 묶음을 만들지 않는다.
+
+1. 앱 코드(`lib/lahman.ts`)가 읽는 Lahman 파일이 빠짐없이 있다. 파일이 없으면 앱은 멈추지 않고 그 칸만 조용히 숨긴다
+2. 판 정보가 공개판이고 Savant·실측 수비를 쓰지 않았다
+3. `data/derived-public`에 모르는 파일이 없다
+4. 정의의 `requires`가 `savant_*`·`kbo`인 지표·분석·칸이 없다
+5. 화면에 나갈 글에 '로컬'·'공개판'·`pipeline/`·PC 경로가 없다
+6. 계산 결과가 원본보다 새것이다(NPB만 갱신하고 공개판을 다시 돌리지 않은 경우를 잡는다)
+
+**확인한 것**: 묶음과 `.next-public`만 둔 폴더에서 서버를 띄워 `smoke_pages.py --edition public`이 통과했다.
+첫 시험에서는 6건이 실패했다. `fetch_lahman.py`의 앱용 목록에 `HallOfFame`·`BattingPost`·`PitchingPost`가 빠져 있어
+명예의 전당과 포스트시즌 표가 조용히 사라졌다. 목록을 고치고 1번 검사를 넣었다.
+2–6번은 고치기 전 출력이나 일부러 틀리게 만든 자료로 걸리는 것을 봤다.
+
+되풀이하는 법: 저장소 안에 `dist-public.stage` 폴더(git 제외)를 만들어 `.next-public`·`package.json`·`next.config.ts`·`public`과 `dist-public/data`를 복사하고,
+그 폴더에서 `BASEBALL_EDITION=public node ../node_modules/next/dist/bin/next start -p 3457`.
+
 ## 라이선스·출처 (화면 하단 `components/SiteFooter.tsx`)
 
 - **Lahman Baseball Database**(SABR) — CC BY-SA 3.0. 출처 표시 + 같은 조건 공유. 파생 지표·분석도 같은 조건으로 공개한다고 적었다
@@ -57,13 +86,15 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
   Savant 자료 자체는 싣지 않지만, 정한 근거로 문서에 출처를 남겨 둔다
 - **Chadwick retrosplits**(스플릿) — ODbL 1.0. 원 자료 Retrosheet의 고지문("obtained free of charge from and is copyrighted by Retrosheet")을
   눈에 띄게 다는 것이 조건 → 스플릿 표 아래와 화면 하단 두 곳에 원문 그대로
-- 공개판에는 "Savant 자료를 쓰지 않는다", 로컬판에는 "개인·비상업 열람 전용, 공개 배포 금지" 문구가 붙는다
+- **분석 표**: Lahman(CC BY-SA 3.0)과 위키백과(4.0)를 합친 것이 있어 묶음에서는 CC BY-SA 4.0으로 적었다
+  (3.0은 같은 조건의 이후 판으로 나누는 것을 허용한다 — 우리 판단이고 법률 검토를 받은 것은 아니다)
+- 공개판에는 "Baseball Savant 자료는 싣지 않는다", 로컬판에는 "개인·비상업 열람 전용, 공개 배포 금지" 문구가 붙는다
 
 ## 검증
 
 `smoke_pages.py --edition public`은 공통 검사(상태 코드·기록표·리더보드·분석) 외에
 - 파생 데이터에 Savant 지표가 있으면 즉시 실패
-- 노출 금지 문구(xwOBA·Barrel%·Statcast 탭·xERA·"로컬 열람판") 7건이 HTML에 없는지
+- 노출 금지 문구(xwOBA·Barrel%·Statcast 탭·xERA·"로컬 열람판"·"공개판" 등)가 HTML에 없는지
 - 공개판 기대값(저지 2022 WAR 11.0·수비 WAR 0.1 — 로컬판은 11.3·0.5)
 
 ## Brooks Baseball 검토 (2026-12-11)
@@ -103,12 +134,13 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py --edition public
 - **비용 상한**: 예산 알림은 알리기만 하고 막지 않는다 → 최대 인스턴스 1로 묶는다(잠깐 넘을 수 있다). 한 대가 한 달 내내 쉬지 않고 일해도 계산비는 약 76달러
 - **콜드 스타트 줄이기**: Cloud Scheduler(3개까지 무료)로 10분마다 MLB 선수 화면을 한 번 부른다. 인스턴스가 항상 남는다는 보장은 없다
 - **전송료**: 한국으로 나가는 양은 GiB당 $0.19. 선수 화면은 gzip 약 18KB라 전체를 한 번 훑어도 0.5GiB 안팎
-- **이미지**: 데이터까지 담으므로 `data/lahman` 등 연결 폴더를 실제 파일로 복사해 넣고, `data/raw`·`data/kbo`·`data/derived`(로컬판)는 **들어가지 않게** 제외 목록과 검사를 둘 것.
+- **이미지**: 데이터는 `dist-public/data`만 담는다(위 '자료 묶음'). 저장소의 `data/`를 통째로 복사하지 말 것 — `.dockerignore`에 `data`를 넣어 막는다.
   Artifact Registry는 0.5GiB까지 무료라 옛 이미지는 지운다
 - 계정 만들기·결제 카드 등록·로그인은 사용자가 직접 한다
 
 ## 남은 일
 
 - 호스팅 확정 후: Dockerfile과 배포 스크립트, 2GB·1코어로 제한한 컨테이너에서 스모크, `SITE_URL` 정하기, README의 "공개 배포는 하지 않습니다" 문구 고치기
-- 공개 전 화면에서 "로컬", "Savant" 언급이 남은 설명문이 없는지 한 번 더 훑기(분석 설명문 등)
-  (2026-12-24 데이터 정의에서 찾은 것: 언더핸드 100년 분석의 "Savant 평균 (로컬판)" 열과 주석, WAR 설명의 "로컬 열람판은 Savant…" 문장. 거짓은 아니지만 공개판 독자에게는 필요 없는 말이다)
+- ~~공개 전 화면에서 "로컬", "Savant" 언급 훑기~~ — 2026-12-28에 공개판 147쪽(분석 28개의 모든 탭 포함)을 훑어 고쳤다.
+  정의에 `description_public`(공개판에서 쓸 설명)과 칸의 `requires`를 두었다. "Savant"는 두 곳에만 남겼다:
+  화면 하단의 "싣지 않는다"와 용어집 WAR 설명의 계수 출처(Total Zone 계수를 Savant 값에 맞춰 정했으므로 밝힌다)

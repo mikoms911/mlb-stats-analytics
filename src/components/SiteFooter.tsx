@@ -64,7 +64,7 @@ export function SiteFooter() {
           </p>
         ) : (
           <p>
-            공개판: Baseball Savant 자료를 쓰지 않는다. WAR 수비는 전 기간 Lahman 수비 기록으로 만든 Total Zone 근사다.
+            WAR의 수비 값은 전 기간 Lahman 수비 기록으로 만든 Total Zone 근사다. Baseball Savant 자료는 싣지 않는다.
           </p>
         )}
       </div>

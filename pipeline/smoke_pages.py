@@ -342,13 +342,16 @@ PUBLIC_FORBIDDEN = [
     ("/players/skenepa01", "xERA"), ("/glossary", "xwOBA"), ("/leaders?view=career", "xwOBA"),
     ("/", "로컬 열람판"),
     ("/analysis", "팔 각도 분포"), ("/analysis", "팔 슬롯 유형별 비교"),
+    # 공개판 독자에게 맞지 않는 말 (정의의 description_public · 칸의 requires 가 빠지면 다시 나온다)
+    ("/glossary", "로컬 열람판"), ("/glossary", "공개판"), ("/analysis/war_check", "공개판"),
+    ("/analysis/submarine_history", "로컬판"), ("/analysis/submarine_history", "팔 각도</th>"), ("/sitemap", "공개판"),
 ]
 # 공개판 기대값: 2016년 이후 수비도 Total Zone (로컬판 FRV 값과 다르다)
 PUBLIC_TABLE_CELLS = [
     ("judgeaa01", 0, "2022", "NYA", "WAR", "11.0", None),       # 로컬판(FRV) 11.3
     ("judgeaa01", 0, "2022", "NYA", "수비 WAR", "0.1", None),   # 로컬판(FRV) 0.5
 ]
-PUBLIC_PAGE_TEXT = [("/", "공개판: Baseball Savant 자료를 쓰지 않는다")]
+PUBLIC_PAGE_TEXT = [("/", "Baseball Savant 자료는 싣지 않는다")]
 
 # ---------------------------------------------------------------- KBO 기록실 (로컬 열람판 + data/kbo 가 있을 때만)
 # 기대값은 KBO 공식 기록실 '역대 기록'(2026-12-14 열람)의 연도별 1위 — pipeline/kbo_checks.py 와 같은 출처.

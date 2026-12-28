@@ -229,6 +229,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 | `season_level` | `true`면 같은 리그 이적 시즌의 팀별 행을 비운다(시즌 단위로만 의미 있는 지표) |
 | `column_group` | 기록표의 어느 탭에 놓을지: `advanced`(세이버) · `statcast` · `era`(시대 보정) · `custom`(사용자 지표, 기본값) |
 | `requires` | 필요한 외부 데이터 테이블(예: `["player_ids", "savant_bat"]`). 없으면 이 지표를 건너뛴다 |
+| `description_public` | 공개판에서 `description` 대신 쓸 글(선택, 지표와 `outputs[]` 모두). 설명에 로컬 전용 자료(Savant 등)나 "로컬판" 이야기가 있으면 적는다 — 없으면 `pack_public.py`가 막는다 |
 | `checks[]` | `description` + 위반 행을 돌려주는 `sql`. 1행이라도 나오면 출력이 막힌다 |
 
 성분 설계 요령(실제로 겪은 것):
@@ -279,7 +280,8 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 |---|---|
 | `id`, `title`, `summary`, `description` | 목록 카드·페이지 머리말·'방법' 절에 그대로 나온다. `title`은 **질문**으로 쓸 것 — 검색 결과 제목이 된다(`docs/seo.md`) |
 | `grain`, `sql`, `params` | 위 설명. `params`는 SQL·views·stats·checks의 `{이름}`에 치환 |
-| `columns[]` | `key` · `label` · `format` · `description`(헤더 툴팁). 형식: `int` `year` `dec1` `rate2` `avg` `pct` `pctp`(비율 차이 0.025 → +2.5%p) `signed1`(+5.2) `player`(값이 playerID → 이름 링크) `flag`(1 → ✓) `text`(짧은 코드, 쉼표 금지) |
+| `columns[]` | `key` · `label` · `format` · `description`(헤더 툴팁). 형식: `int` `year` `dec1` `rate2` `avg` `pct` `pctp`(비율 차이 0.025 → +2.5%p) `signed1`(+5.2) `player`(값이 playerID → 이름 링크) `flag`(1 → ✓) `text`(짧은 코드, 쉼표 금지). `requires`(선택)를 달면 그 자료가 없을 때 **이 칸만** 빠진다(그래프에는 쓸 수 없다) |
+| `description_public` | 공개판에서 `description` 대신 쓸 글(선택). 사용자 지표와 같다 |
 | `views[]` | 탭 하나 = `id` · `label` · `where` · `order_by` · `limit`(≤200) · `description`. 파이프라인이 뷰마다 CSV로 내보낸다 |
 | `stats[]` | 요약 수치 카드: `key` · `label` · `format` · `sql`(값 하나) · `description` |
 | `checks[]` | 위반 행을 돌려주는 `sql`. **`reference: true`(알려진 값과 대조) 검사가 최소 1개 없으면 정의를 거부한다** |

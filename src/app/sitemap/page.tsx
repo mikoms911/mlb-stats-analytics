@@ -274,9 +274,12 @@ export default function SitemapPage() {
         <Section id="about" title="이 사이트">
           <ul className="space-y-1 text-gray-600">
             <li>
-              판: {edition.savant ? "로컬 열람판 (Baseball Savant 포함 — 공개 배포 금지)" : "공개판 (Lahman·Retrosheet만)"}
+              {edition.savant
+                ? "판: 로컬 열람판 (Baseball Savant 포함 — 공개 배포 금지)"
+                : "재배포할 수 있는 공개 자료로만 만들었다"}
             </li>
-            <li>기록: Lahman Baseball Database 1871–{latest} (CC BY-SA 3.0)</li>
+            <li>MLB 기록: Lahman Baseball Database 1871–{latest} (CC BY-SA 3.0)</li>
+            {rooms.some((r) => r.id === "npb") && <li>NPB 기록: 일본어 위키백과 (CC BY-SA 4.0)</li>}
             {edition.retrosheet && <li>스플릿·상황 기록: Retrosheet · Chadwick retrosplits</li>}
             <li>출처·라이선스 전문은 모든 화면 맨 아래에 있다</li>
           </ul>

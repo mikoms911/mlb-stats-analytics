@@ -20,8 +20,8 @@ export default function AnalysisIndexPage() {
     <main className="w-full max-w-5xl mx-auto px-4 py-8">
       <h1 className="text-2xl font-bold text-gray-900 mb-1">분석</h1>
       <p className="text-gray-600 mb-4">
-        한 가지 질문에 기록으로 답해 본 표 {total}개. 분석 파이프라인(pipeline/analyses)이 만들고, 공개 기록과 대조하는
-        기준값 검사를 통과한 결과만 보여 준다.
+        한 가지 질문에 기록으로 답해 본 표 {total}개. 분석 파이프라인이 만들고, 공개 기록과 대조하는 기준값
+        검사를 통과한 결과만 보여 준다.
       </p>
 
       {topics.length === 0 && (

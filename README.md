@@ -132,6 +132,7 @@ pipeline/.venv/Scripts/python -I pipeline/run_local.py
 |---|---|
 | 지금 상태와 남은 일 | [`docs/status.md`](docs/status.md) |
 | 일을 어떤 모델에 맡기나 | [`docs/model-roles.md`](docs/model-roles.md) |
+| 가진 자료, 이용 조건, 다시 만드는 법, 한계 | [`docs/data.md`](docs/data.md) |
 | 계산식·검증·지표와 분석 추가법 | [`pipeline/README.md`](pipeline/README.md) |
 | 예측 모형과 채점 | [`docs/forecast.md`](docs/forecast.md) · [`docs/bayes.md`](docs/bayes.md) |
 | KBO · NPB | [`docs/kbo.md`](docs/kbo.md) · [`docs/kbo-data.md`](docs/kbo-data.md) · [`docs/npb.md`](docs/npb.md) |

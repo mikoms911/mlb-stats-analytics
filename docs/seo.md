@@ -63,7 +63,7 @@
 - **`FAQPage`**: 구글이 2023년부터 정부·의료 사이트에만 FAQ 결과를 보여 주고, 질문-답이 화면에 실제로 있어야 한다. 분석의 질문형 제목 + `Dataset`으로 충분하다
 - **검색 `SearchAction`**: 선수 검색은 API(`/api/players/search`)를 부르는 상자뿐이라 검색 결과 주소가 없다
 - **OG 이미지**: 공유 카드 그림은 아직 없다(`twitter: summary`). 필요하면 `opengraph-image.tsx`로 분석 대표 수치를 그린다
-- **`sameAs`(bbref 등 외부 선수 페이지)**: Lahman `bbrefID`를 앱이 읽지 않는다. 연결하려면 `lahman.ts`에서 읽어 `Person.sameAs`에 넣을 것
+- ~~`sameAs`(bbref 등 외부 선수 페이지)~~ → **넣었다**(2026-12-22): 화면의 bbref·Retrosheet 링크, NPB 선수는 NPB 공식 페이지까지 `Person.sameAs`에 들어간다(`seoPages.ts`)
 - **리더보드 연도별 주소를 sitemap에**: 시즌 150여 개 × 리그 × 타격·투구라 양이 많고 내용이 선수 페이지와 겹친다. 정규 주소만 정리해 두었다
 
 ## 검증

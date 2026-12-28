@@ -16,10 +16,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **baseball-stats-mockup**은 Lahman Baseball Database(1871–2025)의 실제 MLB·니그로리그 기록으로
 baseball-reference.com 스타일의 기록 열람 화면을 만든 Next.js 앱이다. 로컬 열람판에는 같은 화면 규칙의
-**KBO 기록실**(`/kbo`, MyKBO Stats 원본 — 개인·비상업 열람 전용)이 붙어 있고 두 리그를 모두 뛴 선수는 서로 연결된다.
+**KBO 기록실**(`/kbo`, MyKBO Stats 원본 — 개인·비상업 열람 전용)이, 두 판 모두에 **NPB 기록실**(`/npb`, 일본어 위키백과)이 붙어 있고
+여러 리그를 뛴 선수는 서로 연결된다.
 외부 연구 자료(SABR·SABR 한국 챕터) 연결 검토와 이용 조건은 `docs/sabr.md` — 그중 1·2번(Lahman 안 쓰던 표: 감독·포스트시즌·구장 관중,
 출생지·bbref/Retrosheet 링크)은 구현했고 SABR 링크는 아직 없다.
 
+- **현재 상태와 남은 일**: `docs/status.md`. 일을 마치면 거기 상태도 고칠 것
+- **모델 역할 분담**: `docs/model-roles.md`(총괄 Opus · 실행 Sonnet · 탐색 Haiku · 외부 검산 Gemini · 로컬 정제). 실행·탐색은 `.claude/agents/`의
+  역할 파일이고, 앱 폴더에서 세션을 열어야 읽힌다. 일을 다른 모델에 맡기기 전에 '자료 경계'를 볼 것 —
+  MyKBO·수집본·Savant와 그 파생값은 외부 모델로 보내지 않고, Baseball-Reference 페이지 내용은 어떤 모델에도 넣지 않는다
 - **스택**: Next.js 16.5.0 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS 4
 - **데이터**: `data/lahman/*.csv` — 서버에서 직접 파싱, DB·API 없음
 - **`AGENTS.md`도 함께 읽을 것**: 이 Next.js 16은 학습 데이터와 API가 다르다는 경고와
@@ -81,7 +86,7 @@ data/lahman/*.csv
 | `lib/analysis.ts` · `app/analysis/*` | 분석 결과 표(`data/derived/analysis/`) 조회와 `/analysis` 페이지. 분석 정의만 추가하면 페이지가 생긴다 |
 | `components/AnalysisLineChart.tsx` · `lib/analysisFormat.ts` | 분석 시계열 선 그래프(정의의 `charts[]`). 값 형식 함수는 `analysisFormat.ts`에 — `analysis.ts`는 fs를 읽어 클라이언트 컴포넌트가 가져올 수 없다 |
 | `lib/columnGroups.ts` · `components/ColumnGroupTabs.tsx` | 기록표 컬럼 묶음 탭(기본·세이버·Statcast·시대 보정·전체). 아래 '컬럼 묶음 탭' 참고 |
-| `lib/leagues.ts` | **리그 목록**(MLB·KBO). 아래 'KBO 기록실' 참고 |
+| `lib/leagues.ts` | **리그 목록**(MLB·KBO·NPB). 아래 'KBO 기록실' 참고 |
 | `lib/seo.ts` · `lib/seoPages.ts` | 검색·답변 엔진용 제목·설명·정규 주소·JSON-LD. 아래 '검색(SEO)·답변 엔진(AEO)' 참고 |
 | `lib/careerSummary.ts` | 선수 통산 요약 값 — 통산 띠(`CareerSummary`)와 메타 설명·JSON-LD가 같이 쓴다 |
 | `lib/postseason.ts` | 포스트시즌 라운드 이름·진행 순서·결과 문구, `/postseason` 요약(`getPostseasonOverview`) — 화면·메타 설명이 같이 쓴다 |
@@ -200,7 +205,8 @@ pipeline/.venv/Scripts/python -I pipeline/smoke_pages.py  # next start -p 3457 �
 - **KBO**: `fetch_kbo.py`(MyKBO 선수 페이지 → `data/raw/mykbo`, 5초 간격·캐시, `--teams`는 구단 시즌 성적·상대 전적표, `--links`는 Wikidata 연결표) → `kbo.py`(→ `data/kbo`, 수집본 `data/raw/hf_juhonov`와 병합)
   → `run.py --league kbo`(→ `data/derived/kbo`, 검증 `kbo_checks.py` — 2014년~ 완전성·공식 기록실 기준값). 상세는 `pipeline/README.md` 'KBO'
 - **외부 데이터**(Baseball Savant·Chadwick)는 수집(`fetch_external.py` → `data/raw`, git 제외)과 계산(`run.py`)이 분리돼 있다.
-  `data/raw`가 없어도 파이프라인은 돌고 Savant 지표만 빠진다(WAR 수비 성분은 0). Savant 데이터는 MLB 소유 — 커밋 금지.
+  Savant·Chadwick·Retrosheet가 없어도 파이프라인은 돌고 그 자료를 쓰는 지표·분석만 빠진다(2016년~ WAR 수비는 Total Zone, 구원 레버리지는 세이브 근사).
+  **자료가 있어야 하는 정의에는 `requires`를 꼭 적을 것** — 빠뜨리면 자료가 없는 새 환경에서 검사에 걸려 전체가 멈춘다(실제로 있었던 문제, `docs/status.md`). Savant 데이터는 MLB 소유 — 커밋 금지.
   MLB.com 이용약관은 개인적·비상업적 이용만 허용하고 자동 수집도 금지한다 → **사이트는 로컬 열람 전용, 공개 배포하지 않는다**(2026-12 결정).
   공개는 **공개판**으로만 한다: `run.py --public` → `data/derived-public`, `npm run build:public` → `.next-public`
   (Savant·Chadwick 미사용, WAR 수비는 전 기간 Total Zone). 상세·값 비교·라이선스는 `docs/public-edition.md`
@@ -324,7 +330,7 @@ head -1 <새경로>/Teams.csv | od -c | head -2
 # 6) src/app/page.tsx·lib/lahman.ts의 연도 표기 갱신
 ```
 
-`data/lahman`은 25MB이며 git에 커밋되지 않은 상태다. 커밋할지 `.gitignore`에 넣을지는 미정.
+`data/lahman`은 git에 넣지 않는다(`.gitignore`). 새로 받은 저장소에서는 `pipeline/fetch_lahman.py`로 받는다.
 
 ---
 

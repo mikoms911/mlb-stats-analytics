@@ -1,5 +1,25 @@
 # MLB 기록 분석 서비스
 
+## In English
+
+A baseball analytics project built on public MLB records (Lahman, 1871–2025, and Retrosheet play-by-play).
+It calculates sabermetric metrics from raw data, checks them against published values, and answers one question per analysis.
+The figures below come from the public edition, which uses no Statcast data.
+
+| Question | Result |
+|---|---|
+| Are the metrics right? | OPS+ differs from Baseball-Reference by 1.06 points on average (34 published values). Career WAR correlates .936 for position players and .959 for pitchers (315 players with 50 or more career WAR) |
+| How far can one season be trusted? | Beta-binomial estimates of how many plate appearances it takes before a player's own record counts as much as the league average: about 51 for strikeout rate, about 240 for on-base percentage |
+| How well can next season be predicted? | Error 79.1 for my state-space model, 80.1 for Marcel, a widely used public baseline (repeating last season = 100, average of 12 statistics, 2015–2025). The 80% ranges covered 80% of actual results |
+| Is clutch hitting a skill? | Mostly not. Even over whole careers, only 12.5% of the difference between hitters (batting average with runners in scoring position minus bases empty) was skill |
+
+If a value falls outside its set tolerance from the published reference, the pipeline stops before writing any output.
+
+**Who did what**: I chose the questions and metrics, reviewed the validation criteria, and interpreted the results. The code was written with an AI coding agent (Claude Code).  
+**Stack**: Python, DuckDB SQL, Next.js, TypeScript
+
+---
+
 1871~2025년 MLB·니그로리그 공개 기록(Lahman Baseball Database, 약 38만 행)으로 만든 **기록 열람·분석 웹 서비스**입니다.
 원본 데이터를 정제해 리그 평균·구장 보정·득점 가중치가 필요한 세이버메트릭스 지표를 직접 계산하고,
 선수·팀 기록표와 리더보드로 보여 줍니다. 같은 화면 규칙으로 일본(NPB, 1936~2026년) 기록실이 있고,

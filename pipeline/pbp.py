@@ -43,6 +43,7 @@ CACHE_DIR = APP_DIR / "pipeline" / "build" / "pbp_cache"
 CACHED_TABLES = [
     "pbp_re", "pbp_li", "pbp_pa_year", "pbp_batting", "pbp_pitching", "pbp_pitcher_gmli",
     "pbp_game_starters", "pbp_team_starters", "pbp_game_results", "pbp_hand_batting", "pbp_early_batting",
+    "pbp_teammap",     # forecast·short_series 가 쓴다 — 빠져 있으면 DB 파일을 새로 만들 때 캐시만으로는 멈춘다
 ]
 # 이번 실행에서 표를 어디서 얻었나 ("캐시" / "계산") — run.py 로그용
 last_source = ""

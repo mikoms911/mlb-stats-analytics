@@ -1,0 +1,201 @@
+{
+  "id": "postseason_luck",
+  "order": 134,
+  "topic": "실력과 운",
+  "title": "가장 강한 팀이 우승할까 — 단기전의 운",
+  "summary": "정규 시즌으로 잰 팀 전력을 그해 대진표에 넣어 본 우승 확률. 1903년부터의 월드시리즈 우승 팀이 정말 가장 강한 팀이었는지 본다",
+  "description": "정규 시즌 경기의 승패만으로 그해 모든 팀의 전력을 구했다(브래들리-테리 모형: 두 팀의 전력 차가 승률을 정한다). 전력은 하나의 값이 아니라 '이쯤일 것'이라는 분포로 두고, 거기서 4,000번 뽑아 그해 실제 대진표에 넣었다. 그래서 '승률 1위 팀'과 '가장 강한 팀'은 다르다 — 162경기로도 어느 팀이 가장 강한지는 확실하지 않다. 앞 라운드에서 다른 팀이 이겼을 경우까지 셌고, 몇 선승제인지도 그해 그대로다. 포스트시즌 결과는 전력을 구하는 데 쓰지 않았다. 넣지 않은 것: 포스트시즌의 홈 이점, 부상과 시즌 중 보강, 에이스를 몰아 쓰는 운용. 1996년까지는 두 리그가 정규 시즌에 만나지 않아 리그 수준이 비슷하다고 보고 그만큼 더 불확실하게 두었다. 1903–07년은 경기별 기록이 없어 팀 승패로 대신했다.",
+  "grain": "team_season",
+  "sql": "postseason_luck.sql",
+  "requires": [
+    "pbp"
+  ],
+  "headline": "best_now",
+  "columns": [
+    {
+      "key": "W",
+      "label": "승",
+      "format": "int"
+    },
+    {
+      "key": "L",
+      "label": "패",
+      "format": "int"
+    },
+    {
+      "key": "strength",
+      "label": "전력",
+      "format": "avg",
+      "description": "그해 평균 팀을 상대로 한 기대 승률. 실제 승률보다 .500에 가깝다 — 운으로 더 이긴 몫을 덜어 낸 값"
+    },
+    {
+      "key": "strength_rank",
+      "label": "전력 순위",
+      "format": "int",
+      "description": "두 리그 전체에서"
+    },
+    {
+      "key": "p_best",
+      "label": "가장 강한 팀일 확률",
+      "format": "pct",
+      "description": "두 리그 모든 팀 가운데 진짜 전력이 1위일 확률"
+    },
+    {
+      "key": "p_title",
+      "label": "우승 확률",
+      "format": "pct",
+      "description": "포스트시즌이 시작되기 전, 그해 대진표에서"
+    },
+    {
+      "key": "won",
+      "label": "우승",
+      "format": "flag"
+    },
+    {
+      "key": "n_post",
+      "label": "포스트시즌 팀",
+      "format": "int"
+    },
+    {
+      "key": "best_title",
+      "label": "가장 강한 팀이 우승할 확률",
+      "format": "pct",
+      "description": "그해에 진짜 가장 강한 팀이 (포스트시즌에 못 나간 경우까지 쳐서) 우승할 확률"
+    }
+  ],
+  "charts": [
+    {
+      "id": "best",
+      "title": "가장 강한 팀이 우승할 확률",
+      "x": "yearID",
+      "series": [
+        "best_title"
+      ],
+      "where": "won = 1",
+      "description": "1969년 전에는 두 리그의 1위 팀만 나갔다. 그 뒤로 나가는 팀과 라운드가 늘었고, 메이저리그 팀도 16개에서 30개가 됐다",
+      "events": [
+        {
+          "x": 1969,
+          "label": "리그 챔피언십 시작"
+        },
+        {
+          "x": 1995,
+          "label": "디비전 시리즈 시작"
+        },
+        {
+          "x": 2012,
+          "label": "와일드카드 확대"
+        }
+      ],
+      "y_min": 0
+    }
+  ],
+  "views": [
+    {
+      "id": "champions",
+      "label": "우승 팀",
+      "where": "won = 1",
+      "order_by": "yearID DESC",
+      "limit": 150
+    },
+    {
+      "id": "surprise",
+      "label": "뜻밖의 우승",
+      "where": "won = 1",
+      "order_by": "p_title ASC",
+      "limit": 30,
+      "description": "우승 확률이 가장 낮았던 우승 팀"
+    },
+    {
+      "id": "denied",
+      "label": "아까운 탈락",
+      "where": "won = 0",
+      "order_by": "p_title DESC",
+      "limit": 30,
+      "description": "우승 확률이 가장 높았는데 우승하지 못한 팀"
+    },
+    {
+      "id": "now",
+      "label": "2022년 이후",
+      "where": "yearID >= 2022",
+      "order_by": "yearID DESC, p_title DESC",
+      "limit": 60,
+      "description": "12팀이 나가는 지금 방식"
+    }
+  ],
+  "stats": [
+    {
+      "key": "best_now",
+      "label": "가장 강한 팀이 우승할 확률 (2012–)",
+      "format": "pct",
+      "sql": "SELECT AVG(best_title) FROM analysis_postseason_luck WHERE won = 1 AND yearID >= 2012"
+    },
+    {
+      "key": "best_div",
+      "label": "가장 강한 팀이 우승할 확률 (1995–2011)",
+      "format": "pct",
+      "sql": "SELECT AVG(best_title) FROM analysis_postseason_luck WHERE won = 1 AND yearID BETWEEN 1995 AND 2011"
+    },
+    {
+      "key": "best_lcs",
+      "label": "가장 강한 팀이 우승할 확률 (1969–1993)",
+      "format": "pct",
+      "sql": "SELECT AVG(best_title) FROM analysis_postseason_luck WHERE won = 1 AND yearID BETWEEN 1969 AND 1993"
+    },
+    {
+      "key": "best_old",
+      "label": "가장 강한 팀이 우승할 확률 (1903–1968)",
+      "format": "pct",
+      "sql": "SELECT AVG(best_title) FROM analysis_postseason_luck WHERE won = 1 AND yearID < 1969"
+    },
+    {
+      "key": "stronger7",
+      "label": "7전 4선승제에서 더 강한 팀이 이길 확률",
+      "format": "pct",
+      "sql": "SELECT AVG(p_stronger) FROM ss_series WHERE need = 4"
+    },
+    {
+      "key": "stronger1",
+      "label": "단판에서 더 강한 팀이 이길 확률",
+      "format": "pct",
+      "sql": "SELECT AVG(p_stronger) FROM ss_series WHERE need = 1"
+    },
+    {
+      "key": "fav_expected",
+      "label": "강해 보인 팀이 시리즈를 이길 확률 (예상)",
+      "format": "pct",
+      "sql": "SELECT AVG(GREATEST(p_winner, 1 - p_winner)) FROM ss_series"
+    },
+    {
+      "key": "fav_actual",
+      "label": "강해 보인 팀이 시리즈를 이긴 비율 (실제)",
+      "format": "pct",
+      "sql": "SELECT AVG((p_winner > 0.5)::INT) FROM ss_series",
+      "description": "정규 시즌만으로 낸 예상을 실제 포스트시즌 결과로 확인한 값"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "알려진 우승과 탈락 — 1927 양키스(110승)·2006 카디널스(83승)·1998 양키스(114승) 우승, 1906 컵스(116승)·2001 매리너스(116승)·1954 인디언스(111승) 탈락",
+      "sql": "SELECT * FROM (VALUES (1927,'NYA',110,1),(2006,'SLN',83,1),(1998,'NYA',114,1),(1906,'CHN',116,0),(2001,'SEA',116,0),(1954,'CLE',111,0)) r(y,t,w,won) WHERE NOT EXISTS (SELECT 1 FROM analysis_postseason_luck a WHERE a.yearID = r.y AND a.teamID = r.t AND a.W = r.w AND a.won = r.won)"
+    },
+    {
+      "reference": true,
+      "description": "월드시리즈 우승 팀이 해마다 하나 — 1903년부터 1904·1994년만 빼고 모두 있다",
+      "sql": "SELECT y FROM range(1903, (SELECT MAX(yearID) + 1 FROM analysis_postseason_luck)) t(y) WHERE y NOT IN (1904, 1994) AND (SELECT COALESCE(SUM(won), 0) FROM analysis_postseason_luck a WHERE a.yearID = y) <> 1"
+    },
+    {
+      "description": "한 해의 우승 확률을 모두 더하면 1",
+      "sql": "SELECT yearID, SUM(p_title) FROM analysis_postseason_luck GROUP BY 1 HAVING ABS(SUM(p_title) - 1) > 1e-6"
+    },
+    {
+      "description": "예상한 확률이 실제와 맞는다 — 강해 보인 팀이 이긴 비율이 예상에서 표준오차의 3배 안",
+      "sql": "SELECT * FROM (SELECT AVG((p_winner > 0.5)::INT) AS act, AVG(GREATEST(p_winner, 1 - p_winner)) AS want, SQRT(SUM(p_winner * (1 - p_winner))) / COUNT(*) AS se FROM ss_series) WHERE ABS(act - want) > 3 * se"
+    },
+    {
+      "description": "전력은 승률과 같은 방향이고(상관 0.9 이상) 승률보다 덜 퍼져 있다",
+      "sql": "SELECT * FROM (SELECT CORR(strength, wpct) AS r, STDDEV(strength) AS a, STDDEV(wpct) AS b FROM analysis_postseason_luck WHERE yearID <> 2020) WHERE r < 0.9 OR a >= b"
+    }
+  ]
+}

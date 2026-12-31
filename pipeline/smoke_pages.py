@@ -75,6 +75,8 @@ ANALYSIS_CELLS = [
     ("/analysis/contact_rebound?view=obp", 0, "선수", "John Olerud"),       # 출루형 반등 — 2000 wRC+ 134 → 117 → 135
     ("/analysis/contact_rebound?view=obp", 0, "결과", "반등"),
     ("/analysis/contact_rebound?view=obp", 0, "wRC+ 다음 해", "135"),
+    ("/analysis/postseason_luck?view=denied", 0, "승", "116"),             # 1906 컵스: 우승 확률이 가장 높았는데 진 팀
+    ("/analysis/postseason_luck?view=surprise", 0, "연도", "2023"),        # 텍사스: 우승 확률이 가장 낮았던 우승 팀
     ("/analysis/submarine_history", 0, "선수", "Jack Warhop"),            # 위키백과 명단, 1908 데뷔 선발형
     ("/analysis/submarine_history", 7, "세이브", "244"),                  # 퀴즌베리 (데뷔 순 8번째)
     # 베이지안 분석 (docs/bayes.md)
@@ -408,6 +410,7 @@ KBO_PAGE_TEXT = [
     ("/kbo/leaders?year=2005", "원본 기록이 모든 선수에게 있지 않아"),   # 보강 시즌 볼넷·도루 등은 순위 없음
     ("/kbo/players/87760", "이전 기록이 없어 통산은"),                  # 장종훈: 2000년 이전 기록 없음 → 통산 순위 제외 안내
     ("/kbo/players/75333", "보강 자료"),
+    ("/kbo/teams/LG", ">득실마진</th>"),                   # 구단별 경기 합계에서 읽은 득점·실점 (kbo_splits.py)
     ("/kbo/teams/LG", "MyKBO 구단 시즌 기록"),            # 팀 승패는 구단 쪽 값(선수 합은 트레이드로 틀린다)
 ]
 KBO_FORBIDDEN = [

@@ -31,6 +31,7 @@ import milestones  # noqa: E402
 import pbp  # noqa: E402
 import projection  # noqa: E402
 import retrosplits  # noqa: E402
+import short_series  # noqa: E402
 
 # -I 모드에서는 PYTHONIOENCODING이 무시되므로 콘솔 한글 깨짐을 여기서 막는다.
 sys.stdout.reconfigure(encoding="utf-8")
@@ -308,6 +309,12 @@ def main() -> int:
     started = time.perf_counter()
     source = forecast.build(con, with_games=has_pbp)
     print(f"  ✓ 예측 백테스트: 경기 · 팀 · 선수  ({source} {time.perf_counter() - started:.1f}s)")
+
+    # 단기전의 운: 정규 시즌 전력 → 그해 대진표의 우승 확률 (분석 postseason_luck)
+    if has_pbp:
+        started = time.perf_counter()
+        short_series.build(con, LAHMAN_DIR)
+        print(f"  ✓ 포스트시즌 우승 확률  ({time.perf_counter() - started:.1f}s)")
 
     # KBO 기록(로컬 열람판 + run.py --league kbo 출력이 있을 때만) → KBO·MLB 비교 분석(requires: kbo)
     if not args.public and load_kbo_for_analyses(con):

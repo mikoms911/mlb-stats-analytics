@@ -72,14 +72,17 @@ const COLUMNS: { key: ColumnKey; label: string }[] = [
 
 const LEFT_ALIGN: Set<ColumnKey> = new Set(["teamID", "lgID", "divID", "post", "managers"]);
 
-/** 팀 상세 자료가 있는 리그(MLB)만 보이는 칸. KBO·NPB는 지구·관중 자료가 없고 팀 득실점을 내지 않는다(League.text.teamNote) */
-const DETAIL_KEYS: Set<ColumnKey> = new Set(["divID", "attendance", "runDiff", "pythWinPct", "post", "managers"]);
+/** 팀 상세 자료가 있는 리그(MLB)만 보이는 칸. KBO·NPB는 지구·관중 자료가 없다 */
+const DETAIL_KEYS: Set<ColumnKey> = new Set(["divID", "attendance", "post", "managers"]);
+/** 팀 득점·실점이 있는 리그(MLB·KBO)만 보이는 칸 (League.text.teamNote) */
+const RUN_KEYS: Set<ColumnKey> = new Set(["runDiff", "pythWinPct"]);
 
 function columnsFor(league: LeagueId) {
   const { features } = requireLeague(league);
   return COLUMNS.filter(
     (c) =>
       (features.teamDetails || !DETAIL_KEYS.has(c.key)) &&
+      (features.teamRuns || !RUN_KEYS.has(c.key)) &&
       (features.ties || c.key !== "T") &&
       (features.leagueFilter || c.key !== "lgID"),
   );

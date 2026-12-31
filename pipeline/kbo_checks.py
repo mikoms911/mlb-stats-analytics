@@ -163,6 +163,41 @@ def check_integrity(con: duckdb.DuckDBPyConnection) -> bool:
     return ok
 
 
+def check_parks(con: duckdb.DuckDBPyConnection) -> bool:
+    """구장 계수와 팀 득점·실점 (kbo_splits.py → Teams.csv). 구단 나눔 쪽을 받지 않은 환경에서는 통째로 비어 있다"""
+    n, known = con.execute("SELECT COUNT(*), COUNT(BPF) FROM teams JOIN kbo_seasons USING (yearID) WHERE complete").fetchone()
+    if known == 0:
+        print("  · 구장 계수 없음 (fetch_kbo.py --splits 미실행) — 구장 보정 없이 계산")
+        return True
+    ok = True
+    if known != n:
+        ok = _fail(f"구장 계수가 일부 팀에만 있다: {known}/{n} — fetch_kbo.py --splits 로 빠진 해를 받을 것")
+    bad = con.execute("SELECT yearID, ROUND(AVG(BPF), 2), MIN(BPF), MAX(BPF) FROM teams WHERE BPF IS NOT NULL GROUP BY 1 "
+                      "HAVING ABS(AVG(BPF) - 100) > 0.5 OR MIN(BPF) < 88 OR MAX(BPF) > 112").fetchall()
+    if bad:
+        ok = _fail(f"구장 계수의 평균이 100이 아니거나 범위 밖: {bad}")
+    # 널리 알려진 성격: 잠실은 투수에게, 대구 새 구장은 타자에게 유리하다
+    known_parks = con.execute("SELECT MAX(BPF) FILTER (WHERE teamID IN ('LG', 'DOO')), MIN(BPF) FILTER (WHERE teamID = 'SS') "
+                              "FROM teams WHERE yearID >= 2016 AND BPF IS NOT NULL").fetchone()
+    if not (known_parks[0] < 100 < known_parks[1]):
+        ok = _fail(f"[기준값] 잠실 < 100 < 대구가 아니다: {known_parks}")
+    # 구장 보정은 리그 평균을 움직이지 않아야 한다: 타석 가중 OPS+ 평균이 보정 전처럼 100 가까이
+    off = con.execute(
+        """SELECT b.yearID, SUM(p.OPSplus * b.pa) / SUM(b.pa) FROM batting_stint_ctx b
+           JOIN batting_plus p USING (playerID, yearID, stint, lgID) WHERE p.scope = 'stint' AND p.OPSplus IS NOT NULL
+           GROUP BY 1 HAVING ABS(SUM(p.OPSplus * b.pa) / SUM(b.pa) - 100) > 2""").fetchall()
+    if off:
+        ok = _fail(f"구장 보정 뒤 리그 평균 OPS+가 100에서 벗어났다: {off}")
+    runs, miss = con.execute("SELECT COUNT(R), COUNT(*) - COUNT(R) FROM teams JOIN kbo_seasons USING (yearID) WHERE complete").fetchone()
+    gap = con.execute("SELECT yearID, SUM(R), SUM(RA) FROM teams GROUP BY 1 "
+                      "HAVING COUNT(R) = COUNT(*) AND SUM(R) <> SUM(RA)").fetchall()
+    if gap:
+        ok = _fail(f"리그 득점 합과 실점 합이 다르다: {gap}")
+    if ok:
+        print(f"  ✓ 구장 계수 {known}팀-시즌 (해마다 평균 100) · 팀 득점·실점 {runs}팀-시즌 (경기가 빠져 비운 것 {miss})")
+    return ok
+
+
 def check_reference(con: duckdb.DuckDBPyConnection, kbo_dir: Path) -> bool:
     people = f"read_csv('{kbo_dir.as_posix()}/People.csv', header = true, nullstr = '', all_varchar = true)"
     ok = True
@@ -208,6 +243,7 @@ def run_all(con: duckdb.DuckDBPyConnection, kbo_dir: Path, allow_partial: bool =
         complete = True
     results.append(complete)
     results.append(check_integrity(con))
+    results.append(check_parks(con))
     ref = check_reference(con, kbo_dir)
     if not ref and allow_partial:
         print("  · --allow-partial: 기준값 실패를 무시한다 (수집 중 시험용)")

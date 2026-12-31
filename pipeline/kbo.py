@@ -10,7 +10,8 @@
   People.csv          playerID(KBO 공식 선수 ID, 없으면 m<MyKBO ID>) · 이름(한글·영문) · 생년월일 · 투타 · 키·몸무게 · MLB 연결
   Batting.csv         Lahman Batting 컬럼 + PA·GIDP(KBO 표기 그대로)
   Pitching.csv        Lahman Pitching 컬럼 + HLD·BSV·QS·NP·H2B·H3B·WP·BK
-  Teams.csv           팀 시즌. 승·패·무·순위는 MyKBO 구단 쪽(2014–), 보강 시즌은 공식 팀 경기 수만. 득실점은 비움
+  Teams.csv           팀 시즌. 승·패·무·순위는 MyKBO 구단 쪽(2014–), 보강 시즌은 공식 팀 경기 수만.
+                      득점·실점·구장 계수(BPF·PPF)는 구단 나눔 쪽(2014–, kbo_splits.py)
   TeamsFranchises.csv 인수 계보로 묶은 프랜차이즈
   Seasons.csv         시즌별 수준(full·core·partial)과 근거, 빈 칸이 있는 컬럼(부문별 순위 판정에 쓴다)
   MlbLinks.csv        KBO playerID ↔ Lahman playerID (연결 근거: wikidata / name_birth)
@@ -57,6 +58,10 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+
+# -I(격리) 모드는 스크립트 폴더를 import 경로에서 뺀다
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kbo_splits  # noqa: E402 — 구장별·구단별 나눔 합계 → 팀 득점·실점과 구장 계수
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -680,7 +685,8 @@ def season_completeness(bat: list[dict], pit: list[dict], records: dict[tuple[in
 def team_seasons(bat: list[dict], pit: list[dict], seasons: list[dict],
                  records: dict[tuple[int, str], dict]) -> list[dict]:
     """팀 시즌. 승·패·무·순위는 MyKBO 구단 쪽(2014–) 값, 그 전 보강 시즌은 공식 팀 경기 수만.
-    득점·실점은 내지 않는다: 선수 페이지·수집본 모두 트레이드 시즌을 한 팀에 몰아 실어 팀별 합이 틀린다"""
+    득점·실점은 선수 합으로 내지 않는다: 선수 페이지·수집본 모두 트레이드 시즌을 한 팀에 몰아 실어 팀별 합이 틀린다.
+    경기 기록으로 만든 구단 나눔 쪽(kbo_splits.py)이 있으면 거기서 득점·실점·구장 계수를 채운다"""
     level = {s["yearID"]: s for s in seasons}
     keys = sorted({(r["yearID"], r["teamID"]) for r in bat + pit})
     team_by_code = {code: (mykbo, franch, name) for mykbo, (code, franch, name) in TEAMS.items()}
@@ -695,6 +701,10 @@ def team_seasons(bat: list[dict], pit: list[dict], seasons: list[dict],
             "R": "", "RA": "", "attendance": "", "name": team_by_code[team][2],
             "DivWin": "", "WCWin": "", "LgWin": "", "WSWin": "", "BPF": "", "PPF": "", "complete": int(rec is not None),
         })
+    extras = kbo_splits.team_extras({(r["yearID"], r["franchID"]): r["G"] for r in rows if r["complete"]})
+    for r in rows:
+        if r["complete"]:
+            r.update(extras.get((r["yearID"], r["franchID"]), {}))
     return rows
 
 
@@ -855,6 +865,8 @@ def main() -> int:
     print(f"구단 시즌 성적 {len(records)}개" + ("" if records else " — fetch_kbo.py --teams 를 먼저 실행하세요(팀 승패가 빈다)"))
     seasons = season_completeness(bat, pit, records)
     teams = team_seasons(bat, pit, seasons, records)
+    print(f"구장 계수 {sum(r['BPF'] != '' for r in teams)}팀-시즌 · 팀 득점·실점 {sum(r['R'] != '' for r in teams)}팀-시즌"
+          + ("" if any(r["BPF"] != "" for r in teams) else " — fetch_kbo.py --splits 를 먼저 실행하세요(구장 보정이 빠진다)"))
     links, link_stats = match_mlb(pages, ids)
 
     first_year: dict[str, int] = {}

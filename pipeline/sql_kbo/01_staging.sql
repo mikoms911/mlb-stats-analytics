@@ -6,7 +6,7 @@
 --  * teams 에는 full·core 시즌만 넣는다. 02단계 league_seasons 가 teams 에서 나오므로 partial 시즌(1999년 전)은
 --    리그 평균을 만들지 않는다 — 일부 선수로 낸 평균은 오래 뛴 선수만 남은 표본이라 실제 리그 평균이 아니다.
 --    core 시즌의 타격 평균은 02b 단계가 지운다(타격 볼넷이 비어 출루율·wOBA를 낼 수 없다). 투구 평균(ERA·FIP 상수)은 남긴다
---  * 구장 계수(BPF·PPF)가 없다 → 02단계 park 가 중립(100)으로 보고 parkAdjusted = 0
+--  * 구장 계수(BPF·PPF)는 2014년부터 있다(kbo_splits.py park_factors). 그 전은 02단계 park 가 중립(100)으로 보고 parkAdjusted = 0
 --  * 분석용 테이블(명예의 전당·수상·포스트시즌·수비·출전 포지션)은 없다 — KBO는 사용자 지표·분석을 돌리지 않는다
 
 CREATE OR REPLACE TABLE kbo_seasons AS

@@ -80,8 +80,10 @@ export interface League {
     holds: boolean;
     /** 팀 무승부 */
     ties: boolean;
-    /** 구단 페이지 표의 득실·관중·포스트시즌·감독 칸 */
+    /** 구단 페이지 표의 지구·관중·포스트시즌·감독 칸 */
     teamDetails: boolean;
+    /** 구단 페이지 표의 득실마진·피타고리안 승률 칸 */
+    teamRuns: boolean;
     /** 구단 로스터에 투수 표를 따로 (투수의 타격 행이 없어 타격 표에 투수가 안 보이는 NPB) */
     pitchingRoster: boolean;
     /** 리그 선택(AL·NL…) 칩 */
@@ -120,7 +122,7 @@ const mlb: League = {
   qualificationNote: QUALIFICATION_NOTE,
   careerScopeNote: null,
   features: {
-    fielding: true, honors: true, splits: true, war: true, holds: false, ties: false, teamDetails: true, pitchingRoster: false,
+    fielding: true, honors: true, splits: true, war: true, holds: false, ties: false, teamDetails: true, teamRuns: true, pitchingRoster: false,
     leagueFilter: true,
   },
   leagueLabels: {},
@@ -243,7 +245,7 @@ function createKbo(): League {
         ? null
         : `${firstCore}년 이후에 뛴 선수 중 순위입니다. 그 전에 은퇴한 선수와, ${firstCore}년에 이미 뛰고 있어 그 전 기록이 없는 보강 선수는 빠집니다. 볼넷·도루 등은 원본에 없는 시즌이 섞인 선수도 빠집니다.`,
     features: {
-      fielding: false, honors: false, splits: false, war: false, holds: true, ties: true, teamDetails: false, pitchingRoster: false,
+      fielding: false, honors: false, splits: false, war: false, holds: true, ties: true, teamDetails: false, teamRuns: true, pitchingRoster: false,
       leagueFilter: false,
     },
     leagueLabels: {},
@@ -266,7 +268,7 @@ function createKbo(): League {
       teamTotalsNote: (year) => `리그 전체 기록이 있는 ${year}년 이후 시즌 기준`,
       teamNote:
         "승·패·무·순위는 MyKBO 구단 시즌 기록(2014년~)이다. 그 전 시즌은 ‘—’(보강 시즌은 경기 수만 공식 기록). " +
-        "득점·실점은 원본이 이적 선수의 한 해를 한 팀에 몰아 실어 팀별로 더할 수 없어 내지 않는다.",
+        "득점·실점은 MyKBO의 구단별 경기 합계에서 읽는다. 원본에 한두 경기가 빠진 시즌은 ‘—’로 두고, 그런 시즌이 있는 팀은 통산도 비운다.",
       // KBO 원본은 이적 시즌을 마지막 팀 한 행으로 싣는다(pipeline/kbo.py)
       rosterNote: "시즌 중 이적한 선수는 그해 마지막 팀에만 보입니다",
       rosterCoreNote: null,
@@ -324,7 +326,7 @@ function createNpb(): League {
     },
     careerScopeNote: null,
     features: {
-      fielding: false, honors: false, splits: false, war: false, holds: true, ties: true, teamDetails: false, pitchingRoster: true,
+      fielding: false, honors: false, splits: false, war: false, holds: true, ties: true, teamDetails: false, teamRuns: false, pitchingRoster: true,
       leagueFilter: true,
     },
     leagueLabels: { CL: "센트럴", PL: "퍼시픽", JBL: "1리그" },

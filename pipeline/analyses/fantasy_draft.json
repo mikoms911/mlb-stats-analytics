@@ -1,0 +1,126 @@
+{
+  "id": "fantasy_draft",
+  "order": 17,
+  "topic": "판타지 야구",
+  "headline": "title_ours",
+  "title": "이 예측으로 드래프트했다면 — 로티세리와 헤드투헤드",
+  "summary": "지난 시즌마다 12팀 모의 드래프트를 되풀이하고 실제 기록으로 순위를 매겼다. 로티세리와 주간 헤드투헤드에서 예측과 가치 계산법이 얼마나 도움이 되나",
+  "description": "2015–2025년(60경기였던 2020년 제외) 시즌마다 12팀이 23명씩 뽑고, 뽑은 선수를 시즌 내내 그대로 써서 실제 기록으로 겨룬다. 한 팀만 방법을 바꾸고 나머지 11팀은 같은 방법을 쓴다. 사람마다 보는 눈이 다르므로 모든 팀의 가치에 같은 크기의 잡음을 넣고 자리(1–12번째)를 모두 돌았다. 로티세리는 열 부문의 순위 점수 합(평균 65점, 최고 120점)이고, 헤드투헤드는 매주 열 부문 가운데 더 많이 이기면 승리다. 읽는 법: 상대가 마르셀만 보는 약한 상대라 실제 리그의 우승 확률이 아니다. 요즘 참가자는 부상·이적·보직 소식까지 본다. 알 수 있는 것은 두 가지다. 예측이 좋아진 몫은 두 형식 모두에서 크다. 가치 계산법을 헤드투헤드에 맞게 바꾼 몫은 작다(주간 승률 약 3%p). 드래프트 뒤의 선수 교체와 선발 출전 관리는 넣지 않았다.",
+  "grain": "category",
+  "sql": "fantasy_draft.sql",
+  "columns": [
+    {
+      "key": "rival",
+      "label": "나머지 11팀",
+      "format": "text",
+      "description": "상대가 쓰는 예측"
+    },
+    {
+      "key": "points",
+      "label": "로티세리 점수",
+      "format": "dec1",
+      "description": "열 부문 합. 모두 같은 실력이면 65점"
+    },
+    {
+      "key": "title",
+      "label": "로티세리 1위",
+      "format": "pct",
+      "description": "모두 같은 실력이면 8.3%"
+    },
+    {
+      "key": "week_win",
+      "label": "주간 승률",
+      "format": "pct",
+      "description": "헤드투헤드. 비기면 절반",
+      "requires": [
+        "pbp"
+      ]
+    },
+    {
+      "key": "cat_win",
+      "label": "부문 승률",
+      "format": "pct",
+      "description": "헤드투헤드에서 이긴 부문의 비율",
+      "requires": [
+        "pbp"
+      ]
+    },
+    {
+      "key": "first",
+      "label": "헤드투헤드 1위",
+      "format": "pct",
+      "description": "주간 승률이 12팀 가운데 가장 높은 비율",
+      "requires": [
+        "pbp"
+      ]
+    },
+    {
+      "key": "won",
+      "label": "로티세리에서 앞선 해",
+      "format": "int",
+      "description": "열 해 가운데, 각 묶음의 첫 줄보다"
+    },
+    {
+      "key": "won_h2h",
+      "label": "헤드투헤드에서 앞선 해",
+      "format": "int",
+      "description": "열 해 가운데, 각 묶음의 첫 줄보다",
+      "requires": [
+        "pbp"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "marcel",
+      "label": "상대가 마르셀일 때",
+      "where": "rival = '마르셀'",
+      "order_by": "ord",
+      "limit": 10,
+      "description": "예측의 값어치: 상대 11팀이 모두 마르셀 예측으로 뽑는다"
+    },
+    {
+      "id": "same",
+      "label": "상대도 같은 예측일 때",
+      "where": "rival = '이 사이트'",
+      "order_by": "ord",
+      "limit": 10,
+      "description": "가치 계산법의 값어치: 예측은 모두 같고 한 팀만 헤드투헤드용 무게를 쓴다"
+    }
+  ],
+  "stats": [
+    {
+      "key": "title_ours",
+      "label": "마르셀 11팀 사이에서 로티세리 1위",
+      "format": "pct",
+      "sql": "SELECT title FROM analysis_fantasy_draft WHERE category = '이 사이트 예측'"
+    },
+    {
+      "key": "points_ours",
+      "label": "〃 로티세리 점수 (평균 65)",
+      "format": "dec1",
+      "sql": "SELECT points FROM analysis_fantasy_draft WHERE category = '이 사이트 예측'"
+    },
+    {
+      "key": "gap",
+      "label": "결과를 미리 알 때와의 점수 차",
+      "format": "dec1",
+      "sql": "SELECT MAX(points) FILTER (WHERE category = '결과를 미리 안다면') - MAX(points) FILTER (WHERE category = '이 사이트 예측') FROM analysis_fantasy_draft"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "모두 같은 방법이면 평균은 이론값 65점((12 + 1) ÷ 2 × 10)이다",
+      "sql": "SELECT category, points FROM analysis_fantasy_draft WHERE category IN ('마르셀 예측', '같은 예측 · 로티세리 가치') AND ABS(points - 65) > 2"
+    },
+    {
+      "description": "결과를 미리 알면 거의 항상 이긴다(점수 계산이 맞는지)",
+      "sql": "SELECT points, title FROM analysis_fantasy_draft WHERE category = '결과를 미리 안다면' AND NOT (points > 105 AND title > 0.95)"
+    },
+    {
+      "description": "이 사이트 예측이 마르셀보다 점수가 높다",
+      "sql": "SELECT 1 WHERE (SELECT points FROM analysis_fantasy_draft WHERE category = '이 사이트 예측') <= (SELECT points FROM analysis_fantasy_draft WHERE category = '마르셀 예측')"
+    }
+  ]
+}

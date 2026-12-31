@@ -75,6 +75,17 @@ ANALYSIS_CELLS = [
     ("/analysis/contact_rebound?view=obp", 0, "선수", "John Olerud"),       # 출루형 반등 — 2000 wRC+ 134 → 117 → 135
     ("/analysis/contact_rebound?view=obp", 0, "결과", "반등"),
     ("/analysis/contact_rebound?view=obp", 0, "wRC+ 다음 해", "135"),
+    ("/analysis/hof_vote", 0, "선수", "Chase Utley"),                     # 2027년 후보 가운데 예상 득표율 1위
+    ("/analysis/hof_vote?view=y2026", 0, "실제 득표율", "84.2%"),          # 벨트란 2026년 358/425
+    ("/analysis/hof_vote?view=elected", 2, "실제 득표율", "99.7%"),        # 이치로 2025년 393/394
+    ("/analysis/fantasy_bat", 0, "선수", "Shohei Ohtani"),
+    ("/analysis/fantasy_bat?view=c", 0, "선수", "Cal Raleigh"),
+    ("/analysis/fantasy_pit", 0, "선수", "Tarik Skubal"),
+    ("/analysis/fantasy_pit?view=rp", 0, "보직", "RP"),
+    ("/analysis/fantasy_score", 1, "이긴 해", "11"),                       # 득점
+    ("/analysis/fantasy_score", 5, "이 사이트의 오차", ".0273"),           # 타율
+    ("/analysis/fantasy_draft", 2, "로티세리 점수", "87.3"),
+    ("/analysis/fantasy_draft?view=same", 1, "주간 승률", "52.6%"),
     ("/analysis/postseason_luck?view=denied", 0, "승", "116"),             # 1906 컵스: 우승 확률이 가장 높았는데 진 팀
     ("/analysis/postseason_luck?view=surprise", 0, "연도", "2023"),        # 텍사스: 우승 확률이 가장 낮았던 우승 팀
     ("/analysis/submarine_history", 0, "선수", "Jack Warhop"),            # 위키백과 명단, 1908 데뷔 선발형

@@ -1,0 +1,112 @@
+{
+  "id": "fantasy_score",
+  "order": 16,
+  "topic": "판타지 야구",
+  "headline": "mean_cut",
+  "title": "판타지 예측은 얼마나 맞나 — 열 부문의 정확도",
+  "summary": "2015–2025년 시즌을 해마다 그 전 기록만으로 예측해, 널리 쓰이는 공개 예측법(마르셀)과 작년 그대로에 견준다",
+  "description": "모형은 1985–2014년으로 골랐고 2015–2025년은 고른 뒤에 채점했다. 채점 대상은 해마다 많이 나올 것으로 본 타자 200명과 투수 110명, 그리고 지난해 세이브 상위 30명이다. 오차는 예측과 실제 차이의 제곱평균제곱근이고 단위는 그 부문 그대로다(득점 24.0 = 보통 24점쯤 빗나간다). 열 부문 모두 마르셀보다 작다. WHIP만은 95% 구간이 0에 걸쳐 확실하지 않다. 나아진 몫의 대부분은 얼마나 나올지를 더 잘 맞힌 데서 온다. 공개된 유료·무료 예측들과 같은 선수로 직접 견준 것은 아니다. 출전·타율·홈런·삼진은 앞선 예측 모형을 채점할 때 이미 본 기간이라 완전히 새로운 시험은 아니다.",
+  "grain": "category",
+  "sql": "fantasy_score.sql",
+  "columns": [
+    {
+      "key": "role",
+      "label": "구분",
+      "format": "text"
+    },
+    {
+      "key": "n",
+      "label": "채점 수",
+      "format": "int",
+      "description": "선수 시즌"
+    },
+    {
+      "key": "err",
+      "label": "이 사이트의 오차",
+      "format": "text",
+      "description": "그 부문의 단위 그대로"
+    },
+    {
+      "key": "err_marcel",
+      "label": "마르셀의 오차",
+      "format": "text"
+    },
+    {
+      "key": "rel_marcel",
+      "label": "마르셀",
+      "format": "pct",
+      "description": "작년 기록을 그대로 쓸 때의 오차 = 100%"
+    },
+    {
+      "key": "rel_ours",
+      "label": "이 사이트",
+      "format": "pct",
+      "description": "작년 기록을 그대로 쓸 때의 오차 = 100%"
+    },
+    {
+      "key": "cut",
+      "label": "마르셀보다 줄인 오차",
+      "format": "pct",
+      "description": "제곱오차 기준"
+    },
+    {
+      "key": "cut_lo",
+      "label": "적으면",
+      "format": "pct",
+      "description": "95% 구간의 아래 끝. 0보다 작으면 확실하지 않다"
+    },
+    {
+      "key": "cut_hi",
+      "label": "많으면",
+      "format": "pct",
+      "description": "95% 구간의 위 끝"
+    },
+    {
+      "key": "won",
+      "label": "이긴 해",
+      "format": "int",
+      "description": "11해 가운데"
+    }
+  ],
+  "views": [
+    {
+      "id": "all",
+      "label": "전체 부문",
+      "order_by": "ord",
+      "limit": 20
+    }
+  ],
+  "stats": [
+    {
+      "key": "mean_cut",
+      "label": "마르셀보다 줄인 오차 (열 부문 평균)",
+      "format": "pct",
+      "description": "제곱오차 기준. 타석·이닝은 뺐다",
+      "sql": "SELECT AVG(cut) FROM analysis_fantasy_score WHERE category NOT IN ('타석', '이닝')"
+    },
+    {
+      "key": "n_won",
+      "label": "마르셀보다 정확한 부문 (10개 중)",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_fantasy_score WHERE cut > 0 AND category NOT IN ('타석', '이닝')"
+    },
+    {
+      "key": "cut_pt",
+      "label": "출전에서 줄인 오차",
+      "format": "pct",
+      "description": "타석과 이닝의 평균",
+      "sql": "SELECT AVG(cut) FROM analysis_fantasy_score WHERE category IN ('타석', '이닝')"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "마르셀의 타석 공식(0.5 × 작년 + 0.1 × 재작년 + 200) — 저지 2025년 예상 = 0.5 × 704 + 0.1 × 458 + 200",
+      "sql": "SELECT pt_marcel FROM fc_player WHERE role = '타자' AND playerID = 'judgeaa01' AND yearID = 2025 AND ABS(pt_marcel - (0.5 * 704 + 0.1 * 458 + 200)) > 0.5"
+    },
+    {
+      "description": "열두 줄이 모두 있고 마르셀보다 오차가 작다",
+      "sql": "SELECT COUNT(*), MIN(cut) FROM analysis_fantasy_score HAVING COUNT(*) <> 12 OR MIN(cut) <= 0"
+    }
+  ]
+}

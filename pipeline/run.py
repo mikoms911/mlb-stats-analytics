@@ -25,7 +25,9 @@ sys.path.insert(0, str(PIPELINE_DIR))
 import analyses  # noqa: E402
 import checks  # noqa: E402
 import external  # noqa: E402
+import fantasy  # noqa: E402
 import forecast  # noqa: E402
+import hof_vote  # noqa: E402
 import metrics  # noqa: E402
 import milestones  # noqa: E402
 import pbp  # noqa: E402
@@ -310,6 +312,11 @@ def main() -> int:
     source = forecast.build(con, with_games=has_pbp)
     print(f"  ✓ 예측 백테스트: 경기 · 팀 · 선수  ({source} {time.perf_counter() - started:.1f}s)")
 
+    # 판타지 야구: 로티세리 부문 예측·가치·모의 드래프트 (docs/fantasy.md). 주별 헤드투헤드는 Retrosheet 가 있어야 한다
+    started = time.perf_counter()
+    source = fantasy.build(con, weeks=has_pbp)
+    print(f"  ✓ 판타지 예측 · 모의 드래프트  ({source} {time.perf_counter() - started:.1f}s)")
+
     # 단기전의 운: 정규 시즌 전력 → 그해 대진표의 우승 확률 (분석 postseason_luck)
     if has_pbp:
         started = time.perf_counter()
@@ -333,6 +340,11 @@ def main() -> int:
         metrics.build(con, d)
         defs.append(d)
         print(f"  ✓ metrics/{d.id}  ({time.perf_counter() - started:.2f}s)")
+
+    # 명예의 전당 투표 예측 (WAR 표를 쓰므로 사용자 지표 뒤). 분석 hof_vote 가 읽는다
+    started = time.perf_counter()
+    hof_vote.build(con)
+    print(f"  ✓ 명예의 전당 투표 예측  ({time.perf_counter() - started:.1f}s)")
 
     if {"savant_bat", "savant_pit"} <= available:       # 사용자 지표(savant)가 만든 표를 쓴다
         forecast.statcast_table(con)

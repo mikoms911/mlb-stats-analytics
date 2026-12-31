@@ -37,7 +37,7 @@ If a value falls outside its set tolerance from the published reference, the pip
 | 리더보드 (`/leaders`) | 시즌·통산 부문별 순위 (규정타석·규정이닝 적용, 리그 선택) |
 | 팀 (`/teams`, `/teams/[franchID]`) | 프랜차이즈별 연도 기록, 감독·홈구장 관중 |
 | 포스트시즌 (`/postseason`) | 역대 시리즈 결과와 구단별 월드시리즈 우승 |
-| 분석 (`/analysis`) | 질문 하나에 결과 표 하나, 36개(공개판 29개) — 경기 승패·팀 승수·다음 시즌 예측과 채점, 득실점·WAR로 본 팀 승수, 명예의 전당 JAWS, MVP·사이영 투표 vs WAR 1위, 500홈런·3,000안타 도달 확률 |
+| 분석 (`/analysis`) | 질문 하나에 결과 표 하나, 41개(공개판 34개) — 경기 승패·팀 승수·다음 시즌 예측과 채점, 판타지 야구 순위와 모의 드래프트, 명예의 전당 투표 예측, 득실점·WAR로 본 팀 승수, 명예의 전당 JAWS, MVP·사이영 투표 vs WAR 1위, 500홈런·3,000안타 도달 확률 |
 | NPB 기록실 (`/npb`) | 일본프로야구 선수 7,308명의 기록표·리더보드·구단 |
 | KBO 기록실 (`/kbo`) | 로컬 열람판에만 있습니다. MLB·NPB 기록과 같은 선수끼리 연결 |
 | 용어집 (`/glossary`) | 지표 정의·계산식·표기 범례 |
@@ -154,7 +154,7 @@ pipeline/.venv/Scripts/python -I pipeline/run_local.py
 | 일을 어떤 모델에 맡기나 | [`docs/model-roles.md`](docs/model-roles.md) |
 | 가진 자료, 이용 조건, 다시 만드는 법, 한계 | [`docs/data.md`](docs/data.md) |
 | 계산식·검증·지표와 분석 추가법 | [`pipeline/README.md`](pipeline/README.md) |
-| 예측 모형과 채점 | [`docs/forecast.md`](docs/forecast.md) · [`docs/bayes.md`](docs/bayes.md) |
+| 예측 모형과 채점 | [`docs/forecast.md`](docs/forecast.md) · [`docs/bayes.md`](docs/bayes.md) · [`docs/fantasy.md`](docs/fantasy.md) |
 | KBO · NPB | [`docs/kbo.md`](docs/kbo.md) · [`docs/kbo-data.md`](docs/kbo-data.md) · [`docs/npb.md`](docs/npb.md) |
 | 공개판·호스팅·검색 | [`docs/public-edition.md`](docs/public-edition.md) · [`docs/seo.md`](docs/seo.md) |
 | 화면 디자인, SABR 자료 검토 | [`docs/design.md`](docs/design.md) · [`docs/sabr.md`](docs/sabr.md) |

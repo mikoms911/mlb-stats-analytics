@@ -12,7 +12,7 @@
 | **Chadwick retrosplits** | 1969–2025 좌우·주자 상황별 기록 | ODbL 1.0 + Retrosheet 고지문 | ○ | ○ | 〃 '스플릿' |
 | **일본어 위키백과** | NPB 1936–2026. 선수 7,308명, 타격 25,653행, 투구 18,492행 | CC BY-SA 4.0 | ○ | ○ | [`npb.md`](npb.md) |
 | **Wikidata** | MLB·KBO·NPB 선수 ID 연결 | CC0 | ○ | ○ | `npb.md`, [`kbo.md`](kbo.md) |
-| **영어 위키백과** 목록 2개 | bbref 통산 WAR 315명, 언더핸드 투수 27명 | CC BY-SA 4.0 | ○ | ○ | [`pipeline/reference/README.md`](../pipeline/reference/README.md) |
+| **영어 위키백과** 목록 3개 | bbref 통산 WAR 315명, 언더핸드 투수 27명, 명예의 전당 2026년 투표 결과와 2027년 후보 | CC BY-SA 4.0 | ○ | ○ | [`pipeline/reference/README.md`](../pipeline/reference/README.md) |
 | **Baseball Savant** | 2015–2025 타구·기대 지표, 2016– 수비, 2020– 팔 각도 | 개인·비상업 열람만, 자동 수집 금지 | ○ | ✕ | `pipeline/README.md` |
 | **Chadwick register** | Savant 선수 ID ↔ Lahman 연결 | ODC-By 1.0 | ○ | 쓰지 않음 (Savant를 이을 때만 필요하다) | 〃 |
 | **MyKBO Stats** | KBO 2014–2026 모든 선수, 그 전은 2009~10년 이후에도 뛴 선수만. 구단·구장별 합계 | 본인의 개인·비상업 이용만, 재배포 금지 | ○ | ✕ | `kbo.md`, [`kbo-data.md`](kbo-data.md) |
@@ -62,7 +62,8 @@ KBO는 원천의 이용 조건 때문에 공개판에 기록이 없고, MLB 선�
 
 | 파일 | 무엇 | 고쳐도 되나 |
 |---|---|---|
-| `pipeline/reference/bwar_career.csv` · `submarine_pitchers.csv` | 위키백과에서 옮긴 대조·명단 | 새로 옮길 때만 |
+| `pipeline/reference/bwar_career.csv` · `submarine_pitchers.csv` · `hof_ballots.csv` | 위키백과에서 옮긴 대조·명단·투표 결과 | 새로 옮길 때만 |
+| `pipeline/models/fantasy_2026.csv` · `hof_vote_2027.csv` | 봉인한 예측 | **안 된다** |
 | `pipeline/reference/kbo_wikidata_links.csv` | KBO ↔ MLB 선수 ID | `fetch_kbo.py --links`가 다시 만든다 |
 | `pipeline/reference/projection_params.json` | 예측 모형의 모수 | **안 된다** (채점이 무의미해진다) |
 | `pipeline/reference/forecast_*.csv` | 예측 시험의 결과 | 시험을 새로 할 때만 |

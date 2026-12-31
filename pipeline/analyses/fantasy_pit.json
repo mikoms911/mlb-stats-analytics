@@ -1,0 +1,160 @@
+{
+  "id": "fantasy_pit",
+  "order": 15,
+  "topic": "판타지 야구",
+  "headline": "n_top",
+  "title": "2026년 판타지 투수 순위 — 로티세리 5x5",
+  "summary": "승·세이브·삼진·평균자책점·WHIP을 예측해 로티세리 리그의 가치로 바꾼 순위. 선발과 구원을 나눠서도 본다",
+  "description": "이닝은 출전 예측 모형으로, 삼진율·평균자책점·WHIP은 최근 4년 기록과 나이·보직으로 예측했다. 승은 이닝·실력·지난해 팀 승률로, 세이브는 최근 3년 세이브와 경기 끝에 나온 비율로 시즌 합계를 바로 맞혔다. 12팀이 23명씩 뽑는 전통적인 로티세리(포수 2, 1루·2루·3루·유격수 1명씩, 1·3루 1, 2루·유격 1, 외야 5, 아무 타자 1, 투수 9)를 기준으로 했다. 가치는 부문마다 뽑힐 선수들의 평균보다 얼마나 나은지(표준편차 단위)를 더하고, 같은 자리에서 남아 있을 선수의 값을 뺀 것이다. 2025년까지의 기록만 본다: 그 뒤의 이적·부상·보직 변경은 모르고, 메이저리그 기록이 없는 신인과 해외에서 새로 온 선수는 명단에 없다. 모두 162경기로 환산한 기대값이라, 못 뛸 위험까지 섞여 최고 성적보다 낮게 나온다. 특히 세이브는 마무리가 바뀌면 크게 빗나간다. 오타니는 타자 순위에만 있다.",
+  "grain": "player_career",
+  "sql": "fantasy_pit.sql",
+  "params": {
+    "max_rank": 600
+  },
+  "columns": [
+    {
+      "key": "rank",
+      "label": "전체 순위",
+      "format": "int",
+      "description": "타자와 투수를 합친 가치 순위"
+    },
+    {
+      "key": "pos",
+      "label": "보직",
+      "format": "text",
+      "description": "지난해 등판의 절반 이상이 선발이면 SP"
+    },
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "int"
+    },
+    {
+      "key": "value",
+      "label": "가치",
+      "format": "dec1",
+      "description": "대체 선수보다 나은 정도. 다섯 부문 z 점수의 합"
+    },
+    {
+      "key": "dollar",
+      "label": "경매가($)",
+      "format": "int",
+      "description": "팀마다 260달러를 쓰는 경매로 환산"
+    },
+    {
+      "key": "h2h_rank",
+      "label": "헤드투헤드 순위",
+      "format": "int",
+      "description": "한 주의 운이 큰 부문(타율·평균자책점·WHIP)을 덜 보고 다시 매긴 순위. 시험 중인 방법이다"
+    },
+    {
+      "key": "last_rank",
+      "label": "작년 순위",
+      "format": "int",
+      "description": "2025년 실제 기록으로 매긴 순위"
+    },
+    {
+      "key": "ip",
+      "label": "이닝",
+      "format": "int"
+    },
+    {
+      "key": "w",
+      "label": "승",
+      "format": "int"
+    },
+    {
+      "key": "sv",
+      "label": "세이브",
+      "format": "int"
+    },
+    {
+      "key": "k",
+      "label": "삼진",
+      "format": "int"
+    },
+    {
+      "key": "era",
+      "label": "평균자책점",
+      "format": "rate2"
+    },
+    {
+      "key": "whip",
+      "label": "WHIP",
+      "format": "rate2"
+    }
+  ],
+  "views": [
+    {
+      "id": "all",
+      "label": "전체",
+      "order_by": "rank",
+      "limit": 200
+    },
+    {
+      "id": "sp",
+      "label": "선발",
+      "where": "pos = 'SP'",
+      "order_by": "rank",
+      "limit": 120
+    },
+    {
+      "id": "rp",
+      "label": "구원",
+      "where": "pos = 'RP'",
+      "order_by": "rank",
+      "limit": 80
+    },
+    {
+      "id": "saves",
+      "label": "세이브",
+      "order_by": "sv DESC",
+      "limit": 40
+    },
+    {
+      "id": "up",
+      "label": "작년보다 오를 투수",
+      "where": "rank <= 220",
+      "order_by": "rise DESC",
+      "limit": 40
+    },
+    {
+      "id": "down",
+      "label": "작년보다 내릴 투수",
+      "where": "last_rank <= 150",
+      "order_by": "rise ASC",
+      "limit": 40
+    }
+  ],
+  "stats": [
+    {
+      "key": "n_top",
+      "label": "가치 상위 50명 중 투수",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_fantasy_pit WHERE rank <= 50"
+    },
+    {
+      "key": "n_rp",
+      "label": "뽑힐 투수 중 구원",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_fantasy_pit WHERE rank <= 276 AND pos = 'RP'"
+    },
+    {
+      "key": "d1",
+      "label": "1위 투수의 경매가($)",
+      "format": "int",
+      "sql": "SELECT MAX(dollar) FROM analysis_fantasy_pit"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "마지막 시즌 자료가 2025년이다 — 스쿠벌 241삼진 · 스킨스 216삼진 · 크로셰 255삼진",
+      "sql": "SELECT * FROM (VALUES ('skubata01', 241), ('skenepa01', 216), ('crochga01', 255)) r(p, so) WHERE so <> (SELECT SUM(SO) FROM pitching WHERE playerID = r.p AND yearID = 2025)"
+    },
+    {
+      "description": "예측 값이 상식 범위",
+      "sql": "SELECT playerID FROM analysis_fantasy_pit WHERE era NOT BETWEEN 1.5 AND 7 OR whip NOT BETWEEN 0.8 AND 2 OR sv > 45 OR w > 20 OR ip > 220"
+    }
+  ]
+}

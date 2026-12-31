@@ -1,0 +1,199 @@
+{
+  "id": "fantasy_bat",
+  "order": 14,
+  "topic": "판타지 야구",
+  "headline": "n_top",
+  "title": "2026년 판타지 타자 순위 — 로티세리 5x5",
+  "summary": "득점·홈런·타점·도루·타율을 예측해 로티세리 리그의 가치로 바꾼 순위. 포지션별 명단과 경매가",
+  "description": "타석은 출전 예측 모형으로, 타석당 득점·홈런·타점·도루와 타율은 최근 4년 기록·나이·다른 타격 지표로 예측했다. 12팀이 23명씩 뽑는 전통적인 로티세리(포수 2, 1루·2루·3루·유격수 1명씩, 1·3루 1, 2루·유격 1, 외야 5, 아무 타자 1, 투수 9)를 기준으로 했다. 가치는 부문마다 뽑힐 선수들의 평균보다 얼마나 나은지(표준편차 단위)를 더하고, 같은 자리에서 남아 있을 선수의 값을 뺀 것이다. 2025년까지의 기록만 본다: 그 뒤의 이적·부상·보직 변경은 모르고, 메이저리그 기록이 없는 신인과 해외에서 새로 온 선수는 명단에 없다. 모두 162경기로 환산한 기대값이라, 못 뛸 위험까지 섞여 최고 성적보다 낮게 나온다. 예측이 얼마나 맞는지는 '판타지 예측은 얼마나 맞나'에 있다.",
+  "grain": "player_career",
+  "sql": "fantasy_bat.sql",
+  "params": {
+    "max_rank": 600
+  },
+  "columns": [
+    {
+      "key": "rank",
+      "label": "전체 순위",
+      "format": "int",
+      "description": "타자와 투수를 합친 가치 순위"
+    },
+    {
+      "key": "pos",
+      "label": "포지션",
+      "format": "text",
+      "description": "지난해 20경기 이상 나온 자리"
+    },
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "int"
+    },
+    {
+      "key": "value",
+      "label": "가치",
+      "format": "dec1",
+      "description": "대체 선수보다 나은 정도. 다섯 부문 z 점수의 합"
+    },
+    {
+      "key": "dollar",
+      "label": "경매가($)",
+      "format": "int",
+      "description": "팀마다 260달러를 쓰는 경매로 환산"
+    },
+    {
+      "key": "h2h_rank",
+      "label": "헤드투헤드 순위",
+      "format": "int",
+      "description": "한 주의 운이 큰 부문(타율·평균자책점·WHIP)을 덜 보고 다시 매긴 순위. 시험 중인 방법이다"
+    },
+    {
+      "key": "last_rank",
+      "label": "작년 순위",
+      "format": "int",
+      "description": "2025년 실제 기록으로 매긴 순위"
+    },
+    {
+      "key": "pa",
+      "label": "타석",
+      "format": "int"
+    },
+    {
+      "key": "r",
+      "label": "득점",
+      "format": "int"
+    },
+    {
+      "key": "hr",
+      "label": "홈런",
+      "format": "int"
+    },
+    {
+      "key": "rbi",
+      "label": "타점",
+      "format": "int"
+    },
+    {
+      "key": "sb",
+      "label": "도루",
+      "format": "int"
+    },
+    {
+      "key": "avg",
+      "label": "타율",
+      "format": "avg"
+    }
+  ],
+  "views": [
+    {
+      "id": "all",
+      "label": "전체",
+      "order_by": "rank",
+      "limit": 200
+    },
+    {
+      "id": "c",
+      "label": "포수",
+      "where": "('/' || pos || '/') LIKE '%/C/%'",
+      "order_by": "rank",
+      "limit": 40
+    },
+    {
+      "id": "b1",
+      "label": "1루수",
+      "where": "('/' || pos || '/') LIKE '%/1B/%'",
+      "order_by": "rank",
+      "limit": 50
+    },
+    {
+      "id": "b2",
+      "label": "2루수",
+      "where": "('/' || pos || '/') LIKE '%/2B/%'",
+      "order_by": "rank",
+      "limit": 50
+    },
+    {
+      "id": "b3",
+      "label": "3루수",
+      "where": "('/' || pos || '/') LIKE '%/3B/%'",
+      "order_by": "rank",
+      "limit": 50
+    },
+    {
+      "id": "ss",
+      "label": "유격수",
+      "where": "('/' || pos || '/') LIKE '%/SS/%'",
+      "order_by": "rank",
+      "limit": 50
+    },
+    {
+      "id": "of",
+      "label": "외야수",
+      "where": "('/' || pos || '/') LIKE '%/OF/%'",
+      "order_by": "rank",
+      "limit": 100
+    },
+    {
+      "id": "steal",
+      "label": "도루",
+      "order_by": "sb DESC",
+      "limit": 50
+    },
+    {
+      "id": "up",
+      "label": "작년보다 오를 선수",
+      "where": "rank <= 200",
+      "order_by": "rise DESC",
+      "limit": 40,
+      "description": "작년 기록으로 매긴 순위보다 예측 순위가 크게 높은 선수. 부상으로 빠졌던 선수가 많다"
+    },
+    {
+      "id": "down",
+      "label": "작년보다 내릴 선수",
+      "where": "last_rank <= 150",
+      "order_by": "rise ASC",
+      "limit": 40,
+      "description": "작년 성적이 실력보다 좋았거나 나이가 많은 선수"
+    }
+  ],
+  "stats": [
+    {
+      "key": "n_top",
+      "label": "가치 상위 50명 중 타자",
+      "format": "int",
+      "sql": "SELECT COUNT(*) FROM analysis_fantasy_bat WHERE rank <= 50"
+    },
+    {
+      "key": "d1",
+      "label": "1위 타자의 경매가($)",
+      "format": "int",
+      "sql": "SELECT MAX(dollar) FROM analysis_fantasy_bat"
+    },
+    {
+      "key": "spend",
+      "label": "타자에게 쓰는 돈의 몫",
+      "format": "pct",
+      "description": "뽑힐 276명의 경매가 가운데 타자의 몫",
+      "sql": "SELECT SUM(dollar) FILTER (WHERE role = '타자') / SUM(dollar) FROM fan_board WHERE rank <= 276"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "마지막 시즌 자료가 2025년이다 — 랄리 60홈런 · 오타니 55 · 슈와버 56 · 저지 53",
+      "sql": "SELECT * FROM (VALUES ('raleica01', 60), ('ohtansh01', 55), ('schwaky01', 56), ('judgeaa01', 53)) r(p, hr) WHERE hr <> (SELECT SUM(HR) FROM batting WHERE playerID = r.p AND yearID = 2025)"
+    },
+    {
+      "description": "뽑힐 선수는 타자 168명·투수 108명 안팎(가치 순위 276위까지)",
+      "sql": "SELECT role, COUNT(*) FROM fan_board WHERE rank <= 276 GROUP BY 1 HAVING ABS(COUNT(*) - CASE role WHEN '타자' THEN 168 ELSE 108 END) > 8"
+    },
+    {
+      "description": "경매가의 합은 12팀 × 260달러",
+      "sql": "SELECT SUM(dollar) FROM fan_board WHERE rank <= 276 HAVING ABS(SUM(dollar) - 3120) > 30"
+    },
+    {
+      "description": "예측 값이 상식 범위",
+      "sql": "SELECT playerID FROM analysis_fantasy_bat WHERE avg NOT BETWEEN 0.150 AND 0.350 OR hr > 60 OR sb > 75 OR pa > 760 OR r > 140"
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "id": "fantasy_risk",
+  "order": 18,
+  "topic": "판타지 야구",
+  "headline": "bust_act",
+  "title": "2026년 슬리퍼와 버스트 — 늦게 뽑아 터질 선수, 일찍 뽑아 망할 선수",
+  "summary": "같은 순번에 뽑힐 다른 선수들보다 크게 터질 확률이나 망할 확률이 높은 선수. 2015–2025년에 이 방법이 맞았는지도 함께",
+  "description": "예상 순번은 12팀 드래프트를 500번 되풀이해 낸 값이다. '터진다'는 시즌이 끝난 뒤의 가치가 100위 안, '망한다'는 대체 선수만 못한 것이다. 두 확률을 같은 순번 선수의 평균과 비교해, 121–300위에서 터질 확률이 몇 배인지로 슬리퍼 15명을, 1–120위에서 망할 확률이 얼마나 높은지로 버스트 15명을 골랐다. 기준은 1998–2014년으로 정하고 2015–2025년에 채점했다. 버스트는 잘 맞았다: 명단의 51%가 망했고, 같은 순번의 기대는 26%였다. 다만 명단이 거의 선발 투수다. 이 모형이 알아낸 것은 '일찍 뽑은 선발은 절반이 대체 선수만 못하다'이고, 타자끼리나 투수끼리 누가 망할지는 잘 가리지 못한다. 그렇다고 투수를 아예 미루는 것이 답도 아니다. 투수의 가치를 깎아 뽑으면 모의 드래프트 점수가 오히려 내려갔다. 슬리퍼는 확실하지 않다: 명단의 19%가 터졌는데 같은 순번의 기대가 15%라, 우연일 수 있는 차이다. 실제 드래프트 순번 자료는 쓰지 않았고, 이적·부상 소식과 신인은 들어 있지 않다.",
+  "grain": "player_career",
+  "sql": "fantasy_risk.sql",
+  "columns": [
+    {
+      "key": "kind",
+      "label": "명단",
+      "format": "text"
+    },
+    {
+      "key": "pick",
+      "label": "예상 순번",
+      "format": "int",
+      "description": "12팀 모의 드래프트 500번의 평균. 276명까지 뽑고, 안 뽑히면 277로 친다"
+    },
+    {
+      "key": "pos",
+      "label": "포지션",
+      "format": "text"
+    },
+    {
+      "key": "age",
+      "label": "나이",
+      "format": "int"
+    },
+    {
+      "key": "star",
+      "label": "터질 확률",
+      "format": "pct",
+      "description": "시즌 뒤의 가치가 100위 안에 들 확률"
+    },
+    {
+      "key": "star_same",
+      "label": "같은 순번이면",
+      "format": "pct",
+      "description": "순번과 예측 가치만 봤을 때의 터질 확률"
+    },
+    {
+      "key": "flop",
+      "label": "망할 확률",
+      "format": "pct",
+      "description": "시즌 뒤의 가치가 대체 선수 이하일 확률"
+    },
+    {
+      "key": "flop_same",
+      "label": "같은 순번이면",
+      "format": "pct",
+      "description": "순번과 예측 가치만 봤을 때의 망할 확률"
+    },
+    {
+      "key": "rank",
+      "label": "우리 순위",
+      "format": "int"
+    },
+    {
+      "key": "last_rank",
+      "label": "작년 순위",
+      "format": "int",
+      "description": "2025년 실제 기록으로 매긴 순위"
+    }
+  ],
+  "views": [
+    {
+      "id": "sleeper",
+      "label": "슬리퍼",
+      "where": "kind = '슬리퍼'",
+      "order_by": "pick",
+      "limit": 20,
+      "description": "121–300위에서 터질 확률이 같은 순번의 몇 배인지로 상위 15명"
+    },
+    {
+      "id": "bust",
+      "label": "버스트",
+      "where": "kind = '버스트'",
+      "order_by": "pick",
+      "limit": 20,
+      "description": "1–120위에서 망할 확률이 같은 순번보다 가장 높은 15명. 거의 선발 투수다"
+    },
+    {
+      "id": "flop",
+      "label": "망할 확률 순",
+      "where": "order_ <= 120",
+      "order_by": "flop DESC",
+      "limit": 40,
+      "description": "1–120위 전체에서 망할 확률이 높은 순서. 순번이 늦을수록 높은 것이 보통이다"
+    },
+    {
+      "id": "star",
+      "label": "터질 확률 순",
+      "where": "order_ BETWEEN 121 AND 300",
+      "order_by": "star DESC",
+      "limit": 40,
+      "description": "121–300위 전체에서 터질 확률이 높은 순서"
+    },
+    {
+      "id": "all",
+      "label": "전체",
+      "order_by": "pick",
+      "limit": 200
+    }
+  ],
+  "stats": [
+    {
+      "key": "bust_act",
+      "label": "버스트 명단이 실제로 망한 비율 (2015–2025)",
+      "format": "pct",
+      "sql": "SELECT actual FROM fan_risk_score WHERE kind = '버스트' AND period = '남겨 둔 기간'"
+    },
+    {
+      "key": "bust_same",
+      "label": "〃 같은 순번의 기대",
+      "format": "pct",
+      "sql": "SELECT same FROM fan_risk_score WHERE kind = '버스트' AND period = '남겨 둔 기간'"
+    },
+    {
+      "key": "sl_act",
+      "label": "슬리퍼 명단이 실제로 터진 비율 (2015–2025)",
+      "format": "pct",
+      "sql": "SELECT actual FROM fan_risk_score WHERE kind = '슬리퍼' AND period = '남겨 둔 기간'"
+    },
+    {
+      "key": "sl_same",
+      "label": "〃 같은 순번의 기대",
+      "format": "pct",
+      "sql": "SELECT same FROM fan_risk_score WHERE kind = '슬리퍼' AND period = '남겨 둔 기간'"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "2025년에 크게 터진 피트 크로암스트롱은 시즌 뒤 가치 30위 안, 2024년에 수술로 빠진 브랜던 우드러프는 300위 밖이다",
+      "sql": "SELECT playerID, actual_rank FROM fan_risk WHERE (playerID = 'crowape01' AND yearID = 2025 AND actual_rank > 30) OR (playerID = 'woodrbr01' AND yearID = 2024 AND actual_rank < 300)"
+    },
+    {
+      "description": "두 명단이 15명씩이고 겹치지 않는다",
+      "sql": "SELECT kind, COUNT(*) FROM analysis_fantasy_risk WHERE kind IS NOT NULL GROUP BY 1 HAVING COUNT(*) <> 15"
+    },
+    {
+      "description": "확률의 눈금: 2015–2025년 두 확률의 평균과 실제 비율의 차이가 5%p 안",
+      "sql": "SELECT AVG(flop), AVG(flopped), AVG(star), AVG(starred) FROM fan_risk WHERE yearID BETWEEN 2015 AND 2025 HAVING ABS(AVG(flop) - AVG(flopped)) > 0.05 OR ABS(AVG(star) - AVG(starred)) > 0.05"
+    },
+    {
+      "description": "채점표가 네 줄이고 버스트는 두 기간 모두 기대보다 높다",
+      "sql": "SELECT COUNT(*), MIN(gain) FILTER (WHERE kind = '버스트') FROM fan_risk_score HAVING COUNT(*) <> 4 OR MIN(gain) FILTER (WHERE kind = '버스트') <= 0"
+    }
+  ]
+}

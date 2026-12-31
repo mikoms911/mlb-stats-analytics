@@ -13,6 +13,7 @@
 
 만드는 표
   fan_board  다음 시즌 선수 명단과 가치        fan_score  부문별 정확도 (FINAL)        fan_draft  모의 드래프트 성적 (FINAL)
+  fan_risk   슬리퍼·버스트와 확률 (1998년~)    fan_risk_score  그 채점
 """
 
 from __future__ import annotations
@@ -218,6 +219,7 @@ def project(con: duckdb.DuckDBPyConnection, last: int, first: int = FIRST) -> di
 # ---------------------------------------------------------------- 로티세리: 가치와 모의 드래프트
 
 TEAMS = 12
+MOCKS = 500             # 예상 지명 순번을 낼 때 되풀이하는 드래프트 수
 # 23명: 전통적인 로티세리 로스터 (포수 2 · 내야 7 · 외야 5 · 아무 타자 1 · 투수 9)
 SLOTS = {"C": 2, "1B": 1, "2B": 1, "3B": 1, "SS": 1, "CI": 1, "MI": 1, "OF": 5, "UT": 1, "P": 9}
 FITS = {"C": ["C"], "1B": ["1B", "CI"], "2B": ["2B", "MI"], "3B": ["3B", "CI"], "SS": ["SS", "MI"], "OF": ["OF"], "DH": [], "P": ["P"]}
@@ -308,20 +310,22 @@ def _fill(score: np.ndarray, fit: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return drafted, np.where(fit, level[None, :], np.inf).min(1)
 
 
-def draft(boards: list[np.ndarray], fit: np.ndarray) -> np.ndarray:
-    """뱀 순서 드래프트. boards[팀] = 그 팀이 매긴 선수 가치. → 선수마다 뽑은 팀(-1 은 안 뽑힘)"""
+def draft(boards: list[np.ndarray], fit: np.ndarray, with_order: bool = False):
+    """뱀 순서 드래프트. boards[팀] = 그 팀이 매긴 선수 가치. → 선수마다 뽑은 팀(-1 은 안 뽑힘). with_order 면 뽑힌 순서도"""
     n_team = len(boards)
     room = np.tile([SLOTS[s] for s in SLOT], (n_team, 1))
     owner = np.full(len(fit), -1)
     order = [np.argsort(-b) for b in boards]
+    taken = []
     for r in range(sum(SLOTS.values())):
         for k in range(n_team):
             k = k if r % 2 == 0 else n_team - 1 - k
             open_ = room[k] > 0
             i = next(i for i in order[k] if owner[i] < 0 and (fit[i] & open_).any())
             owner[i] = k
+            taken.append(i)
             room[k, np.where(fit[i] & open_)[0][0]] -= 1
-    return owner
+    return (owner, taken) if with_order else owner
 
 
 def standings(owner: np.ndarray, S: np.ndarray, n_team: int = TEAMS) -> np.ndarray:
@@ -329,6 +333,16 @@ def standings(owner: np.ndarray, S: np.ndarray, n_team: int = TEAMS) -> np.ndarr
     t = np.stack([S[owner == k].sum(0) for k in range(n_team)])
     v = np.column_stack([t[:, 0], t[:, 1], t[:, 2], t[:, 3], t[:, 4] / np.maximum(t[:, 5], 1), t[:, 6], t[:, 7], t[:, 8], -t[:, 9] / np.maximum(t[:, 11], 1), -t[:, 10] / np.maximum(t[:, 11], 1)])
     return ((v[:, None, :] > v[None, :, :]).sum(1) + 0.5 * ((v[:, None, :] == v[None, :, :]).sum(1) - 1)) + 1
+
+
+def market(v: dict[str, np.ndarray]) -> np.ndarray:
+    """사람들이 뽑을 순서의 어림. 실제 드래프트 순번 자료는 쓰지 않는다 — 2026년 타자 113명의 실제 순번과 순위 상관이
+    우리 예측 .85, 이 어림 .85, 작년 기록과 마르셀의 평균 .77 이었다(docs/fantasy.md). 요즘 참가자는 이미 예측을 보고 뽑는다"""
+    return 0.75 * v["ours"] + 0.125 * v["prev"] + 0.125 * v["marcel"]
+
+
+def _rank(a: np.ndarray) -> np.ndarray:
+    return np.argsort(np.argsort(-a)) + 1
 
 
 def head_to_head(owner: np.ndarray, W: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -379,6 +393,7 @@ def draft_table(con: duckdb.DuckDBPyConnection, proj: dict, pos: dict, weeks: bo
         fantasy_weeks.build(con, range(years[0], years[-1] + 1))
     ways = {"marcel": [("마르셀 예측", "marcel", None), ("작년 기록 그대로", "prev", None), ("이 사이트 예측", "ours", None),
                        ("이 사이트 예측 + 헤드투헤드 무게", "ours", WEEK_WEIGHT), ("결과를 미리 안다면", "act", None)],
+            "market": [("실제 순번처럼", "market", None), ("이 사이트 예측 순위대로", "ours", None)],
             "ours": [("같은 예측 · 로티세리 가치", "ours", None), ("같은 예측 · 헤드투헤드 무게", "ours", WEEK_WEIGHT)]}
     got: dict[tuple, list] = {}
     for y in years:
@@ -393,9 +408,11 @@ def draft_table(con: duckdb.DuckDBPyConnection, proj: dict, pos: dict, weeks: bo
                 if p in at and (role == "타자") == hit[at[p]]:
                     W[k - 1, at[p]] += v
             W = W[1:-1]                                                                      # 첫 주와 마지막 주는 며칠뿐이다
+        worth = {m: values(t[m]) for m in t}
+        worth["market"] = market(worth)
         for rival, list_ in ways.items():
-            board = values(t[rival])
-            mine = [(name, values(t[m], w)) for name, m, w in list_]
+            board = worth[rival]
+            mine = [(name, worth[m] if w is None else values(t[m], w)) for name, m, w in list_]
             rng = np.random.default_rng(y)
             for _ in range(reps):
                 for seat in range(TEAMS):
@@ -413,7 +430,7 @@ def draft_table(con: duckdb.DuckDBPyConnection, proj: dict, pos: dict, weeks: bo
         num = lambda x: None if np.isnan(x) else float(x)  # noqa: E731
         better = (year(g, 1) > year(first, 1)).sum()
         better_h = (year(g, 3) > year(first, 3)).sum() if weeks else None
-        rows.append((len(rows) + 1, name, "마르셀" if rival == "marcel" else "이 사이트", *(num(g[:, c].mean()) for c in (1, 2, 3, 4, 5)), int(better), None if better_h is None else int(better_h), len(years)))
+        rows.append((len(rows) + 1, name, {"marcel": "마르셀", "market": "실제 순번 어림", "ours": "이 사이트"}[rival], *(num(g[:, c].mean()) for c in (1, 2, 3, 4, 5)), int(better), None if better_h is None else int(better_h), len(years)))
     forecast._rows(con, "fan_draft", "ord INTEGER, category VARCHAR, rival VARCHAR, points DOUBLE, title DOUBLE, week_win DOUBLE, cat_win DOUBLE, first DOUBLE, won INTEGER, won_h2h INTEGER, years INTEGER", rows)
 
 
@@ -421,8 +438,15 @@ def board_table(con: duckdb.DuckDBPyConnection, proj: dict, pos: dict, year: int
     t = table(proj, "ours", year, pos)
     v, h = values(t), values(t, WEEK_WEIGHT)
     z = t["z"]
-    last = values(table(proj, "prev", year, pos))
-    rank = lambda a: np.argsort(np.argsort(-a)) + 1  # noqa: E731
+    before = {m: values(table(proj, m, year, pos)) for m in ("prev", "marcel")}
+    last, crowd = before["prev"], market({"ours": v, **before})
+    rank = _rank
+    # 예상 지명 순번: 12팀이 모두 실제 순번 어림 + 사람마다 다른 잡음으로 뽑는 드래프트를 되풀이한다. 안 뽑히면 마지막 순번 다음으로 친다
+    rng, rounds = np.random.default_rng(year), sum(SLOTS.values())
+    picks = np.full((MOCKS, len(v)), TEAMS * rounds + 1.0)
+    for k in range(MOCKS):
+        owner, order = draft([crowd + rng.normal(0, 1, len(v)) for _ in range(TEAMS)], t["fit"], with_order=True)
+        picks[k, order] = np.arange(1, len(order) + 1)
     top = np.sort(v)[::-1][: N_HIT + N_PIT]
     dollar = 1 + np.maximum(v, 0) * (TEAMS * 260 - (N_HIT + N_PIT)) / np.maximum(top, 0).sum()
     s = t["stats"]
@@ -435,9 +459,78 @@ def board_table(con: duckdb.DuckDBPyConnection, proj: dict, pos: dict, year: int
     spot = np.array(["/".join(pos.get((p, year - 1), ["DH"])) if b else ("SP" if gs.get(p, 0) >= 0.5 else "RP") for p, b in zip(ids, hit)])
     forecast._table(con, "fan_board", {
         "playerID": np.array(ids), "yearID": np.full(len(ids), year), "role": role, "pos": spot, "age": np.array([extra[(p, r)][0] for p, r in zip(ids, role)]),
-        "value": v, "rank": rank(v), "h2h_rank": rank(h), "last_rank": rank(last), "dollar": np.where(v > 0, dollar, np.nan), "n": np.array([extra[(p, r)][1] for p, r in zip(ids, role)]),
-        "r": s[:, 0], "hr": s[:, 1], "rbi": s[:, 2], "sb": s[:, 3], "avg": div(s[:, 4], s[:, 5]), "w": s[:, 6], "sv": s[:, 7], "k": s[:, 8], "era": div(s[:, 9], s[:, 11], 9.0), "whip": div(s[:, 10], s[:, 11]),
+        "value": v, "market": crowd, "pick": picks.mean(0), "pick_lo": np.quantile(picks, 0.1, axis=0), "pick_hi": np.quantile(picks, 0.9, axis=0), "drafted": (picks <= TEAMS * rounds).mean(0), "rank": rank(v), "h2h_rank": rank(h), "last_rank": rank(last), "dollar": np.where(v > 0, dollar, np.nan), "n": np.array([extra[(p, r)][1] for p, r in zip(ids, role)]),
+        "r": s[:, 0], "hr": s[:, 1], "rbi": s[:, 2], "sb": s[:, 3], "avg": div(s[:, 4], s[:, 5]), "h": s[:, 4], "ab": s[:, 5], "w": s[:, 6], "sv": s[:, 7], "k": s[:, 8], "er": s[:, 9], "wh": s[:, 10], "ip": s[:, 11], "era": div(s[:, 9], s[:, 11], 9.0), "whip": div(s[:, 10], s[:, 11]),
         **{f"z_{c}": z[:, i] for i, c in enumerate(CATS)}})
+
+
+# ---------------------------------------------------------------- 슬리퍼와 버스트
+
+SLEEPER, BUST = (121, 300), (1, 120)     # 예상 순번의 범위
+N_LIST = 15                              # 해마다 이만큼 고른다 (1998–2014년에서 정했다)
+
+
+def risk_table(con: duckdb.DuckDBPyConnection, proj: dict, pos: dict, last: int) -> None:
+    """같은 순번에 뽑힐 선수들보다 터질(100위 안) 확률·망할(대체 선수 이하) 확률이 높은 선수.
+    확률은 해마다 그 전 20년으로 맞춘 로지스틱 회귀 둘의 차이로 본다: 순번과 예측 가치만 본 것 대 나이·경력·보직·출전까지 본 것"""
+    play = {(p, y): v for p, y, v in con.execute("SELECT playerID, yearID, MAX(pt_play) FROM fc_player GROUP BY 1, 2").fetchall()}
+    debut = dict(con.execute("SELECT playerID, MIN(yearID) FROM (SELECT playerID, yearID FROM batting UNION ALL SELECT playerID, yearID FROM pitching) GROUP BY 1").fetchall())
+    age = {(p, y): a for d in proj.values() for p, y, a in zip(d["playerID"], d["yearID"], d["age"])}
+    rows, ids = [], []
+    for y in range(FIRST, last + 2):
+        t = {m: table(proj, m, y, pos) for m in ("ours", "marcel", "prev", "act")}
+        v = {m: values(t[m]) for m in ("ours", "marcel", "prev") + (("act",) if y <= last else ())}
+        order, names, s, hit = _rank(market(v)), t["ours"]["playerID"], t["ours"]["stats"], ~t["ours"]["fit"][:, SLOT.index("P")]
+        act = v.get("act", np.full(len(names), np.nan))
+        k = order <= 350
+        rows.append(np.column_stack([np.full(len(names), y), order, act, _rank(act) if y <= last else act, hit, v["ours"], 0.5 * v["prev"] + 0.5 * v["marcel"], [age[(p, y)] for p in names],
+                                     [play.get((p, y), 0.5) for p in names], [min(y - debut[p], 15) for p in names], np.where(hit, s[:, 5] / 540, s[:, 11] / 180), t["ours"]["z"][:, [1, 3, 6, 7]]])[k])
+        ids += [p for p, q in zip(names, k) if q]
+    y, order, act, act_rank, hit, vo, simple, a, pl, years, vol, z_hr, z_sb, z_sv, z_k = np.vstack(rows).astype(float).T
+    a, pit, one = (a - 28) / 5, 1 - hit, np.ones(len(y))
+    plain = [one, vo, np.minimum(vo, 0), np.log(order)]
+    full = plain + [simple - vo, pit, pit * vo, a, a * a, pit * a, pl, years <= 2, (years <= 2) * a, vol, pit * vol, pit * z_sv, pit * z_k, hit * z_sb, hit * z_hr]
+
+    def chance(cols: list, happened: np.ndarray) -> np.ndarray:
+        X, out = np.column_stack(cols).astype(float), np.full(len(y), np.nan)
+        for t in range(1998, last + 2):
+            tr, te = (y < t) & (y >= t - 20), y == t
+            mu, sd = X[tr].mean(0), X[tr].std(0)
+            mu[0], sd[0] = 0, 1
+            sd[sd == 0] = 1
+            c = forecast.logistic((X[tr] - mu) / sd, happened[tr].astype(float), l2=3e-3)
+            out[te] = 1 / (1 + np.exp(-((X[te] - mu) / sd) @ c))
+        return out
+
+    star, flop = act_rank <= 100, act <= 0
+    out = {"star": chance(full, star), "star_same": chance(plain, star), "flop": chance(full, flop), "flop_same": chance(plain, flop)}
+    kind = np.full(len(y), "", dtype="U6")
+    for t in range(1998, last + 2):
+        for name, (lo, hi), score in (("슬리퍼", SLEEPER, np.log(out["star"] / out["star_same"])), ("버스트", BUST, out["flop"] - out["flop_same"])):
+            i = np.where((y == t) & (order >= lo) & (order <= hi))[0]
+            kind[i[np.argsort(-score[i])][:N_LIST]] = name
+    use = y >= 1998
+    forecast._table(con, "fan_risk", {"playerID": np.array(ids)[use], "yearID": y[use].astype(int), "pick": order[use].astype(int), "kind": kind[use], "actual_rank": act_rank[use], "starred": np.where(np.isfinite(act), star, np.nan)[use], "flopped": np.where(np.isfinite(act), flop, np.nan)[use], "value": vo[use],
+                                      **{k: v[use] for k, v in out.items()}})
+    # 채점: 명단에 오른 선수의 실제 비율 − 같은 순번 선수의 기대
+    res, rng = [], np.random.default_rng(0)
+    for label, (y0, y1) in (("고른 기간", (1998, 2014)), ("남겨 둔 기간", FINAL)):
+        span = np.arange(y0, y1 + 1)
+        b = rng.integers(0, len(span), (4000, len(span)))
+        for name, hit_, same, est in (("슬리퍼", star, out["star_same"], out["star"]), ("버스트", flop, out["flop_same"], out["flop"])):
+            q = kind == name
+            d = np.array([(hit_[q & (y == u)] - same[q & (y == u)]).sum() for u in span]) / N_LIST
+            m, k = d[b].mean(1), q & (y >= y0) & (y <= y1)
+            res.append((name, label, int(k.sum()), float(same[k].mean()), float(est[k].mean()), float(hit_[k].mean()), float(d.mean()), float(np.quantile(m, 0.025)), float(np.quantile(m, 0.975)), int((d > 0).sum()), len(span)))
+    forecast._rows(con, "fan_risk_score", "kind VARCHAR, period VARCHAR, n INTEGER, same DOUBLE, est DOUBLE, actual DOUBLE, gain DOUBLE, lo DOUBLE, hi DOUBLE, won INTEGER, years INTEGER", res)
+
+
+# 화면 /fantasy 가 읽는 명단 (run.py 가 fantasy_board.csv 로 낸다). 이름은 앱이 People.csv 에서 붙인다
+EXPORT = """
+    SELECT b.playerID, b.yearID, b.role, b.pos, b.value, b.market, b.rank, b.pick, b.pick_lo, b.pick_hi, CASE r.kind WHEN '슬리퍼' THEN 'S' WHEN '버스트' THEN 'B' END AS kind, r.star, r.flop,
+           b.r, b.hr, b.rbi, b.sb, b.h, b.ab, b.w, b.sv, b.k, b.er, b.wh, b.ip
+    FROM fan_board b LEFT JOIN fan_risk r USING (playerID, yearID)
+    QUALIFY RANK() OVER (ORDER BY b.market DESC) <= 450 OR b.rank <= 450 ORDER BY b.market DESC"""
 
 
 def build(con: duckdb.DuckDBPyConnection, weeks: bool) -> str:
@@ -449,12 +542,13 @@ def build(con: duckdb.DuckDBPyConnection, weeks: bool) -> str:
         score_table(c, proj)
         draft_table(c, proj, pos, weeks)
         board_table(c, proj, pos, last + 1)
+        risk_table(c, proj, pos, last)
 
     code = [Path(f).read_text(encoding="utf-8") for f in (__file__, fantasy_weeks.__file__, forecast.__file__)]
     fc = str(con.execute("SELECT SUM(HASH(role, playerID, yearID, ROUND(pt_exp, 6))::HUGEINT) FROM fc_player").fetchone()[0])
     files = [[p.name, p.stat().st_size, p.stat().st_mtime_ns] for p in [LAHMAN_DIR / n for n in ("Batting.csv", "Pitching.csv", "Appearances.csv")] + (sorted(fantasy_weeks.PLAYS_DIR.glob("20[12]*.parquet")) if weeks else [])]
     key = hashlib.sha256(json.dumps([code, fc, files, weeks]).encode("utf-8")).hexdigest()[:16]
-    return forecast._cached(con, "fantasy", key, ["fan_score", "fan_draft", "fan_board"], compute)
+    return forecast._cached(con, "fantasy", key, ["fan_score", "fan_draft", "fan_board", "fan_risk", "fan_risk_score"], compute)
 
 
 def seal(con: duckdb.DuckDBPyConnection, path: Path) -> int:

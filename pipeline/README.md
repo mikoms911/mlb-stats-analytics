@@ -246,7 +246,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 
 사용자 지표가 '선수 기록표의 컬럼'이라면, 분석은 **질문 하나에 대한 결과 표**다(예: 득실점보다 많이 이긴 팀,
 명예의 전당 밖 최고 선수). `pipeline/analyses/`에 **JSON 정의 + SQL**을 두면 `/analysis/<id>` 페이지가 자동으로 생긴다.
-앱 코드는 고치지 않는다. 현재 분석 41개(공개판 34개): `team_wins`(팀 승수 · 피타고라스 · WAR) · `hof_jaws`(명예의 전당 JAWS) ·
+앱 코드는 고치지 않는다. 현재 분석 42개(공개판 35개): `team_wins`(팀 승수 · 피타고라스 · WAR) · `hof_jaws`(명예의 전당 JAWS) ·
 `award_mvp` · `award_cy`(수상 투표 vs WAR 1위) · `war_check`(WAR 검증: bbref 통산 대조) ·
 `three_outcomes`(삼진·볼넷·홈런 시계열) · `starter_workload`(완투·경기당 투수·선발 이닝 시계열) ·
 `home_advantage`(홈 승률) · `rule_changes`(2023 규칙 변경: 도루·좌우 BABIP) · `competitive_balance`(Noll–Scully 전력 평준화) ·
@@ -255,7 +255,7 @@ OPS+·wRC+는 "그 시대에서 얼마나 잘했나"를 %로 답한다. 시대 �
 `stat_reliability`(지표별 필요한 표본 크기) · `april_start`(4월 타율과 남은 시즌) · `clutch_real`·`platoon_real`(득점권·좌우 차이에서 실력의 몫) · `postseason_luck`(가장 강한 팀이 우승할 확률, `short_series.py`) ·
 `next_season_bat`·`next_season_pit`·`projection_score`(다음 시즌 예측과 채점) · `milestone_hr`·`milestone_hits`·`milestone_score`(통산 기록 도달 확률과 채점) —
 `hof_vote`(명예의 전당 투표 예측, `hof_vote.py`) — 모형·결과·함정은 `docs/bayes.md` ·
-`fantasy_bat`·`fantasy_pit`·`fantasy_score`·`fantasy_draft`(판타지 야구, `fantasy.py`·`fantasy_weeks.py`) — `docs/fantasy.md` ·
+`fantasy_bat`·`fantasy_pit`·`fantasy_score`·`fantasy_draft`·`fantasy_risk`(판타지 야구, `fantasy.py`·`fantasy_weeks.py`) — `docs/fantasy.md` ·
 `forecast_board`·`forecast_signals`·`forecast_transfer`·`game_forecast`·`game_calibration`·`team_forecast`(예측 백테스트와 추가 시험)·`forecast_statcast`(로컬판) — `docs/forecast.md` ·
 `kbo_mlb_environment`·`kbo_mlb_hitters`·`kbo_mlb_pitchers`(KBO와 MLB 비교, 로컬판) — `docs/kbo.md`.
 여러 분석이 같은 재료를 쓰면 공통 SQL을 앞에 둔다(`arm_slot_base.sql` → `arm_slot_ps`).

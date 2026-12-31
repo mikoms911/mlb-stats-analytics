@@ -19,6 +19,12 @@
       "description": "타자와 투수를 합친 가치 순위"
     },
     {
+      "key": "pick",
+      "label": "예상 순번",
+      "format": "int",
+      "description": "12팀 모의 드래프트 500번에서 뽑힌 순번의 평균. 안 뽑히면 277로 친다"
+    },
+    {
       "key": "pos",
       "label": "보직",
       "format": "text",

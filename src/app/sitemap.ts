@@ -15,6 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: url("/"), changeFrequency: "monthly", priority: 1 },
     { url: url("/leaders"), changeFrequency: "monthly", priority: 0.8 },
     { url: url("/analysis"), changeFrequency: "monthly", priority: 0.8 },
+    { url: url("/fantasy"), changeFrequency: "yearly", priority: 0.7 },
     { url: url("/teams"), changeFrequency: "yearly", priority: 0.7 },
     { url: url("/postseason"), changeFrequency: "yearly", priority: 0.7 },
     { url: url("/glossary"), changeFrequency: "yearly", priority: 0.7 },

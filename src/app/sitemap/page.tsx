@@ -158,6 +158,13 @@ export default function SitemapPage() {
                   </Link>
                 </h3>
                 <ul className="mt-1 space-y-0.5">
+                  {topic === "판타지 야구" && (
+                    <li>
+                      <Link href="/fantasy" className={linkCls}>
+                        모의 드래프트
+                      </Link>
+                    </li>
+                  )}
                   {analyses.map((a) => (
                     <li key={a.id}>
                       <Link href={`/analysis/${a.id}`} className={linkCls}>

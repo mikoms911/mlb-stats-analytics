@@ -54,6 +54,7 @@ TOP_FILES = {
     "league_context.csv": LAHMAN,
     "splits_batting.csv": RETRO, "splits_pitching.csv": RETRO,
     "kbo_links.csv": CC0,      # MLB 선수 → KBO 공식 기록실 주소에 쓰는 ID 뿐이다. KBO 기록은 없다
+    "fantasy_board.csv": LAHMAN,
     "edition.json": LAHMAN,
 }
 NPB_FILES = ["Batting.csv", "Pitching.csv", "People.csv", "Teams.csv", "TeamsFranchises.csv", "Seasons.csv"]

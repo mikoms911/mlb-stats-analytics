@@ -47,6 +47,11 @@ export default function AnalysisIndexPage() {
         {topics.map(({ topic, analyses }) => (
           <section key={topic} id={topicAnchor(topic)} className="scroll-mt-4">
             <h2 className="text-lg font-bold text-gray-900 mb-3 border-b-2 border-board pb-1">{topic}</h2>
+            {topic === "판타지 야구" && (
+              <p className="text-sm mb-3">
+                <Link href="/fantasy" className="text-blue-600 hover:underline">모의 드래프트 해 보기 →</Link>
+              </p>
+            )}
             <div className="grid sm:grid-cols-2 gap-4">
               {analyses.map((a) => {
                 const stat = getHeadlineStat(a);

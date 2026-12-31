@@ -107,6 +107,7 @@ NPB(`/npb`)는 `fetch_npb.py`(일본어 위키백과·Wikidata → `data/raw/jaw
 그때의 모형은 `pipeline/models/forecast_v1.*`에, 출전만 바꾼 지금 모형은 `forecast_v2.*`에 보관했다(코드 사본·계수·2026년 선수 예측 봉인본). **보관본은 고치지 말 것** — 꺼내 쓰기·채점은 `forecast_model.py`, 다른 자료 시험은 `forecast_tests.py`.
 일본·한국의 다음 시즌 출전은 `forecast_leagues.py`가 그 리그 기록으로 해마다 다시 맞춘다(v1을 쓰면 안 된다). 남겨 둔 일본 2010–2025년·한국 2020–2026년은 12-28에 열었다.
 판타지 야구(로티세리·헤드투헤드, `pipeline/fantasy.py`)의 방법·채점·한계는 `docs/fantasy.md`, 명예의 전당 투표 예측(`hof_vote.py`)은 `docs/bayes.md` 7번.
+모의 드래프트 화면(`/fantasy`)의 자리 규칙은 `src/lib/draftEngine.ts`와 `fantasy.py`에 두 벌 있다 — 함께 고칠 것.
 **2015–2025년 판타지 결과와 2015–2026년 투표는 이미 열었다.** `models/fantasy_2026.csv`·`hof_vote_2027.csv`는 봉인본이라 고치지 않는다
 
 - `lahman.ts`·`derived.ts`·`leaders.ts`는 **폴더를 받는 공장 함수**(`createRecordSource`·`createDerivedSource`·`createLeaderSource`)다.

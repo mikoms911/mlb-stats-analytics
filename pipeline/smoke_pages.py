@@ -43,6 +43,7 @@ STATUS = {
     "/analysis/__nope__": 404,
     # 포스트시즌·감독 (Lahman SeriesPost·Managers 등 — docs/sabr.md 1·2번)
     "/postseason": 200,
+    "/fantasy": 200,
     "/players/mccarjo99": 200,                 # 선수 기록 없이 감독만 한 사람
 }
 
@@ -86,6 +87,9 @@ ANALYSIS_CELLS = [
     ("/analysis/fantasy_score", 5, "이 사이트의 오차", ".0273"),           # 타율
     ("/analysis/fantasy_draft", 2, "로티세리 점수", "87.3"),
     ("/analysis/fantasy_draft?view=same", 1, "주간 승률", "52.6%"),
+    ("/analysis/fantasy_draft?view=market", 1, "로티세리 점수", "68.4"),
+    ("/analysis/fantasy_risk", 0, "명단", "슬리퍼"),
+    ("/analysis/fantasy_risk?view=bust", 0, "포지션", "SP"),
     ("/analysis/postseason_luck?view=denied", 0, "승", "116"),             # 1906 컵스: 우승 확률이 가장 높았는데 진 팀
     ("/analysis/postseason_luck?view=surprise", 0, "연도", "2023"),        # 텍사스: 우승 확률이 가장 낮았던 우승 팀
     ("/analysis/submarine_history", 0, "선수", "Jack Warhop"),            # 위키백과 명단, 1908 데뷔 선발형
@@ -240,6 +244,9 @@ LEADER_ORDER = [
 
 # (경로, 페이지에 반드시 있어야 할 문구) — 사용자 지표가 자동으로 붙었는지
 PAGE_TEXT = [
+    ("/fantasy", "드래프트 시작</button>"),
+    ("/fantasy", "Shohei Ohtani</a>"),                                    # 예상 지명 1–3라운드 표
+    ("/sitemap", 'href="/fantasy"'),
     ("/glossary", "시대 보정 성적"),
     ("/glossary", "보정 OPS"),
     ("/leaders?view=career", "사용자"),

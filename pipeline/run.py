@@ -114,6 +114,8 @@ def export(con: duckdb.DuckDBPyConnection, defs: list[metrics.MetricDef],
     # 분석: 뷰별 CSV + 목록(analysis/analyses.json)
     analyses.export(con, analysis_defs, ANALYSIS_DIR, copy_csv, public=edition["edition"] == "public")
 
+    copy_csv(con, fantasy.EXPORT, DERIVED_DIR / "fantasy_board.csv")      # 모의 드래프트 화면
+
     # 스플릿 (retrosplits). 없으면 옛 출력을 지운다 — 앱이 지난 실행의 스플릿을 읽지 않게
     for name, query in retrosplits.export_queries().items():
         if edition["splits"]:

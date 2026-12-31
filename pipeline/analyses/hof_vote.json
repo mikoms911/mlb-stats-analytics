@@ -1,0 +1,197 @@
+{
+  "id": "hof_vote",
+  "order": 13,
+  "topic": "예측",
+  "headline": "in_top",
+  "title": "명예의 전당 투표 예측 — 2027년 후보 27명",
+  "summary": "지난 투표들로 배운 모형이 다음 기자단 투표의 득표율과 입성 확률을 낸다. 1992년부터 해마다 다시 맞혀 본 성적도 함께",
+  "description": "후보를 둘로 나눠 맞힌다. 처음 나온 후보는 통산 성적으로(WAR, 안타·홈런·승·세이브가 3,000안타·500홈런 같은 고비에 얼마나 가까운지, MVP·사이영상, 올스타 횟수, 포지션), 다시 나온 후보는 지난해 득표율과 올해 새 후보가 얼마나 센지로 본다. 새 후보가 세면 남은 후보의 표가 늘지 않는 것이 가장 큰 재료였다. 해마다 그 전 투표만으로 다시 맞춘다. 모형은 1992–2014년 투표로 골랐고, 2015–2025년과 2026년 투표는 고른 뒤에 채점했다. 다시 나온 후보는 두 기간 모두 단순한 방법(지난해 + 최근 10년 평균 오름폭)보다 정확했다. 처음 나온 후보는 2015–2025년에는 WAR만 본 방법보다 정확했지만 2026년에는 졌다(콜 해멀스를 4%로 봤는데 24%). 약점도 뚜렷하다. 처음 나온 후보 가운데 짐 토미·조 마워·C.C. 사바시아처럼 요즘 기자단이 예전보다 후하게 본 선수를 크게 낮춰 봤고, 2027년에는 버스터 포지가 그런 경우일 수 있다(같은 포수였던 마워를 11%로 봤는데 76%였다). 약물 징계나 의혹은 모형이 모르므로 알렉스 로드리게스를 98%로 봤다. 80% 범위도 2015년 뒤로는 다시 나온 후보의 약 70%만 맞혔으니 실제보다 좁다고 볼 것. 2027년 결과는 1월 19일에 나온다.",
+  "grain": "player_season",
+  "sql": "hof_vote.sql",
+  "columns": [
+    {
+      "key": "kind",
+      "label": "후보",
+      "format": "text",
+      "description": "신입 = 첫 투표, 재수 = 지난해 5% 이상 받고 남은 후보"
+    },
+    {
+      "key": "n",
+      "label": "몇 번째",
+      "format": "int",
+      "description": "2015년부터 10번까지, 그 전에는 15번까지 오를 수 있다"
+    },
+    {
+      "key": "prev",
+      "label": "지난해",
+      "format": "pct"
+    },
+    {
+      "key": "exp",
+      "label": "예상 득표율",
+      "format": "pct"
+    },
+    {
+      "key": "lo",
+      "label": "낮으면",
+      "format": "pct",
+      "description": "80% 범위의 아래 끝"
+    },
+    {
+      "key": "hi",
+      "label": "높으면",
+      "format": "pct",
+      "description": "80% 범위의 위 끝"
+    },
+    {
+      "key": "p_in",
+      "label": "입성 확률",
+      "format": "pct",
+      "description": "75% 이상 받을 확률"
+    },
+    {
+      "key": "p_out",
+      "label": "탈락 확률",
+      "format": "pct",
+      "description": "5%를 못 채워 후보에서 빠질 확률"
+    },
+    {
+      "key": "share",
+      "label": "실제 득표율",
+      "format": "pct"
+    },
+    {
+      "key": "miss",
+      "label": "빗나간 크기",
+      "format": "pctp",
+      "description": "실제 − 예상"
+    },
+    {
+      "key": "elected",
+      "label": "입성",
+      "format": "flag"
+    },
+    {
+      "key": "simple",
+      "label": "단순한 방법",
+      "format": "pct",
+      "description": "신입은 WAR(JAWS)만 본 예상, 재수는 지난해 득표율 + 최근 10년 평균 오름폭"
+    },
+    {
+      "key": "jaws",
+      "label": "JAWS",
+      "format": "dec1",
+      "description": "통산 WAR과 최고 7시즌 WAR의 평균 (이 사이트 WAR)"
+    }
+  ],
+  "views": [
+    {
+      "id": "next",
+      "label": "2027년 예측",
+      "where": "yearID = 2027",
+      "order_by": "exp DESC",
+      "limit": 60,
+      "description": "결과 발표는 2027년 1월 19일. 후보 명단은 위키백과"
+    },
+    {
+      "id": "y2026",
+      "label": "2026년 채점",
+      "where": "yearID = 2026",
+      "order_by": "share DESC, exp DESC",
+      "limit": 60,
+      "description": "결과를 보기 전에 예측을 저장해 두고 채점했다"
+    },
+    {
+      "id": "elected",
+      "label": "2015년 이후 입성자",
+      "where": "elected = 1 AND yearID >= 2015",
+      "order_by": "yearID DESC, share DESC",
+      "limit": 60
+    },
+    {
+      "id": "missed",
+      "label": "크게 빗나간 후보",
+      "where": "share IS NOT NULL",
+      "order_by": "ABS(miss) DESC",
+      "limit": 40,
+      "description": "1992년부터. 새 후보가 대부분이다"
+    },
+    {
+      "id": "back",
+      "label": "다시 나온 후보",
+      "where": "kind = '재수' AND share IS NOT NULL AND yearID >= 2015",
+      "order_by": "yearID DESC, share DESC",
+      "limit": 200
+    }
+  ],
+  "stats": [
+    {
+      "key": "in_top",
+      "label": "2027년 입성 확률이 가장 높은 후보 (어틀리)",
+      "format": "pct",
+      "sql": "SELECT MAX(p_in) FROM analysis_hof_vote WHERE yearID = 2027"
+    },
+    {
+      "key": "in_any",
+      "label": "2027년에 기대하는 입성자 수",
+      "format": "rate2",
+      "sql": "SELECT SUM(p_in) FROM analysis_hof_vote WHERE yearID = 2027"
+    },
+    {
+      "key": "err_back",
+      "label": "재수 후보 오차 (2015–2026)",
+      "format": "pct",
+      "description": "제곱평균제곱근. 득표율 몇 %p가 빗나갔나",
+      "sql": "SELECT SQRT(AVG((exp - share) ** 2)) FROM analysis_hof_vote WHERE kind = '재수' AND share IS NOT NULL AND yearID BETWEEN 2015 AND 2026"
+    },
+    {
+      "key": "err_back_s",
+      "label": "〃 단순한 방법",
+      "format": "pct",
+      "sql": "SELECT SQRT(AVG((simple - share) ** 2)) FROM analysis_hof_vote WHERE kind = '재수' AND share IS NOT NULL AND yearID BETWEEN 2015 AND 2026"
+    },
+    {
+      "key": "err_new",
+      "label": "신입 후보 오차 (2015–2026)",
+      "format": "pct",
+      "sql": "SELECT SQRT(AVG((exp - share) ** 2)) FROM analysis_hof_vote WHERE kind = '신입' AND share IS NOT NULL AND yearID BETWEEN 2015 AND 2026"
+    },
+    {
+      "key": "err_new_s",
+      "label": "〃 단순한 방법",
+      "format": "pct",
+      "sql": "SELECT SQRT(AVG((simple - share) ** 2)) FROM analysis_hof_vote WHERE kind = '신입' AND share IS NOT NULL AND yearID BETWEEN 2015 AND 2026"
+    },
+    {
+      "key": "cover",
+      "label": "80% 범위 적중 (재수, 2015–2026)",
+      "format": "pct",
+      "sql": "SELECT AVG(inside) FROM analysis_hof_vote WHERE kind = '재수' AND yearID BETWEEN 2015 AND 2026"
+    }
+  ],
+  "checks": [
+    {
+      "reference": true,
+      "description": "알려진 득표율 — 리베라 2019년 100% · 지터 2020년 396/397 · 이치로 2025년 393/394 · 그리피 2016년 437/440 · 시버 1992년 425/430",
+      "sql": "SELECT * FROM (VALUES ('riverma01', 2019, 1.0), ('jeterde01', 2020, 396/397.0), ('suzukic01', 2025, 393/394.0), ('griffke02', 2016, 437/440.0), ('seaveto01', 1992, 425/430.0)) r(p, y, s) WHERE NOT EXISTS (SELECT 1 FROM analysis_hof_vote a WHERE a.playerID = r.p AND a.yearID = r.y AND ABS(a.share - r.s) < 0.0001)"
+    },
+    {
+      "reference": true,
+      "description": "2026년 결과(위키백과): 425장에 모두 2,452표, 입성은 벨트란·앤드루 존스 둘",
+      "sql": "SELECT 1 FROM (SELECT ROUND(SUM(share * 425)) AS v, SUM(elected) AS e, COUNT(*) FILTER (WHERE elected = 1 AND playerID IN ('beltrca01', 'jonesan01')) AS who FROM analysis_hof_vote WHERE yearID = 2026) WHERE v <> 2452 OR e <> 2 OR who <> 2"
+    },
+    {
+      "reference": true,
+      "description": "2027년 후보는 27명(남은 13 + 새 14)",
+      "sql": "SELECT kind, COUNT(*) FROM analysis_hof_vote WHERE yearID = 2027 GROUP BY 1 HAVING COUNT(*) <> CASE kind WHEN '신입' THEN 14 ELSE 13 END"
+    },
+    {
+      "description": "2015년 이후 재수·신입 모두 단순한 방법보다 오차가 작다",
+      "sql": "SELECT kind FROM analysis_hof_vote WHERE yearID >= 2015 AND share IS NOT NULL GROUP BY 1 HAVING AVG((exp - share) ** 2) >= AVG((simple - share) ** 2)"
+    },
+    {
+      "description": "확률과 범위가 0–1 안이고 순서가 맞다",
+      "sql": "SELECT playerID, yearID FROM analysis_hof_vote WHERE NOT (lo <= hi AND exp BETWEEN 0 AND 1 AND lo >= 0 AND hi <= 1 AND p_in BETWEEN 0 AND 1 AND p_out BETWEEN 0 AND 1)"
+    }
+  ]
+}

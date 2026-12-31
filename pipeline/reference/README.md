@@ -36,6 +36,15 @@ bbref는 자동 요청을 막아(403) 원 사이트에서 직접 받지 못했�
 | 값 | `kboID`(koreabaseball.com playerId) · `kboRole`(hitter·pitcher — 공식 선수 페이지 주소가 다르다) · `bbrefID`(Lahman `People.bbrefID`) · `wikidata`(QID) |
 | 쓰는 곳 | `kbo.py`(KBO 선수 ↔ Lahman 선수 연결 1순위) · `run.py`가 `data/derived*/kbo_links.csv`로 내보내 **공개판** MLB 선수 페이지에 KBO 공식 기록실 링크를 단다(KBO 기록 자체는 공개판에 없다) |
 
+## `hof_ballots.csv` — Lahman에 아직 없는 명예의 전당 기자단 투표
+
+| 항목 | 내용 |
+|---|---|
+| 출처 | Wikipedia "2026 Baseball Hall of Fame balloting" · "2027 Baseball Hall of Fame balloting". CC BY-SA 4.0 |
+| 시점 | 2026-12-31 옮김 |
+| 범위 | 2026년 결과 27명(425장, 모두 2,452표 — 문서의 합계와 같다)과 2027년에 처음 나온 후보 14명(`votes`가 빈 칸). 남은 후보 13명은 2026년 득표에서 자동으로 나온다 |
+| 쓰는 곳 | `hof_vote.py`(계산에 쓴다). Lahman에 들어온 해의 줄은 자동으로 건너뛴다 |
+
 ## `projection_params.json` — 다음 시즌 예측 모형의 모수
 
 위 파일들과 달리 외부 값이 아니라 **우리가 추정해 고정한 값이고 계산에 쓴다**. `projection.py --fit`이 1985년 이후 데뷔한 선수의 2014년까지 기록으로 낸다.
